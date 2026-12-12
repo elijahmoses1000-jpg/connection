@@ -22,7 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:local
-      - run: npm run build
+      # `npm run build` is AppDeploy's own build: it needs @appdeploy/client, which only AppDeploy provides.
 
   secrets:
     runs-on: ubuntu-latest
