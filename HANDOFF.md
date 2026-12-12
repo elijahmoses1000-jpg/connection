@@ -1,5 +1,11 @@
 # Handoff: Connection Matters
 
+## v1.7.0 (12 December 2026): one Zap theme across the whole app
+
+Asked for: a more engaging, consistent interface, learning from ZapX. Done: `src/styles-zap.css` (indigo ground, bone paper cards with a solid lip, pressable buttons, tilted signal-colour tickets, Bricolage Grotesque and Azeret Mono), loaded last and switched on by `body.zap` in `index.html`. The home hero now has ZapX-style tickets (app, first-timer card, ministries, desk) beside the live three.js neighbourhood map; the map uses the theme palette. Theme colour and manifest moved to indigo. Rules in docs/design.md ("v1.7").
+
+Checked with Playwright on desktop and phone: home, communities, first-timer card (live demo link), member join, desk sign-in, and the desk Team, Ministries, Group and Command centre pages with mocked data; no page errors. Not checked: signed-in member screens and the other desk pages with live data (they use the same classes).
+
 ## v1.6.0 (12 December 2026): roles, groups as records, membership, settings, 3D map
 
 - **Team and settings** (`#/team`): five roles (lead, pastor, Red Carpet specialist, group leader, leadership viewer). The lead assigns them; the server reads them on every request (`backend/team.ts`, `team_roles`). Viewers can read the desk but every write is refused. The lead cannot change their own role and one lead always remains. Desk settings: touches per wave (default 3), weeks away before "gone quiet" (3), months before a record is offered for review (18).

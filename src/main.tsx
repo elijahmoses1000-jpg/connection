@@ -11,6 +11,10 @@ import '@fontsource-variable/public-sans/wght.css';
 import './styles-sneat.css';
 import './styles-crm.css';
 import './styles-v16.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '@fontsource/azeret-mono/400.css';
+import '@fontsource/azeret-mono/500.css';
+import './styles-zap.css';
 
 const container = document.getElementById('root');
 

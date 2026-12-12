@@ -126,7 +126,7 @@
   min-height: 18rem;
   border-radius: 0.5rem;
   overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 10%, #22264a 0%, #12142a 60%, #0b0c1a 100%);
+  background: radial-gradient(120% 90% at 50% 10%, #2b2a63 0%, #1b1a3f 60%, #12112b 100%);
 }
 .city-map canvas {
   display: block;
@@ -141,13 +141,16 @@
   font-size: 0.72rem;
   font-weight: 600;
   white-space: nowrap;
-  color: #fff;
-  background: rgb(12 13 28 / 0.7);
+  color: #f2ebdd;
+  background: rgb(18 17 43 / 0.78);
+  font-family: 'Azeret Mono', ui-monospace, monospace;
+  font-weight: 500;
   pointer-events: none;
 }
 .city-map .city-label.church {
-  background: #f5b700;
-  color: #1b1b1b;
+  background: #ffc914;
+  color: #12112b;
+  box-shadow: 2px 2px 0 #f2472b;
 }
 .city-map-fallback {
   display: grid;

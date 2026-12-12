@@ -11,7 +11,8 @@ import {
   SunHorizon,
   UserCheck,
 } from '@phosphor-icons/react';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { Suspense, lazy, useEffect, useState, type MouseEvent } from 'react';
+import { GROUPS } from '../../shared/people';
 import { api, connectUrl } from '../api';
 import { Logo } from '../ui';
 
@@ -66,6 +67,10 @@ const HONEST: [string, string, string][] = [
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
   ['CRM sync', 'Optional', 'Works when the church connects Twenty CRM. Not connected for the demo.'],
 ];
+
+// The live neighbourhood scene beside the front door (three.js, loaded after the page shows).
+const CityMap = lazy(() => import('../three/CityMap'));
+const HERO_AREAS = GROUPS.filter(g => !g.official && g.area).map(g => ({ area: g.area as string, count: 1 }));
 
 /** In-page links: the app uses hash routes, so scroll in code instead of changing the hash. */
 const jump = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -125,22 +130,38 @@ export function HomePage() {
               <span className="badge">
                 <span>New</span> The WaterBrook Church, Ikoyi
               </span>
-              <h1 className="display">No one stays a stranger.</h1>
+              <h1 className="display">
+                No one stays a <span className="z-word">stranger.</span>
+              </h1>
               <p className="lede">
                 First-timers say hello with a QR code and get their own app: a Daily Dose, hubs for what they love, and
                 people from TWB who live nearby. The Red Carpet team gets a calm list of who to call, and AI help that a
                 person always checks.
               </p>
-              <div className="cta">
-                <a className="btn primary big" href="#/app">
-                  Join the TWB app <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              <nav className="tickets" aria-label="Where to start">
+                <a className="ticket t1" href="#/app">
+                  <b>Join the TWB app</b>
+                  <em>members</em>
+                  <i>Daily Dose, hubs, people near you, and CareX for questions.</i>
                 </a>
                 {demoLink && (
-                  <a className="btn big" href={demoLink}>
-                    Try the first-timer card
+                  <a className="ticket t2" href={demoLink}>
+                    <b>First-timer card</b>
+                    <em>1 minute</em>
+                    <i>What a guest fills in after scanning the QR code at church.</i>
                   </a>
                 )}
-              </div>
+                <a className="ticket t3" href="#/communities">
+                  <b>Ministries and circles</b>
+                  <em>public</em>
+                  <i>Service times, TWB ministries and the neighbourhood circles.</i>
+                </a>
+                <a className="ticket t4" href="#/desk">
+                  <b>Church team desk</b>
+                  <em>staff</em>
+                  <i>Rotation, lounge assist, people, groups and insights.</i>
+                </a>
+              </nav>
               <div className="meta">
                 <span>Sundays 10:00am</span>
                 <span>Wednesdays 6:30pm</span>
@@ -148,37 +169,47 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="preview" aria-label="A preview of the member app">
-              <div className="preview-bar" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </div>
-              <div className="preview-body">
-                <div className="preview-card tall">
-                  <span className="eyebrow">Daily Dose</span>
-                  <h3>Room at the table</h3>
-                  <p>
-                    New places take time, Ada. You do not have to have it all figured out to belong here. Someone saved
-                    you a seat on Wednesday.
-                  </p>
-                  <p className="affirm">Ada, you are made for more.</p>
+            <div className="hero-stage">
+              <Suspense fallback={<div className="city-map city-map-fallback" style={{ height: 380 }}>Loading the map</div>}>
+                <CityMap
+                  areas={HERO_AREAS}
+                  showCounts={false}
+                  height={380}
+                  label={`TWB in Ikoyi and the neighbourhood circles around it: ${HERO_AREAS.map(a => a.area).join(', ')}`}
+                />
+              </Suspense>
+              <div className="preview" aria-label="A preview of the member app">
+                <div className="preview-bar" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
                 </div>
-                <div className="preview-card">
-                  <span className="eyebrow">Next service</span>
-                  <h3>Midweek Prayer</h3>
-                  <p>Wednesday, 6:30pm. Ikoyi.</p>
-                </div>
-                <div className="preview-card">
-                  <span className="eyebrow">Picked for you</span>
-                  <ul>
-                    <li>
-                      <b>Creatives</b> <span>Join</span>
-                    </li>
-                    <li>
-                      <b>Yaba Circle</b> <span>Join</span>
-                    </li>
-                  </ul>
+                <div className="preview-body">
+                  <div className="preview-card tall">
+                    <span className="eyebrow">Daily Dose</span>
+                    <h3>Room at the table</h3>
+                    <p>
+                      New places take time, Ada. You do not have to have it all figured out to belong here. Someone saved
+                      you a seat on Wednesday.
+                    </p>
+                    <p className="affirm">Ada, you are made for more.</p>
+                  </div>
+                  <div className="preview-card">
+                    <span className="eyebrow">Next service</span>
+                    <h3>Midweek Prayer</h3>
+                    <p>Wednesday, 6:30pm. Ikoyi.</p>
+                  </div>
+                  <div className="preview-card">
+                    <span className="eyebrow">Picked for you</span>
+                    <ul>
+                      <li>
+                        <b>Creatives</b> <span>Join</span>
+                      </li>
+                      <li>
+                        <b>Yaba Circle</b> <span>Join</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </div>
             </div>
@@ -284,7 +315,7 @@ export function HomePage() {
               </div>
               <div className="row">
                 <a className="btn primary big" href="#/app">
-                  Join the TWB app
+                  Join the TWB app <ArrowRight size={16} weight="bold" aria-hidden="true" />
                 </a>
                 <a className="btn big" href="#/desk">
                   <ShieldCheck size={18} aria-hidden="true" /> Church team sign in

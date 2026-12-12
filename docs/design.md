@@ -47,6 +47,19 @@ So: light mode reads like Stripe, dark mode like Resend, and both share one emer
 
 **Stylesheets.** `styles-sneat.css` (the desk, Sneat), `styles.css` (tokens, base, buttons, forms, public site), `styles-desk.css` (first-timer card and welcome desk), `styles-member.css` (member app, insights, share sheet, tour).
 
+## v1.7: the Zap theme (learned from ZapX)
+
+The whole app (public site, first-timer card, member app and church-team desk) now shares one look, in `src/styles-zap.css`, switched on by `<body class="sneat zap">`. Removing `zap` brings back the v1.6 Sneat look.
+
+Measured from zapx.verionx.org (computed styles and its stylesheet), then adapted, not copied:
+
+- **Ground and paper.** Indigo ground `#1b1a3f` with bone text `#f2ebdd`; cards are bone paper `#fbf7ee` with indigo ink `#12112b`. Two token sets do it: ground tokens on the page, paper tokens re-declared on every card, so text is never dark-on-dark.
+- **The lip.** Cards sit on a solid shadow (`0 6px 0`), not a blur. Buttons have a 2px ink border and a 4px ink lip, and sink 4px when pressed.
+- **Tickets.** Stat tiles, home-page choices and the active menu item are tickets in signal colours: volt `#ffc914`, bone, bio `#3fe0c5`, lilac `#a99bff`, each tilted under one degree. Vermilion `#f2472b` is for the brand shadow and alerts only.
+- **Type.** Bricolage Grotesque (800, tight tracking) for headings and body; Azeret Mono for eyebrows, table heads, status chips and the map labels. Both self-hosted through Fontsource.
+- **Motion.** A rise-in with a slight turn when a screen appears; tiles and tickets lift on hover. Reduced motion and calm mode remove the tilts and motion.
+- **3D.** The three.js neighbourhood map uses the same palette and now sits beside the home page tickets, the way ZapX puts its live maze beside its menu.
+
 ## Screens
 
 - **Home**: one message, two actions, the first-30-days card, and an honest "real and simulated" list.
