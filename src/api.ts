@@ -75,3 +75,39 @@ export function connectUrl(eventId: string, token: string): string {
   const base = `${location.origin}${location.pathname}`;
   return `${base}#/connect?e=${encodeURIComponent(eventId)}&t=${encodeURIComponent(token)}`;
 }
+
+/** People a volunteer has pinned to the top of their lists. Kept on this device only. */
+export const pins = {
+  key: () => `connection.pins.${deskVolunteer.get() || 'anyone'}`,
+  all(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(pins.key()) ?? '[]');
+      return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 50) : [];
+    } catch {
+      return [];
+    }
+  },
+  has: (id: string) => pins.all().includes(id),
+  toggle(id: string): boolean {
+    const now = pins.all();
+    const on = !now.includes(id);
+    localStorage.setItem(pins.key(), JSON.stringify(on ? [id, ...now] : now.filter(x => x !== id)));
+    return on;
+  },
+};
+
+/** Download rows as a CSV file. Cells are quoted, and formula-like cells are defused for spreadsheet apps. */
+export function downloadCsv(name: string, rows: Record<string, string | number>[]) {
+  if (!rows.length) return;
+  const cell = (v: string | number) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const head = Object.keys(rows[0]);
+  const csv = [head.map(cell).join(','), ...rows.map(r => head.map(h => cell(r[h])).join(','))].join('\r\n');
+  const url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff) + csv], { type: 'text/csv;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

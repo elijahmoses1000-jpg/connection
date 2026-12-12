@@ -26,6 +26,41 @@ export interface PersonRow {
   patternReason: string | null;
   openFollowups: number;
   nextFollowup: string | null;
+  touches: Record<'mon_tue_pre_midweek' | 'sat_sun_pre_sunday' | 'extended_care', number>;
+  lastTouch: Touchpoint | null;
+  claim: { by: string; byName: string; expiresAt: string } | null;
+}
+
+export interface Touchpoint {
+  id: string;
+  personId: string;
+  cycleWindow: 'mon_tue_pre_midweek' | 'sat_sun_pre_sunday' | 'extended_care';
+  touchpointNumber: number;
+  channel: string;
+  outcome: string;
+  volunteer: string;
+  volunteerName: string;
+  summary: string;
+  nextAngle: string | null;
+  createdAt: string;
+}
+
+/** "Locked by Halima (12m left)", or null when nobody holds the person. */
+export function claimLabel(claim: PersonRow['claim'], me: string): string | null {
+  if (!claim) return null;
+  const mins = Math.max(1, Math.ceil((new Date(claim.expiresAt).getTime() - Date.now()) / 60000));
+  if (mins <= 0) return null;
+  return claim.by === me ? `You have this one (${mins}m left)` : `${claim.byName.replace('Pastor ', '')} is on this one (${mins}m left)`;
+}
+
+/** The x/3 touchpoint badge for a rotation wave. */
+export function TouchBadge({ n }: { n: number }) {
+  const shown = Math.min(n, 3);
+  return (
+    <span className={shown >= 3 ? 'pill accent' : shown === 0 ? 'pill warn' : 'pill'} aria-label={`${shown} of 3 touchpoints`}>
+      {shown}/3
+    </span>
+  );
 }
 
 export interface Followup {
@@ -67,7 +102,7 @@ export function Avatar({ first, last, size }: { first: string; last?: string | n
 
 export function StagePill({ stage }: { stage: Stage }) {
   const label = STAGES.find(s => s.id === stage)?.label ?? stage;
-  return <span className={stage === 'new' ? 'pill warn' : 'pill accent'}>{label}</span>;
+  return <span className={stage === 'welcomed' ? 'pill warn' : 'pill accent'}>{label}</span>;
 }
 
 /** "+2348030000001" becomes "+234 803 000 0001", so a number never breaks mid-way. */

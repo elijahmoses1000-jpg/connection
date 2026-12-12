@@ -11,7 +11,8 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { GROUPS, STAGES, VOLUNTEERS, groupName, type Stage } from '../../shared/people';
-import { api, currentRoute } from '../api';
+import { api, currentRoute, pins } from '../api';
+import { PushPin } from '@phosphor-icons/react';
 import {
   Avatar,
   FOLLOWUP_KINDS,
@@ -27,6 +28,9 @@ import {
   type PersonRow,
 } from '../ui';
 import { deskError } from './Shell';
+import { TouchPanel } from './Touch';
+import type { Touchpoint } from '../ui';
+import type { CycleWindow } from '../../shared/people';
 
 interface Suggestion {
   id: string;
@@ -45,7 +49,25 @@ interface Suggestion {
 }
 
 interface Detail {
-  person: PersonRow & { hopingToFind: string | null; attended: boolean[] | null };
+  person: PersonRow & {
+    hopingToFind: string | null;
+    attended: boolean[] | null;
+    gender: string | null;
+    maritalStatus: string | null;
+    profession: string | null;
+    birthday: string | null;
+    heardFrom: string | null;
+    visiting: string | null;
+    interests: string[];
+    wantsMembership: boolean;
+    captureMode: 'self_qr' | 'lounge_assisted' | null;
+    capturedByName: string | null;
+    prayerRequest: string | null;
+    pastoralNote: string | null;
+    feedback: string | null;
+  };
+  touchpoints: Touchpoint[];
+  openWindow: CycleWindow;
   pattern: { quiet: boolean; reason: string; missed: number } | null;
   suggestion: Suggestion | null;
   whatsappUrl: string | null;
@@ -113,6 +135,24 @@ function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => 
   }
 
   const suggestedIds = new Set(s?.matches.map(m => m.groupId));
+  const [logged, setLogged] = useState(false);
+
+  async function logSent() {
+    try {
+      await api(`/api/admin/person/${encodeURIComponent(p.id)}/touchpoints`, {
+        admin: true,
+        body: {
+          channel: 'whatsapp',
+          outcome: 'whatsapp_sent',
+          summary: s?.kind === 'checkin' ? 'Sent the approved check-in message.' : 'Sent the approved welcome message.',
+        },
+      });
+      setLogged(true);
+      await reload();
+    } catch (e) {
+      setError(deskError(e));
+    }
+  }
 
   return (
     <section className="panel raised" aria-labelledby="suggest-title">
@@ -266,6 +306,9 @@ function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => 
             >
               <Copy size={18} />
               {copied ? 'Copied' : 'Copy message'}
+            </button>
+            <button type="button" className="btn quiet" onClick={logSent} disabled={logged}>
+              {logged ? 'Logged as a touchpoint' : 'Sent it? Log the touchpoint'}
             </button>
             {(p.quiet || p.kind === 'member') && (
               <button type="button" className="btn quiet" onClick={() => suggest('checkin')}>
@@ -466,6 +509,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
 export function PersonPage() {
   const params = currentRoute().params;
   const id = params.get('id') ?? '';
+  const [isPinned, setPinned] = useState(() => pins.has(params.get('id') ?? ''));
   const autoCheckin = params.get('do') === 'checkin';
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string>();
@@ -489,7 +533,7 @@ export function PersonPage() {
 
   async function moveTo(stage: Stage, groupId?: string) {
     if (!d) return;
-    if (stage === 'group' && !groupId) {
+    if (stage === 'integrated' && !groupId) {
       setGroupChoice(d.suggestion?.finalGroupId ?? d.person.groupId ?? '');
       setAskGroup(true);
       return;
@@ -539,7 +583,19 @@ export function PersonPage() {
       <header className="person-head">
         <Avatar first={p.firstName} last={p.lastName} size="lg" />
         <div>
-          <h1>{fullName(p)}</h1>
+          <div className="row" style={{ gap: '0.75rem' }}>
+            <h1>{fullName(p)}</h1>
+            <button
+              type="button"
+              className="btn quiet small"
+              aria-pressed={isPinned}
+              onClick={() => setPinned(pins.toggle(p.id))}
+              title="Pinned people stay at the top of your People list, on this device"
+            >
+              <PushPin size={16} weight={isPinned ? 'fill' : 'regular'} />
+              {isPinned ? 'Pinned' : 'Pin'}
+            </button>
+          </div>
           <p className="meta">
             {[p.area, p.lifeStage].filter(Boolean).join(', ') || 'No area or stage of life given'}
             {p.simulated && (
@@ -581,7 +637,7 @@ export function PersonPage() {
                 ))}
               </select>
             </label>
-            <button type="button" className="btn primary" disabled={!groupChoice || stageBusy} onClick={() => moveTo('group', groupChoice)}>
+            <button type="button" className="btn primary" disabled={!groupChoice || stageBusy} onClick={() => moveTo('integrated', groupChoice)}>
               Save
             </button>
             <button type="button" className="btn quiet" onClick={() => setAskGroup(false)}>
@@ -618,7 +674,63 @@ export function PersonPage() {
               <dd>{p.consentContact ? 'Yes' : 'No'}</dd>
               <dt>First seen</dt>
               <dd>{ago(p.createdAt)}</dd>
+              {p.gender && (
+                <>
+                  <dt>Gender</dt>
+                  <dd>{p.gender}</dd>
+                </>
+              )}
+              {p.maritalStatus && (
+                <>
+                  <dt>Marital status</dt>
+                  <dd>{p.maritalStatus}</dd>
+                </>
+              )}
+              {p.profession && (
+                <>
+                  <dt>Work</dt>
+                  <dd>{p.profession}</dd>
+                </>
+              )}
+              {p.birthday && (
+                <>
+                  <dt>Birthday</dt>
+                  <dd>{new Date(`2026-${p.birthday.slice(3)}-${p.birthday.slice(0, 2)}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</dd>
+                </>
+              )}
+              {p.visiting && (
+                <>
+                  <dt>Here</dt>
+                  <dd>{p.visiting}</dd>
+                </>
+              )}
+              {p.heardFrom && (
+                <>
+                  <dt>Heard about TWB</dt>
+                  <dd>{p.heardFrom}</dd>
+                </>
+              )}
+              {p.kind === 'visitor' && (
+                <>
+                  <dt>Membership</dt>
+                  <dd>{p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
+                  <dt>Registered</dt>
+                  <dd>{p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
+                </>
+              )}
             </dl>
+            {p.interests.length > 0 && (
+              <>
+                <h3 style={{ marginTop: '1.5rem' }}>Ticked on the card</h3>
+                <div className="chips" style={{ marginTop: '0.5rem' }}>
+                  {p.interests.map(i => (
+                    <span key={i} className="pill accent">
+                      {groupName(i)}
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
             {p.hopingToFind && (
               <>
                 <h3 style={{ marginTop: '1.5rem' }}>In their own words</h3>
@@ -651,6 +763,41 @@ export function PersonPage() {
 
         <div className="stack" style={{ '--gap': '1.25rem' } as CSSProperties}>
           <SuggestionPanel d={d} reload={reload} autoCheckin={autoCheckin} />
+          {(p.prayerRequest || p.pastoralNote || p.feedback) && (
+            <section className="panel private" aria-labelledby="private-title">
+              <h2 id="private-title">For the pastoral team</h2>
+              <p className="muted small" style={{ marginTop: '0.35rem' }}>
+                Private. Never sent to AI, the CRM, a notification or the leadership sheet.
+              </p>
+              <dl className="facts" style={{ marginTop: '1rem' }}>
+                {p.prayerRequest && (
+                  <>
+                    <dt>Prayer request</dt>
+                    <dd style={{ fontWeight: 400 }}>{p.prayerRequest}</dd>
+                  </>
+                )}
+                {p.pastoralNote && (
+                  <>
+                    <dt>Lounge note</dt>
+                    <dd style={{ fontWeight: 400 }}>{p.pastoralNote}</dd>
+                  </>
+                )}
+                {p.feedback && (
+                  <>
+                    <dt>Feedback</dt>
+                    <dd style={{ fontWeight: 400 }}>{p.feedback}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          )}
+          <TouchPanel
+            person={p}
+            touchpoints={d.touchpoints}
+            openWindow={d.openWindow}
+            startWith={(params.get('cycle') as CycleWindow | null) || null}
+            reload={reload}
+          />
           <FollowupPanel key={d.followups.length} d={d} reload={reload} />
           <section className="panel" aria-labelledby="tl-title">
             <h2 id="tl-title">Timeline</h2>

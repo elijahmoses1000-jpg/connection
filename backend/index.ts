@@ -5,17 +5,25 @@ import { z } from 'zod';
 import { buildVCard, connectSchema, type ConnectData } from '../shared/connect';
 import { checkText } from '../shared/moderation';
 import {
+  CYCLES,
   GROUPS,
   STAGES,
   VOLUNTEERS,
   attendancePattern,
+  cycleFor,
   groupName,
+  nextStage,
+  normalizeStage,
   simulatedMembers,
   suggestAssignee,
   volunteerName,
+  weekKey,
+  type CycleWindow,
   type Member,
   type Pattern,
   type Stage,
+  type TouchChannel,
+  type TouchOutcome,
 } from '../shared/people';
 import { syncVisitor, type CrmConfig } from './crm';
 import { checkinFor, suggestFor, type Match } from './logic';
@@ -26,8 +34,8 @@ const CHURCH = 'The WaterBrook Church';
 // The fictional demo service. It always exists, so the visitor card can be tried without setup.
 const DEMO_EVENT: EventRec = {
   id: 'sun-2026-12-13-2nd',
-  name: 'Sunday 13 December, 2nd service',
-  startsAt: '2026-12-13T10:00:00.000Z',
+  name: 'Sunday 13 December, Celebration Service',
+  startsAt: '2026-12-13T09:00:00.000Z',
   qrExpiresAt: '2027-01-31T23:59:59.000Z',
   createdAt: '2026-12-12T00:00:00.000Z',
 };
@@ -39,24 +47,36 @@ const SAMPLE_VISITORS = [
     lastName: 'Okafor',
     phone: '0803 000 0001',
     area: 'Lekki',
-    lifeStage: 'Young professional',
+    gender: 'Male',
+    maritalStatus: 'Single',
+    profession: 'Professional',
+    visiting: 'Staying close by',
     hopingToFind: 'I moved to Lagos for work. Friends my age and a midweek group near Lekki.',
+    interests: ['brook-business-alliance'],
   },
   {
     firstName: 'Amaka',
     lastName: 'Eze',
     phone: '0803 000 0002',
     area: 'Surulere',
-    lifeStage: 'Parent of young children',
+    gender: 'Female',
+    maritalStatus: 'Married',
+    profession: 'Professional',
+    visiting: 'Staying close by',
     hopingToFind: 'Somewhere my kids are looked after while I meet other parents.',
+    interests: ['kidstone'],
   },
   {
     firstName: 'Tunde',
     lastName: 'Bakare',
     phone: '0803 000 0003',
     area: 'Yaba',
-    lifeStage: 'Student',
+    gender: 'Male',
+    maritalStatus: 'Single',
+    profession: 'Student',
+    visiting: 'Staying close by',
     hopingToFind: 'I play keyboard and would love to serve in music, and meet other students.',
+    interests: ['creatives'],
   },
 ];
 
@@ -86,7 +106,22 @@ interface VisitorRec {
   email: string | null;
   area: string | null;
   lifeStage: string | null;
+  gender?: string | null;
+  maritalStatus?: string | null;
+  birthday?: string | null; // DD-MM
+  profession?: string | null;
+  heardFrom?: string | null;
+  visiting?: string | null;
+  interests?: string[];
   hopingToFind: string | null;
+  /** Private to the pastoral team. Never sent to AI, the CRM or the leadership sheet. */
+  prayerRequest?: string | null;
+  feedback?: string | null;
+  wantsMembership?: boolean;
+  captureMode?: 'self_qr' | 'lounge_assisted';
+  capturedBy?: string | null;
+  /** The pastor's prayer or context note from the lounge. Private, like prayer requests. */
+  pastoralNote?: string | null;
   source: 'qr_connect' | 'volunteer_scan' | 'sample';
   firstEventId: string;
   vcard: string;
@@ -147,6 +182,27 @@ interface FollowupRec {
   doneBy: string | null;
 }
 
+interface TouchpointRec {
+  id: string;
+  personId: string;
+  cycleWindow: CycleWindow;
+  weekKey: string;
+  touchpointNumber: number;
+  channel: TouchChannel;
+  outcome: TouchOutcome;
+  volunteer: string;
+  summary: string;
+  nextAngle: string | null;
+  createdAt: string;
+}
+
+/** A 15-minute lock so two Red Carpet volunteers never call the same person at once. */
+interface ClaimRec {
+  id: string; // the person id
+  by: string;
+  expiresAt: string;
+}
+
 interface ActivityRec {
   id: string;
   personId: string;
@@ -169,6 +225,13 @@ interface Person {
   email: string | null;
   area: string | null;
   lifeStage: string | null;
+  gender: string | null;
+  maritalStatus: string | null;
+  profession: string | null;
+  birthday: string | null;
+  heardFrom: string | null;
+  visiting: string | null;
+  interests: string[];
   hopingToFind: string | null;
   stage: Stage;
   groupId: string | null;
@@ -406,9 +469,16 @@ function visitorPerson(v: VisitorRec): Person {
     phone: v.phoneE164,
     email: v.email,
     area: v.area,
-    lifeStage: v.lifeStage,
+    lifeStage: [v.maritalStatus, v.profession].filter(Boolean).join(', ') || v.lifeStage,
+    gender: v.gender ?? null,
+    maritalStatus: v.maritalStatus ?? null,
+    profession: v.profession ?? null,
+    birthday: v.birthday ?? null,
+    heardFrom: v.heardFrom ?? null,
+    visiting: v.visiting ?? null,
+    interests: v.interests ?? [],
     hopingToFind: v.hopingToFind,
-    stage: v.stage ?? 'new',
+    stage: normalizeStage(v.stage),
     groupId: v.groupId ?? null,
     consentContact: v.consents.contact,
     careFlag: Boolean(v.careFlag),
@@ -433,9 +503,16 @@ function memberPerson(m: Member, state: MemberState | undefined): Person {
     phone: m.phoneE164,
     email: null,
     area: m.area,
-    lifeStage: m.lifeStage,
+    lifeStage: `${m.maritalStatus}, ${m.profession}`,
+    gender: m.gender,
+    maritalStatus: m.maritalStatus,
+    profession: m.profession,
+    birthday: null,
+    heardFrom: null,
+    visiting: 'Staying close by',
+    interests: [],
     hopingToFind: null,
-    stage: state?.stage ?? m.stage,
+    stage: state?.stage ? normalizeStage(state.stage) : m.stage,
     groupId: state && 'groupId' in state ? (state.groupId ?? null) : m.groupId,
     consentContact: true,
     careFlag: false,
@@ -454,17 +531,21 @@ interface World {
   suggestions: Stored<SuggestionRec>[];
   followups: Stored<FollowupRec>[];
   memberStates: Stored<MemberState>[];
+  touchpoints: Stored<TouchpointRec>[];
+  claims: Stored<ClaimRec>[];
   people: Person[];
   demoMembers: boolean;
 }
 
 /** Everything the desk needs, read once per request. Demo scale: hundreds of records, not millions. */
 async function loadWorld(): Promise<World> {
-  const [visitors, suggestions, followups, memberStates, demoMembers] = await Promise.all([
+  const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers] = await Promise.all([
     listAll<VisitorRec>('visitors'),
     listAll<SuggestionRec>('suggestions'),
     listAll<FollowupRec>('followups'),
     listAll<MemberState>('member_state'),
+    listAll<TouchpointRec>('touchpoints'),
+    listAll<ClaimRec>('claims'),
     demoMembersOn(),
   ]);
   const people = visitors.map(visitorPerson);
@@ -472,7 +553,7 @@ async function loadWorld(): Promise<World> {
     const states = new Map(memberStates.map(s => [s.id, s]));
     for (const m of simulatedMembers()) people.push(memberPerson(m, states.get(m.id)));
   }
-  return { visitors, suggestions, followups, memberStates, people, demoMembers };
+  return { visitors, suggestions, followups, memberStates, touchpoints, claims, people, demoMembers };
 }
 
 function latestSuggestion(all: SuggestionRec[], personId: string, kind?: SuggestionRec['kind']) {
@@ -534,7 +615,60 @@ function personRow(p: Person, w: World) {
     patternReason: pattern?.reason ?? null,
     openFollowups: open.length,
     nextFollowup: open.sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0]?.dueAt ?? null,
+    ...touchState(p.id, w),
   };
+}
+
+function touchJson(t: TouchpointRec) {
+  const { key: _key, ...rest } = t as Stored<TouchpointRec>;
+  return { ...rest, volunteerName: volunteerName(t.volunteer) };
+}
+
+/** Where a person stands in the rotation: touches per window this week, the last handoff, and any lock. */
+function touchState(personId: string, w: World) {
+  const today = lagosToday();
+  const week = weekKey(today);
+  const mine = w.touchpoints
+    .filter(t => t.personId === personId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const count = (c: CycleWindow) => mine.filter(t => t.cycleWindow === c && t.weekKey === week).length;
+  const claim = w.claims.find(c => c.id === personId && c.expiresAt > now());
+  return {
+    touches: {
+      mon_tue_pre_midweek: count('mon_tue_pre_midweek'),
+      sat_sun_pre_sunday: count('sat_sun_pre_sunday'),
+      extended_care: count('extended_care'),
+    },
+    lastTouch: mine[0] ? touchJson(mine[0]) : null,
+    claim: claim ? { by: claim.by, byName: volunteerName(claim.by), expiresAt: claim.expiresAt } : null,
+  };
+}
+
+/** Who belongs in each rotation queue. */
+function inWindow(p: Person, c: CycleWindow): boolean {
+  if (c === 'mon_tue_pre_midweek') return p.stage === 'welcomed' || p.stage === 'mon_tue_active';
+  if (c === 'sat_sun_pre_sunday') return p.stage === 'midweek_attended' || p.stage === 'sat_sun_active';
+  return p.careFlag || Boolean(p.attended && attendancePattern(p.attended).quiet);
+}
+
+function rotationQueue(w: World, c: CycleWindow) {
+  return w.people
+    .filter(p => inWindow(p, c))
+    .map(p => personRow(p, w))
+    .sort((a, b) => a.touches[c] - b.touches[c] || a.lastSeenAt.localeCompare(b.lastSeenAt));
+}
+
+/** Birthday (DD-MM) in the next 7 days, counting from today in Lagos. */
+function birthdayThisWeek(birthday: string | null): boolean {
+  if (!birthday) return false;
+  const today = new Date(`${lagosToday()}T12:00:00Z`);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() + i);
+    const key = `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (key === birthday) return true;
+  }
+  return false;
 }
 
 /** "Who needs attention this week": the list a volunteer works from on Monday morning. */
@@ -545,7 +679,7 @@ function attention(w: World) {
   const byId = new Map(w.people.map(p => [p.id, p]));
 
   const needWelcome = w.people
-    .filter(p => p.kind === 'visitor' && p.stage === 'new' && new Date(p.createdAt).getTime() > recent)
+    .filter(p => p.kind === 'visitor' && p.stage === 'welcomed' && new Date(p.createdAt).getTime() > recent)
     .filter(p => latestSuggestion(w.suggestions, p.id, 'welcome')?.status !== 'approved')
     .map(p => {
       const hours = Math.round((Date.now() - new Date(p.createdAt).getTime()) / 3600_000);
@@ -606,9 +740,44 @@ function attention(w: World) {
   ).length;
   const load = openLoad(w.followups);
 
+  const rotation = CYCLES.map(c => {
+    const q = rotationQueue(w, c.id);
+    return { id: c.id, label: c.label, goal: c.goal, people: q.length, needTouches: q.filter(r => r.touches[c.id] < 3).length };
+  });
+  const prayer = w.visitors
+    .filter(v => v.prayerRequest || v.pastoralNote)
+    .filter(v => !w.followups.some(f => f.personId === v.id && f.kind === 'pastoral' && f.status === 'done'))
+    .map(v => personRow(visitorPerson(v), w));
+  const birthdays = w.people
+    .filter(p => birthdayThisWeek(p.birthday))
+    .map(p => ({ person: personRow(p, w), birthday: p.birthday }));
+  const membership = w.visitors.filter(v => v.wantsMembership).length;
+  // "On this day": first-timers reaching 1 month, 3 months or 1 year since their first visit, within the next 7 days.
+  const marks = [
+    { months: 1, label: 'One month since their first visit' },
+    { months: 3, label: 'Three months since their first visit' },
+    { months: 12, label: 'One year since their first visit' },
+  ];
+  const milestones = w.visitors.flatMap(v => {
+    const first = v.createdAt.slice(0, 10);
+    const hit = marks.find(m => {
+      const d = new Date(`${first}T12:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + m.months);
+      const key = d.toISOString().slice(0, 10);
+      return key >= today && key <= weekEnd;
+    });
+    return hit ? [{ person: personRow(visitorPerson(v), w), label: hit.label }] : [];
+  });
+
   return {
     today,
     weekEnd,
+    openWindow: cycleFor(today),
+    rotation,
+    prayer,
+    birthdays,
+    membership,
+    milestones,
     needWelcome,
     due,
     quiet: quietAll.slice(0, 15),
@@ -629,7 +798,41 @@ function attention(w: World) {
 
 // ---------- Validation ----------
 
-const STAGE_IDS = ['new', 'welcomed', 'coffee', 'group', 'belonging'] as const;
+const STAGE_IDS = [
+  'welcomed',
+  'mon_tue_active',
+  'midweek_attended',
+  'sat_sun_active',
+  'second_visit_completed',
+  'integrated',
+] as const;
+
+const touchSchema = z.object({
+  cycleWindow: z.enum(['mon_tue_pre_midweek', 'sat_sun_pre_sunday', 'extended_care']).optional(),
+  channel: z.enum(['whatsapp', 'phone_call', 'sms', 'in_person']),
+  outcome: z.enum([
+    'connected_warm',
+    'connected_needs_prayer',
+    'voicemail_no_answer',
+    'whatsapp_sent',
+    'confirmed_attending',
+    'wrong_number',
+  ]),
+  summary: z.string().trim().min(3, 'Say briefly what happened, for the next volunteer.').max(500),
+  nextAngle: z.string().trim().max(300).optional(),
+});
+
+const loungeSchema = z.object({
+  firstName: z.string().trim().min(1, 'Add their first name.').max(60),
+  lastName: z.string().trim().max(60).optional(),
+  phone: z.string().trim().min(7, 'Add their phone or WhatsApp number.').max(30),
+  area: z.string().trim().max(60).optional(),
+  gender: z.enum(['Male', 'Female']).optional(),
+  interests: z.array(z.string().max(40)).max(8).optional(),
+  pastoralNote: z.string().trim().max(600).optional(),
+  consentContact: z.boolean(),
+  consentStore: z.literal(true, 'They need to agree that we keep their details.'),
+});
 
 const newEventSchema = z.object({
   name: z.string().trim().min(3).max(120),
@@ -695,7 +898,8 @@ async function saveVisitor(
   data: ConnectData,
   event: EventRec,
   source: VisitorRec['source'],
-  method: Consents['method']
+  method: Consents['method'],
+  extra: { captureMode?: VisitorRec['captureMode']; capturedBy?: string; pastoralNote?: string } = {}
 ) {
   const at = now();
   const consents: Consents = {
@@ -719,7 +923,18 @@ async function saveVisitor(
       email: existing.email ?? data.email ?? null,
       area: existing.area ?? data.area ?? null,
       lifeStage: existing.lifeStage ?? data.lifeStage ?? null,
+      gender: existing.gender ?? data.gender ?? null,
+      maritalStatus: existing.maritalStatus ?? data.maritalStatus ?? null,
+      birthday: existing.birthday ?? data.birthday ?? null,
+      profession: existing.profession ?? data.profession ?? null,
+      heardFrom: existing.heardFrom ?? data.heardFrom ?? null,
+      visiting: data.visiting ?? existing.visiting ?? null,
+      interests: [...new Set([...(existing.interests ?? []), ...(data.interests ?? [])])],
       hopingToFind: existing.hopingToFind ?? data.hopingToFind ?? null,
+      prayerRequest: data.prayerRequest ?? existing.prayerRequest ?? null,
+      feedback: data.feedback ?? existing.feedback ?? null,
+      wantsMembership: Boolean(existing.wantsMembership) || data.wantsMembership,
+      pastoralNote: extra.pastoralNote ?? existing.pastoralNote ?? null,
       careFlag: Boolean(existing.careFlag) || care,
       consents,
       visits: existing.visits.includes(event.id) ? existing.visits : [...existing.visits, event.id],
@@ -733,7 +948,13 @@ async function saveVisitor(
     return { record: merged, created: false };
   }
   const label =
-    source === 'volunteer_scan' ? 'volunteer scan' : source === 'sample' ? 'sample visitor' : 'QR welcome card';
+    extra.captureMode === 'lounge_assisted'
+      ? `Red Carpet lounge, with ${volunteerName(extra.capturedBy)}`
+      : source === 'volunteer_scan'
+        ? 'volunteer scan'
+        : source === 'sample'
+          ? 'sample visitor'
+          : 'QR first-timer card';
   const base: VisitorRec = {
     id: crypto.randomUUID(),
     firstName: data.firstName,
@@ -742,11 +963,24 @@ async function saveVisitor(
     email: data.email ?? null,
     area: data.area ?? null,
     lifeStage: data.lifeStage ?? null,
+    gender: data.gender ?? null,
+    maritalStatus: data.maritalStatus ?? null,
+    birthday: data.birthday ?? null,
+    profession: data.profession ?? null,
+    heardFrom: data.heardFrom ?? null,
+    visiting: data.visiting ?? null,
+    interests: (data.interests ?? []).filter(id => GROUPS.some(g => g.id === id)),
     hopingToFind: data.hopingToFind ?? null,
+    prayerRequest: data.prayerRequest ?? null,
+    feedback: data.feedback ?? null,
+    wantsMembership: data.wantsMembership,
+    captureMode: extra.captureMode ?? 'self_qr',
+    capturedBy: extra.capturedBy ?? null,
+    pastoralNote: extra.pastoralNote ?? null,
     source,
     firstEventId: event.id,
     vcard: '',
-    stage: 'new',
+    stage: 'welcomed',
     groupId: null,
     careFlag: care,
     crmId: null,
@@ -895,8 +1129,33 @@ export const handler = router({
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(followupJson);
       const care = p.careFlag || Boolean(suggestion?.sensitive);
+      const v = w.visitors.find(x => x.id === p.id);
+      const touchpoints = w.touchpoints
+        .filter(t => t.personId === p.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(touchJson);
       return json({
-        person: { ...personRow(p, w), hopingToFind: p.hopingToFind, attended: p.attended },
+        person: {
+          ...personRow(p, w),
+          hopingToFind: p.hopingToFind,
+          attended: p.attended,
+          gender: p.gender,
+          maritalStatus: p.maritalStatus,
+          profession: p.profession,
+          birthday: p.birthday,
+          heardFrom: p.heardFrom,
+          visiting: p.visiting,
+          interests: p.interests,
+          wantsMembership: Boolean(v?.wantsMembership),
+          captureMode: v?.captureMode ?? (p.kind === 'member' ? null : 'self_qr'),
+          capturedByName: v?.capturedBy ? volunteerName(v.capturedBy) : null,
+          // Private to the pastoral team: shown on the desk, never sent to AI, the CRM or the sheet.
+          prayerRequest: v?.prayerRequest ?? null,
+          pastoralNote: v?.pastoralNote ?? null,
+          feedback: v?.feedback ?? null,
+        },
+        touchpoints,
+        openWindow: cycleFor(lagosToday()),
         pattern: p.attended ? attendancePattern(p.attended) : null,
         suggestion: suggestion ? suggestionJson(suggestion) : null,
         whatsappUrl: whatsappUrl(p, suggestion),
@@ -932,7 +1191,16 @@ export const handler = router({
               aiCall
             )
           : await suggestFor(
-              { firstName: p.firstName, area: p.area, lifeStage: p.lifeStage, hopingToFind: p.hopingToFind },
+              {
+                firstName: p.firstName,
+                area: p.area,
+                gender: p.gender,
+                maritalStatus: p.maritalStatus,
+                profession: p.profession,
+                visiting: p.visiting,
+                interests: p.interests,
+                hopingToFind: p.hopingToFind,
+              },
               GROUPS,
               CHURCH,
               aiCall
@@ -1012,7 +1280,6 @@ export const handler = router({
             : 'Approved the check-in message',
           by
         );
-        if (row.kind === 'welcome' && p.stage === 'new') await setStage(w, p, 'welcomed', undefined, by);
       } else {
         updated = { ...row, status: 'rejected', decidedBy: by, decidedAt: now() };
         await save('suggestions', updated);
@@ -1098,6 +1365,156 @@ export const handler = router({
     }),
   ],
 
+  // ---------- Rotational follow-up (Update 001) ----------
+
+  'POST /api/admin/rotation': [
+    requireAdmin,
+    safe('rotation', async ctx => {
+      const asked = (ctx.body as { cycle?: string } | null)?.cycle;
+      const today = lagosToday();
+      const cycle = (CYCLES.some(c => c.id === asked) ? asked : cycleFor(today)) as CycleWindow;
+      const w = await loadWorld();
+      const queue = rotationQueue(w, cycle);
+      return json({
+        cycle,
+        openWindow: cycleFor(today),
+        counts: Object.fromEntries(CYCLES.map(c => [c.id, rotationQueue(w, c.id).length])),
+        people: queue.slice(0, 120),
+        total: queue.length,
+      });
+    }),
+  ],
+
+  'POST /api/admin/person/:id/claim': [
+    requireAdmin,
+    safe('claim', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      const release = (ctx.body as { release?: boolean } | null)?.release === true;
+      const claims = await listAll<ClaimRec>('claims');
+      const current = claims.find(c => c.id === ctx.params.id);
+      if (release) {
+        if (current && current.by === by) await db.delete('claims', [current.key]);
+        return json({ ok: true });
+      }
+      if (current && current.expiresAt > now() && current.by !== by) {
+        const mins = Math.max(1, Math.ceil((new Date(current.expiresAt).getTime() - Date.now()) / 60000));
+        return json(
+          { error: `${volunteerName(current.by)} is on this one right now (${mins} minutes left).`, claim: { by: current.by, byName: volunteerName(current.by), expiresAt: current.expiresAt } },
+          409
+        );
+      }
+      const rec: ClaimRec = { id: ctx.params.id, by, expiresAt: new Date(Date.now() + 15 * 60000).toISOString() };
+      if (current) await save('claims', { ...rec, key: current.key });
+      else await insert('claims', rec);
+      return json({ claim: { by, byName: volunteerName(by), expiresAt: rec.expiresAt } });
+    }),
+  ],
+
+  'POST /api/admin/person/:id/touchpoints': [
+    requireAdmin,
+    safe('touchpoint', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      const parsed = touchSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the touchpoint.' }, 400);
+      const w = await loadWorld();
+      const p = w.people.find(x => x.id === ctx.params.id);
+      if (!p) return json({ error: 'That person was not found.' }, 404);
+      const claim = w.claims.find(c => c.id === p.id && c.expiresAt > now());
+      if (claim && claim.by !== by) {
+        return json({ error: `${volunteerName(claim.by)} is on this one right now. Wait for their handoff note.` }, 409);
+      }
+      const d = parsed.data;
+      const today = lagosToday();
+      const cycleWindow = d.cycleWindow ?? cycleFor(today);
+      const week = weekKey(today);
+      const number = w.touchpoints.filter(t => t.personId === p.id && t.cycleWindow === cycleWindow && t.weekKey === week).length + 1;
+      const rec: TouchpointRec = {
+        id: crypto.randomUUID(),
+        personId: p.id,
+        cycleWindow,
+        weekKey: week,
+        touchpointNumber: number,
+        channel: d.channel,
+        outcome: d.outcome,
+        volunteer: by,
+        // Handoff notes are for the next Red Carpet volunteer. Keep pastoral details out of them.
+        summary: d.summary,
+        nextAngle: d.nextAngle || null,
+        createdAt: now(),
+      };
+      await insert('touchpoints', rec);
+      if (claim) await db.delete('claims', [claim.key]);
+      const label = CYCLES.find(c => c.id === cycleWindow)!.label;
+      await log(p.id, `${label} touchpoint ${Math.min(number, 3)}/3: ${d.channel.replace('_', ' ')}, ${d.outcome.replace(/_/g, ' ')}`, by);
+      const stage = nextStage(p.stage, cycleWindow, number, d.outcome);
+      if (stage !== p.stage) await setStage(w, p, stage, undefined, by);
+      return json({ touchpoint: touchJson(rec), stage }, 201);
+    }),
+  ],
+
+  // Red Carpet Lounge Assist: a specialist registers a guest in the lounge after the pastor has prayed with them.
+  'POST /api/admin/lounge': [
+    requireAdmin,
+    tooLarge,
+    safe('lounge', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      const parsed = loungeSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) {
+        const fields: Record<string, string> = {};
+        for (const issue of parsed.error.issues) fields[issue.path.join('.') || 'form'] ??= issue.message;
+        return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.', fields }, 400);
+      }
+      const d = parsed.data;
+      const card = connectSchema.safeParse({
+        eventId: DEMO_EVENT.id,
+        source: 'volunteer_scan',
+        firstName: d.firstName,
+        lastName: d.lastName,
+        phone: d.phone,
+        area: d.area,
+        gender: d.gender,
+        interests: d.interests,
+        consents: { store: true, contact: d.consentContact },
+      });
+      if (!card.success) {
+        const fields: Record<string, string> = {};
+        for (const issue of card.error.issues) fields[issue.path.join('.') || 'form'] ??= issue.message;
+        return json({ error: 'Please check the highlighted fields.', fields }, 400);
+      }
+      const events = await allEvents();
+      const event = events.find(e => e.startsAt.slice(0, 10) === lagosToday()) ?? DEMO_EVENT;
+      const { record, created } = await saveVisitor(card.data, event, 'volunteer_scan', 'verbal', {
+        captureMode: 'lounge_assisted',
+        capturedBy: by,
+        pastoralNote: d.pastoralNote,
+      });
+      if (record.key) {
+        try {
+          await runCrmSync(record);
+        } catch {
+          // Saved; the CRM state shows on the desk.
+        }
+      }
+      // A fixed, warm welcome the specialist sends from their own WhatsApp. Not AI, and only with consent.
+      const welcome =
+        `Hi ${d.firstName}, you're welcome to The WaterBrook Church! It was lovely to meet you in the lounge today. ` +
+        'We would love to see you at our Wednesday midweek prayer service at 6:30pm, and again on Sunday at 10am. ' +
+        'You can explore our ministries and communities here: ' +
+        'https://connection-matters-7iek5k.v2.appdeploy.ai/#/communities. The Red Carpet Team';
+      const whatsappWelcomeUrl =
+        d.consentContact && record.phoneE164
+          ? `https://wa.me/${record.phoneE164.slice(1)}?text=${encodeURIComponent(welcome)}`
+          : null;
+      return json({ status: created ? 'created' : 'merged', visitorId: record.id, whatsappWelcomeUrl }, created ? 201 : 200);
+    }),
+  ],
+
+  // Read-only leadership sheet: the same push the 2-hourly cron makes, on demand.
+  'POST /api/admin/sheet-sync': [requireAdmin, safe('sheet-sync', async () => json(await syncLeadershipSheet()))],
+
   'POST /api/admin/groups': [
     requireAdmin,
     safe('groups', async () => {
@@ -1113,6 +1530,7 @@ export const handler = router({
             meets: g.meets,
             leader: g.leader,
             description: g.description,
+            official: g.official,
             members: members.length,
             quiet: members.filter(p => p.attended && attendancePattern(p.attended).quiet).length,
             joining: w.suggestions.filter(s => s.status === 'approved' && s.finalGroupId === g.id).length,
@@ -1206,7 +1624,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);
@@ -1217,3 +1635,52 @@ export const handler = router({
     }),
   ],
 });
+
+// ---------- Read-only leadership Google Sheet (Update 001) ----------
+// Every 2 hours (cron.json) the desk's status is posted to a Google Apps Script web app that rewrites the
+// leadership sheet. Volunteers never type into the sheet. Prayer requests, pastoral notes and feedback are
+// never sent. Without SHEET_WEBHOOK_URL the sync is skipped.
+
+async function syncLeadershipSheet(): Promise<{ status: 'sent' | 'skipped' | 'failed'; rows: number; error?: string }> {
+  const url = await readSecret('SHEET_WEBHOOK_URL');
+  const w = await loadWorld();
+  const rows = w.visitors.map(v => {
+    const p = visitorPerson(v);
+    const t = touchState(v.id, w);
+    return {
+      'Visitor Name': `${v.firstName} ${v.lastName ?? ''}`.trim(),
+      Phone: v.phoneE164 ?? '',
+      Neighbourhood: v.area ?? '',
+      'Captured By': v.capturedBy ? volunteerName(v.capturedBy) : v.captureMode === 'lounge_assisted' ? 'Red Carpet' : 'Self (QR)',
+      'Mon-Tue Touchpoints': `${Math.min(t.touches.mon_tue_pre_midweek, 3)}/3`,
+      'Sat-Sun Touchpoints': `${Math.min(t.touches.sat_sun_pre_sunday, 3)}/3`,
+      'Latest Handoff Note': t.lastTouch?.nextAngle ?? t.lastTouch?.summary ?? '',
+      'Current Stage': STAGES.find(s => s.id === p.stage)?.label ?? p.stage,
+      'Wants Membership': v.wantsMembership ? 'Yes' : 'No',
+      'First Visit': v.createdAt.slice(0, 10),
+    };
+  });
+  if (!url) return { status: 'skipped', rows: rows.length };
+  if (!/^https:\/\/script\.google\.com\//.test(url)) {
+    return { status: 'failed', rows: rows.length, error: 'SHEET_WEBHOOK_URL must be a script.google.com web app address.' };
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sentAt: now(), rows }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error(`The sheet answered ${res.status}`);
+    return { status: 'sent', rows: rows.length };
+  } catch (e) {
+    const error = e instanceof Error ? e.message.slice(0, 120) : 'Unknown error';
+    console.error(JSON.stringify({ event: 'sheet_sync_failed', error }));
+    return { status: 'failed', rows: rows.length, error };
+  }
+}
+
+export const leadershipSheetSync = async () => {
+  await syncLeadershipSheet();
+  return { statusCode: 200 };
+};

@@ -8,6 +8,12 @@ import { deskError } from './Shell';
 interface Overview {
   today: string;
   weekEnd: string;
+  openWindow: string;
+  rotation: { id: string; label: string; goal: string; people: number; needTouches: number }[];
+  prayer: PersonRow[];
+  birthdays: { person: PersonRow; birthday: string }[];
+  membership: number;
+  milestones: { person: PersonRow; label: string }[];
   needWelcome: { person: PersonRow; late: boolean; reason: string }[];
   due: { followup: Followup; overdue: boolean; person: PersonRow | null }[];
   quiet: { person: PersonRow; pattern: { reason: string; missed: number } }[];
@@ -102,6 +108,21 @@ export function WeekPage() {
           <strong>{data.care.length}</strong>
           <span>Need a pastor</span>
         </a>
+      </nav>
+
+      <nav className="waves" aria-label="Rotation waves">
+        {data.rotation.map(r => (
+          <a key={r.id} className={r.id === data.openWindow ? 'wave open' : 'wave'} href={`#/rotation?cycle=${r.id}`}>
+            <strong>
+              {r.label}
+              {r.id === data.openWindow ? ', open today' : ''}
+            </strong>
+            <span>
+              {r.people} in this wave, {r.needTouches} still under 3 touchpoints
+            </span>
+            <span>{r.goal}</span>
+          </a>
+        ))}
       </nav>
 
       {nothing ? (
@@ -214,6 +235,31 @@ export function WeekPage() {
               )}
             </section>
 
+            {data.prayer.length > 0 && (
+              <section id="prayer" aria-labelledby="prayer-title">
+                <div className="section-title">
+                  <h2 id="prayer-title">Prayer requests and lounge notes</h2>
+                  <p>For the pastoral team. Never sent to AI.</p>
+                </div>
+                <ul className="list">
+                  {data.prayer.map(p => (
+                    <li className="item" key={p.id}>
+                      <Avatar first={p.firstName} last={p.lastName} />
+                      <div>
+                        <Who p={p} />
+                        <p className="why">
+                          <HandHeart size={16} style={{ verticalAlign: '-2px' }} /> Left a prayer request or a note from the lounge.
+                        </p>
+                      </div>
+                      <a className="btn act" href={personLink(p.id)}>
+                        Open
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section id="care" aria-labelledby="care-title">
               <div className="section-title">
                 <h2 id="care-title">Needs a pastor</h2>
@@ -265,8 +311,35 @@ export function WeekPage() {
               </ul>
             </section>
 
+            {(data.birthdays.length > 0 || data.membership > 0 || data.milestones.length > 0) && (
+              <section className="panel" aria-labelledby="celebrate-title">
+                <h2 id="celebrate-title">To celebrate</h2>
+                {data.membership > 0 && (
+                  <p className="small" style={{ marginTop: '0.75rem' }}>
+                    {data.membership} first-timer{data.membership === 1 ? ' would' : 's would'} like to become a member of TWB.
+                  </p>
+                )}
+                {(data.birthdays.length > 0 || data.milestones.length > 0) && (
+                  <ul className="list funnel" style={{ marginTop: '0.5rem' }}>
+                    {data.birthdays.map(b => (
+                      <li key={b.person.id}>
+                        <a href={personLink(b.person.id)}>{fullName(b.person)}</a>
+                        <span className="small muted">Birthday {b.birthday.replace('-', '/')}</span>
+                      </li>
+                    ))}
+                    {data.milestones.map(m => (
+                      <li key={`m-${m.person.id}`}>
+                        <a href={personLink(m.person.id)}>{fullName(m.person)}</a>
+                        <span className="small muted">{m.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
             <section className="panel" aria-labelledby="funnel-title">
-              <h2 id="funnel-title">The first 30 days</h2>
+              <h2 id="funnel-title">The TWB journey</h2>
               <ul className="list funnel">
                 {STAGES.map(s => (
                   <li key={s.id}>

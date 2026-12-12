@@ -1,4 +1,6 @@
 import {
+  Armchair,
+  ArrowsClockwise,
   CalendarCheck,
   HandHeart,
   PresentationChart,
@@ -15,8 +17,10 @@ import { Avatar } from '../ui';
 
 const NAV = [
   { key: 'desk', label: 'This week', icon: CalendarCheck },
+  { key: 'rotation', label: 'Rotation', icon: ArrowsClockwise },
+  { key: 'lounge', label: 'Lounge assist', icon: Armchair },
   { key: 'people', label: 'People', icon: UsersThree },
-  { key: 'groups', label: 'Groups', icon: UsersFour },
+  { key: 'groups', label: 'Ministries', icon: UsersFour },
   { key: 'events', label: 'QR and events', icon: QrCode },
   { key: 'scan', label: 'Scan a contact', icon: Scan },
   { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
@@ -46,6 +50,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(undefined);
     adminToken.set(code.trim());
+    sessionStorage.removeItem('connection.locked');
     try {
       await api('/api/admin/check', { admin: true });
       onDone();
@@ -66,7 +71,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
         </a>
         <h1>Sign in to the welcome desk</h1>
         <p className="muted" style={{ marginTop: '0.5rem' }}>
-          Use the access code from the welcome team lead.
+          {sessionStorage.getItem('connection.locked')
+            ? 'The desk locked itself after 15 quiet minutes, to keep first-timers\' details safe. Enter the access code again.'
+            : 'Use the access code from the Red Carpet team lead.'}
         </p>
         <form onSubmit={submit} noValidate className="form-grid">
           {error && (
@@ -128,6 +135,28 @@ export function DeskShell({ current, children }: { current: string; children: Re
     window.addEventListener('desk-signout', out);
     return () => window.removeEventListener('desk-signout', out);
   }, []);
+
+  // Lounge phones get passed around: lock the desk after 15 quiet minutes. The access code is asked for again.
+  useEffect(() => {
+    if (!signedIn) return;
+    let last = Date.now();
+    const touch = () => {
+      last = Date.now();
+    };
+    const events = ['pointerdown', 'keydown', 'scroll'] as const;
+    events.forEach(e => window.addEventListener(e, touch, { passive: true }));
+    const timer = window.setInterval(() => {
+      if (Date.now() - last > 15 * 60000) {
+        adminToken.clear();
+        sessionStorage.setItem('connection.locked', '1');
+        setSignedIn(false);
+      }
+    }, 30000);
+    return () => {
+      events.forEach(e => window.removeEventListener(e, touch));
+      window.clearInterval(timer);
+    };
+  }, [signedIn]);
 
   if (!signedIn) return <SignIn onDone={() => setSignedIn(true)} />;
   if (!volunteer)

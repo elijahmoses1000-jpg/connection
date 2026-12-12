@@ -6,7 +6,8 @@ import { deskError } from './Shell';
 interface GroupRow {
   id: string;
   name: string;
-  kind: 'small_group' | 'serving_team' | 'newcomers';
+  kind: 'newcomers' | 'fellowship' | 'ministry' | 'prayer' | 'neighbourhood';
+  official: boolean;
   area: string | null;
   meets: string;
   leader: string;
@@ -16,7 +17,13 @@ interface GroupRow {
   joining: number;
 }
 
-const KIND = { small_group: 'Small group', serving_team: 'Serving team', newcomers: 'First step' };
+const KIND = {
+  newcomers: 'First step',
+  fellowship: 'Fellowship',
+  ministry: 'Ministry',
+  prayer: 'Prayer',
+  neighbourhood: 'Neighbourhood circle',
+};
 
 export function GroupsPage() {
   const [groups, setGroups] = useState<GroupRow[] | null>(null);
@@ -32,8 +39,11 @@ export function GroupsPage() {
     <>
       <header className="page-head">
         <div>
-          <h1>Groups and serving teams</h1>
-          <p>Where people find belonging. Suggestions are matched against this list, and only this list.</p>
+          <h1>Ministries and communities</h1>
+          <p>
+            TWB's ministries, the prayer community and proposed neighbourhood circles. Suggestions are matched against this list,
+            and only this list. Descriptions are drafts to confirm with TWB.
+          </p>
         </div>
       </header>
       {error && (
@@ -49,10 +59,13 @@ export function GroupsPage() {
             <article className="group" key={g.id}>
               <div className="spread">
                 <h2>{g.name}</h2>
-                <span className={g.kind === 'newcomers' ? 'pill warn' : 'pill accent'}>{KIND[g.kind]}</span>
+                <span className={g.official ? 'pill accent' : 'pill warn'}>
+                  {KIND[g.kind]}
+                  {g.official ? '' : ', proposed'}
+                </span>
               </div>
               <p className="muted">
-                {g.meets}. Led by {g.leader}.
+                {g.meets}. {g.leader ? `Led by ${g.leader}.` : 'Leader to confirm with TWB.'}
               </p>
               <p>{g.description}</p>
               <p className="numbers">

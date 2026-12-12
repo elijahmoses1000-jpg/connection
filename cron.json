@@ -1,0 +1,8 @@
+[
+  {
+    "name": "leadership-sheet-sync",
+    "cron": "0 */2 * * *",
+    "handler": "leadershipSheetSync",
+    "timezone": "Africa/Lagos"
+  }
+]

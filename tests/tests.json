@@ -6,12 +6,12 @@
     "covers": [
       "demo QR link (GET /api/demo/connect-link)",
       "signed event check (GET /api/events/:id)",
-      "three-step visitor card",
+      "four-step TWB first-timer card",
       "consent checkbox",
       "visitor connect (POST /api/connect)",
       "thank-you screen"
     ],
-    "description": "Verifies a first-time visitor can open the card from the QR link, go through the three steps with consent and reach the thank-you screen.",
+    "description": "Verifies a first-timer can open the card from the QR link, go through the four steps with consent and reach the welcome screen.",
     "steps": [
       "Open the home page",
       "Click Try the visitor card",
@@ -19,10 +19,11 @@
       "Click Continue",
       "Type 0803 000 0001 in the Phone or WhatsApp field",
       "Click Continue",
-      "Tick Keep my details so the welcome team can get to know me",
+      "Click Continue",
+      "Tick Keep my details so the Red Carpet team can get to know me",
       "Click Send my details"
     ],
-    "expected": "A heading reading Thank you, Chidi. is visible, with a What happens next list below it."
+    "expected": "A heading reading You're welcome, Chidi! is visible, with a What happens next list below it."
   },
   {
     "name": "Visitor card will not continue without a first name",
@@ -37,7 +38,7 @@
       "Click Try the visitor card",
       "Click Continue without typing anything"
     ],
-    "expected": "The message Please tell us your first name. is visible and the card still shows Step 1 of 3."
+    "expected": "The message Please tell us your first name. is visible and the card still shows Step 1 of 4."
   },
   {
     "name": "A forged QR link is refused",
@@ -97,5 +98,19 @@
       "Click Send my details"
     ],
     "expected": "An error message saying something went wrong is visible and no Thank you heading is shown."
+  },
+  {
+    "name": "Public communities page lists TWB ministries and service times",
+    "viewport": "mobile",
+    "covers": [
+      "public communities page (#/communities)",
+      "service times",
+      "ministries list"
+    ],
+    "description": "Verifies a visitor can see the service times and TWB ministries without signing in.",
+    "steps": [
+      "Open the app address with #/communities added to the end"
+    ],
+    "expected": "The heading Find your place at The WaterBrook Church is visible, with Sunday Celebration Service, 10:00am, Brook Brothers and Brook Ladies listed."
   }
 ]

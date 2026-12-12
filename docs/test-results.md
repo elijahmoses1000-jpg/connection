@@ -102,3 +102,12 @@ Not yet run live: the volunteer desk (needs `ADMIN_TOKEN`), a real AI answer, a 
 | Deployed source against this repository | Same bytes for every file (restored from the deploy payloads, line counts checked) |
 
 Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI answer, a phone camera scan.
+
+## v0.8.0 TWB alignment (12 December 2026)
+
+- `npm run typecheck`: clean. `npm test`: 52 passed (new: rotation windows, the 3-touchpoint and confirmation transitions, old-stage mapping, visiting-never-gets-a-circle, card-driven matches for Chidi, Amaka and Tunde).
+- `npm run build:local`: built.
+- Deployed to AppDeploy in six staged calls (intents marked v0.8.0), then one sync fix. AppDeploy validation passed; QA reported no frontend, network or backend errors. The `leadership-sheet-sync` cron is registered (every 2 hours, Africa/Lagos).
+- Byte sync: every file sent was rebuilt from the deploy inputs, starting from the v0.7.0 commit, and compared with the repository. 24 files, 0 differences. (A literal byte-order mark was stripped in transit once; the CSV export now builds it with `String.fromCharCode(0xfeff)`.)
+- Live: `/api/admin/rotation` and `/api/admin/lounge` answer 401 to a wrong access code; the demo QR link works; `#/communities` lists the services and ministries; the card shows Step 1 of 4 on a 375px screen.
+- Not verified live: the desk's new screens with the real access code (the user holds it), a live Google Sheet (no `SHEET_WEBHOOK_URL` yet), and the 15-minute claim with two volunteers at once (covered by the route logic, not by an automated test).

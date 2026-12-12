@@ -1,23 +1,23 @@
 [
   {
     "name": "Chidi, new to Lagos",
-    "visitor": { "firstName": "Chidi", "lastName": "Okafor", "phone": "0803 000 0001", "area": "Lekki", "lifeStage": "Young professional",
+    "visitor": { "firstName": "Chidi", "lastName": "Okafor", "phone": "0803 000 0001", "area": "Lekki", "gender": "Male", "maritalStatus": "Single", "profession": "Professional", "visiting": "Staying close by", "interests": ["brook-business-alliance"],
       "hopingToFind": "I moved to Lagos for work. Friends my age and a midweek group near Lekki." },
-    "acceptable": ["lekki-young-pros"],
-    "why": "Lives in Lekki, a young professional, asks for friends his age midweek: Lekki Young Professionals meets Thursdays in Lekki Phase 1."
+    "acceptable": ["brook-business-alliance", "lekki-circle", "brook-brothers"],
+    "why": "A single professional man in Lekki who ticked Brook Business Alliance and wants friends nearby: the Business Alliance, the Lekki circle or Brook Brothers all fit."
   },
   {
     "name": "Amaka, young family on the Mainland",
-    "visitor": { "firstName": "Amaka", "lastName": "Eze", "phone": "0803 000 0002", "area": "Surulere", "lifeStage": "Parent of young children",
+    "visitor": { "firstName": "Amaka", "lastName": "Eze", "phone": "0803 000 0002", "area": "Surulere", "gender": "Female", "maritalStatus": "Married", "profession": "Professional", "visiting": "Staying close by", "interests": ["kidstone"],
       "hopingToFind": "Somewhere my kids are looked after while I meet other parents." },
-    "acceptable": ["mainland-parents"],
-    "why": "Lives in Surulere with young children and wants childcare: Mainland Parents meets in Surulere with childcare provided."
+    "acceptable": ["kidstone", "brook-ladies", "surulere-circle"],
+    "why": "A mother in Surulere who wants her children looked after: Kidstone first, with Brook Ladies or the Surulere circle."
   },
   {
     "name": "Tunde, student who plays keyboard",
-    "visitor": { "firstName": "Tunde", "lastName": "Bakare", "phone": "0803 000 0003", "area": "Yaba", "lifeStage": "Student",
+    "visitor": { "firstName": "Tunde", "lastName": "Bakare", "phone": "0803 000 0003", "area": "Yaba", "gender": "Male", "maritalStatus": "Single", "profession": "Student", "visiting": "Staying close by", "interests": ["creatives"],
       "hopingToFind": "I play keyboard and would love to serve in music, and meet other students." },
-    "acceptable": ["worship-team", "yaba-campus"],
-    "why": "A Yaba student who plays keyboard: the Worship Team fits his gift and Yaba Campus Fellowship fits where he lives and studies. Either is a good first choice; both should appear."
+    "acceptable": ["creatives", "yaba-circle", "brook-academy"],
+    "why": "A Yaba student who plays keyboard: Creatives fits his gift; the Yaba circle or Brook Academy fit where he is in life."
   }
 ]

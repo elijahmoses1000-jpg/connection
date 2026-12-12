@@ -1,11 +1,14 @@
-import { ArrowRight, Coffee, HandHeart, Handshake, UsersThree } from '@phosphor-icons/react';
+import { ArrowRight, CalendarCheck, HandHeart, Handshake, Phone, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { api, connectUrl } from '../api';
 
 const HONEST: [string, string, string][] = [
   ['QR welcome card, storage, vCard', 'Real', 'Visitors scan, fill in the card and are saved to the database with their consent.'],
   ['Group suggestions and messages', 'Real AI', 'AppDeploy AI reads their own words. A named volunteer approves every message.'],
+  ['Rotation waves and touchpoints', 'Real', 'Mon-Tue and Sat-Sun waves, 3 touchpoints each, 15-minute claim locks and handoff notes.'],
+  ['Red Carpet lounge assist', 'Real', 'Specialists register guests in the lounge and send a WhatsApp welcome from their own phone.'],
   ['Follow-ups and the weekly list', 'Real', 'Assigned, tracked and closed by volunteers on the welcome desk.'],
+  ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet. Never includes prayer requests.'],
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
   ['Sending on WhatsApp', 'By hand', 'The volunteer sends from their own phone. Nothing is sent automatically.'],
   ['CRM sync', 'Optional', 'Twenty CRM sync works when the church connects one. Not connected for the demo.'],
@@ -45,8 +48,8 @@ export function HomePage() {
           <div>
             <h1>No one stays a stranger.</h1>
             <p className="lede">
-              Visitors say hello with a QR code. The welcome team gets a calm weekly list of who to reach, and AI
-              help that a person always checks.
+              First-timers at The WaterBrook Church say hello with a QR code. The Red Carpet team gets a calm weekly
+              list of who to call, and AI help that a person always checks.
             </p>
             <div className="row">
               <a className="btn primary big" href="#/desk">
@@ -62,34 +65,34 @@ export function HomePage() {
           </div>
 
           <div className="journey-card">
-            <h2>The first 30 days at The WaterBrook Church</h2>
+            <h2>A first-timer's first two weeks at TWB</h2>
             <ol>
               <li>
                 <Handshake size={22} weight="duotone" />
                 <div>
-                  <strong>Sunday: a welcome card in 30 seconds</strong>
-                  <span>Scan, say hello, choose what we may do with your details.</span>
+                  <strong>Sunday, 10am: welcomed in the lounge</strong>
+                  <span>The pastor prays with them. They scan the QR, or Red Carpet registers them.</span>
                 </div>
               </li>
               <li>
-                <HandHeart size={22} weight="duotone" />
+                <Phone size={22} weight="duotone" />
                 <div>
-                  <strong>Within 48 hours: a message from a person</strong>
-                  <span>Drafted with AI from your own words, checked and sent by a volunteer.</span>
+                  <strong>Monday and Tuesday: three touchpoints</strong>
+                  <span>Red Carpet calls in turns, each picking up the last caller's note.</span>
                 </div>
               </li>
               <li>
-                <Coffee size={22} weight="duotone" />
+                <CalendarCheck size={22} weight="duotone" />
                 <div>
-                  <strong>Next Sunday: coffee with the welcome team</strong>
-                  <span>A familiar face in the foyer after the 2nd service.</span>
+                  <strong>Wednesday 6:30pm, then Sunday 10am</strong>
+                  <span>Midweek prayer, then a second Sunday, with a Sat-Sun call in between.</span>
                 </div>
               </li>
               <li>
                 <UsersThree size={22} weight="duotone" />
                 <div>
-                  <strong>By day 30: a group near you</strong>
-                  <span>Matched on where you live, your stage of life and what you said you hoped for.</span>
+                  <strong>Then: a ministry or community</strong>
+                  <span>Matched on their card and their own words. <a href="#/communities" style={{ color: 'inherit' }}>See the ministries</a></span>
                 </div>
               </li>
             </ol>

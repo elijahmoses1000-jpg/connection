@@ -1,5 +1,5 @@
 import { useId, type FormEvent } from 'react';
-import { AREAS, LIFE_STAGES } from '../../shared/connect';
+import { AREAS, PROFESSIONS } from '../../shared/connect';
 
 export interface ContactValues {
   firstName: string;
@@ -95,10 +95,10 @@ export function ContactForm({ values, onChange, onSubmit, busy, errors, formErro
           </select>
         </label>
         <label className="field">
-          <span>Stage of life</span>
+          <span>Work</span>
           <select value={values.lifeStage} onChange={e => set('lifeStage', e.target.value)}>
             <option value="">Choose</option>
-            {LIFE_STAGES.map(s => (
+            {PROFESSIONS.map(s => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -141,7 +141,8 @@ export function toPayload(v: ContactValues) {
     phone: v.phone,
     email: v.email,
     area: v.area,
-    lifeStage: v.lifeStage,
+    // The volunteer form keeps its Work answer in lifeStage; it is sent as the card's profession.
+    profession: v.lifeStage,
     hopingToFind: v.hopingToFind,
     consents: { store: v.consentStore, contact: v.consentContact, push: v.consentPush },
   };

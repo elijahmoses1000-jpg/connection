@@ -1,7 +1,7 @@
-import { HandHeart, MagnifyingGlass, Moon } from '@phosphor-icons/react';
+import { DownloadSimple, HandHeart, MagnifyingGlass, Moon, PushPin } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { STAGES } from '../../shared/people';
-import { api, currentRoute } from '../api';
+import { api, currentRoute, downloadCsv, pins } from '../api';
 import { Avatar, Skeleton, StagePill, ago, fullName, shortDate, type PersonRow } from '../ui';
 import { deskError } from './Shell';
 
@@ -34,6 +34,25 @@ export function PeoplePage() {
     return () => clearTimeout(t);
   }, [stage, filter, q]);
 
+  const pinned = new Set(pins.all());
+  const pinnedFirst = (list: PersonRow[]) => [...list.filter(p => pinned.has(p.id)), ...list.filter(p => !pinned.has(p.id))];
+
+  // The export carries what the leadership sheet carries. Never prayer requests, lounge notes, feedback or phone numbers.
+  function exportList() {
+    if (!data) return;
+    const stageLabel = (id: string) => STAGES.find(s => s.id === id)?.label ?? id;
+    downloadCsv(`twb-people-${new Date().toISOString().slice(0, 10)}.csv`, data.people.map(p => ({
+      Name: fullName(p),
+      Neighbourhood: p.area ?? '',
+      Kind: p.kind === 'member' ? 'Member' : 'First-timer',
+      Stage: stageLabel(p.stage),
+      'Mon-Tue touchpoints': `${Math.min(p.touches.mon_tue_pre_midweek, 3)}/3`,
+      'Sat-Sun touchpoints': `${Math.min(p.touches.sat_sun_pre_sunday, 3)}/3`,
+      'Latest handoff note': p.lastTouch?.nextAngle ?? p.lastTouch?.summary ?? '',
+      'First seen': p.createdAt.slice(0, 10),
+    })));
+  }
+
   return (
     <>
       <header className="page-head">
@@ -41,9 +60,15 @@ export function PeoplePage() {
           <h1>People</h1>
           <p>Everyone the welcome team is walking with, from first visit to belonging.</p>
         </div>
-        <a className="btn" href="#/scan">
-          Add from a contact QR
-        </a>
+        <div className="row">
+          <button type="button" className="btn quiet" disabled={!data?.people.length} onClick={exportList}>
+            <DownloadSimple size={18} />
+            Export list
+          </button>
+          <a className="btn" href="#/scan">
+            Add from a contact QR
+          </a>
+        </div>
       </header>
 
       <div className="toolbar">
@@ -112,7 +137,7 @@ export function PeoplePage() {
               </tr>
             </thead>
             <tbody>
-              {data.people.map(p => (
+              {pinnedFirst(data.people).map(p => (
                 <tr key={p.id}>
                   <td>
                     <div className="who-cell">
@@ -121,6 +146,7 @@ export function PeoplePage() {
                         <a className="name" href={`#/person?id=${encodeURIComponent(p.id)}`}>
                           <strong>{fullName(p)}</strong>
                         </a>
+                        {pinned.has(p.id) && <PushPin size={14} weight="fill" aria-label="Pinned" style={{ marginLeft: '0.35rem', color: 'var(--accent)' }} />}
                         <div className="muted small">
                           {p.area ?? 'Area not given'}
                           {p.kind === 'visitor' && !p.simulated && ', visitor'}

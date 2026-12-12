@@ -18,6 +18,7 @@ const CHECKS = [
   'Every suggested group is checked against the real group list. Made-up groups are removed and flagged.',
   'Drafts are flagged when they skip the name, quote scripture, add a number or link, or miss the chosen group.',
   'Nothing is sent by the app. A named volunteer approves, then sends from their own WhatsApp.',
+  'Prayer requests and lounge notes from the pastor never go to the AI, the CRM or the leadership sheet.',
   'If the AI fails or is cut off, simple matching rules take over, and the volunteer is told.',
 ];
 
@@ -113,9 +114,13 @@ export function DemoPage() {
     },
     {
       title: 'Assign a follow-up',
-      text: 'A coffee chat or a call, given to the volunteer who lives nearest with the lightest load.',
+      text: 'Claim them in the Rotation, call, and log the touchpoint with a handoff note. Or assign a follow-up to a named volunteer.',
       done: s.openFollowups + s.doneThisWeek > 0,
-      action: null,
+      action: (
+        <a className="btn" href="#/rotation">
+          Open the Rotation
+        </a>
+      ),
     },
     {
       title: 'Show who needs attention this week',

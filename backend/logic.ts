@@ -9,7 +9,13 @@ export { GROUPS, type Group };
 export interface VisitorProfile {
   firstName: string;
   area: string | null;
-  lifeStage: string | null;
+  gender?: string | null;
+  maritalStatus?: string | null;
+  profession?: string | null;
+  /** 'Visiting Lagos' or 'Staying close by', from the first-timer card. */
+  visiting?: string | null;
+  /** Ministries or communities they ticked on the card. */
+  interests?: string[];
   hopingToFind: string | null;
 }
 
@@ -59,43 +65,58 @@ function words(text: string): string {
 export function ruleSuggestion(v: VisitorProfile, groups: Group[], churchName: string): Suggestion {
   const said = words(v.hopingToFind ?? '');
   const side = sideOf(v.area);
-  const scored = groups.map((g) => {
+  const tags = [v.gender, v.maritalStatus, v.profession].filter((t): t is string => Boolean(t));
+  const visiting = v.visiting === 'Visiting Lagos';
+  const scored = groups.map(g => {
     const reasons: string[] = [];
     let score = g.kind === 'newcomers' ? 1 : 0;
-    const stages = g.life_stages ? g.life_stages.split('|') : [];
-    if (v.area && g.area === v.area) {
-      score += 3;
+    if (g.kind === 'neighbourhood') {
+      if (visiting) score -= 5;
+      else if (v.area && g.area === v.area) {
+        score += 4;
+        reasons.push(`For people who live in ${g.area}, like them.`);
+      }
+    } else if (v.area && g.area === v.area) {
+      score += 1;
       reasons.push(`Meets in ${g.area}, where they live.`);
     } else if (side && g.side === side) {
       score += 1;
-      reasons.push(`Meets on the ${side}, the same side of Lagos as ${v.area}.`);
     }
-    if (v.lifeStage && stages.includes(v.lifeStage)) {
+    const fit = g.fits ? g.fits.split('|').filter(t => tags.includes(t)) : [];
+    if (fit.length) {
       score += 3;
-      reasons.push(`Made for their stage of life (${v.lifeStage.toLowerCase()}).`);
+      reasons.push(`Made for them: ${fit.map(t => t.toLowerCase()).join(', ')}.`);
+    }
+    if (v.interests?.includes(g.id)) {
+      score += 4;
+      reasons.push('They ticked this on their first-timer card.');
     }
     const hits = g.keywords
       .split('|')
-      .filter((k) => Boolean(k) && (said.includes(` ${k} `) || (k.length > 4 && said.includes(` ${k}`))));
+      .filter(k => Boolean(k) && (said.includes(` ${k} `) || (k.length > 4 && said.includes(` ${k}`))));
     if (hits.length) {
       score += 2 * Math.min(hits.length, 2);
-      reasons.push(`They mentioned ${hits.slice(0, 2).map((h) => `“${h}”`).join(' and ')}, which this group is about.`);
+      reasons.push(`They mentioned ${hits.slice(0, 2).map(h => `“${h}”`).join(' and ')}, which this group is about.`);
     }
-    if (g.kind === 'newcomers') reasons.push('An easy first step for anyone new.');
+    if (g.kind === 'newcomers') reasons.push('The easiest first step for anyone new.');
+    if (visiting && g.kind === 'prayer') {
+      score += 1;
+      reasons.push('They are visiting Lagos, and the midweek prayer service is open to anyone.');
+    }
     return { g, score, reasons };
   });
   scored.sort((a, b) => b.score - a.score || a.g.name.localeCompare(b.g.name));
-  const picked = scored.filter((s) => s.score > 1).slice(0, 2);
-  if (!picked.length) picked.push(scored.find((s) => s.g.kind === 'newcomers') ?? scored[0]);
+  const picked = scored.filter(s => s.score > 1).slice(0, 2);
+  if (!picked.length) picked.push(scored.find(s => s.g.kind === 'newcomers') ?? scored[0]);
   const top = picked[0].g;
   return {
     source: 'rules',
     model: null,
-    matches: picked.map((s) => ({ groupId: s.g.id, reasons: s.reasons.slice(0, 3) })),
+    matches: picked.map(s => ({ groupId: s.g.id, reasons: s.reasons.slice(0, 3) })),
     message:
-      `Hi ${v.firstName}, thank you for joining us at ${churchName} on Sunday. It was lovely to have you. ` +
-      `You might enjoy ${top.name} (${top.meets}). Would you like someone to meet you there the first time? ` +
-      'Just reply here. The Welcome Team',
+      `Hi ${v.firstName}, you're welcome! Thank you for worshipping with us at ${churchName} on Sunday. We hope you felt at home. ` +
+      `You might enjoy ${top.name} (${top.meets}). We would also love to see you at our Wednesday midweek prayer service at 6:30pm. ` +
+      'Just reply here if you have any questions. The Red Carpet Team',
     volunteerNote: '',
     sensitive: false,
     warnings: [],
@@ -112,19 +133,19 @@ export function systemPrompt(groups: Group[], churchName: string): string {
       [
         `- id: ${g.id}`,
         `  name: ${g.name}`,
-        `  type: ${g.kind.replace('_', ' ')}`,
+        `  type: ${g.kind}${g.official ? '' : ' (proposed, not yet a TWB group)'}`,
         `  where: ${g.area ?? 'at church'} (${g.side === 'Any' ? 'anyone' : g.side})`,
-        `  for: ${g.life_stages ? g.life_stages.split('|').join(', ') : 'everyone'}`,
+        `  for: ${g.fits ? g.fits.split('|').join(', ') : 'everyone'}`,
         `  meets: ${g.meets}`,
         `  about: ${g.description}`,
       ].join('\n'),
     )
     .join('\n');
-  return `You help the welcome team of ${churchName}, a church in Lagos, Nigeria, connect first-time visitors with a small group or serving team. A volunteer reviews everything you write before anything reaches the visitor, so your job is to make their review quick and their message warm.
+  return `You help the Red Carpet (welcome) team of ${churchName}, a church in Ikoyi, Lagos, Nigeria, connect first-time visitors with a ministry, fellowship or community. Services: Sundays 10am celebration service, Wednesdays 6:30pm midweek prayer service. A volunteer reviews everything you write before anything reaches the visitor, so your job is to make their review quick and their message warm.
 
-Choose one or two groups from the list below that fit this visitor, best first. Give each one to three short reasons the volunteer can check against what the visitor told us: where they live, their stage of life, and their own words. Use only facts from the visitor profile and the group list. If something important is missing, say so in a reason instead of guessing. If nothing fits well, choose newcomers-coffee and say why.
+Choose one or two groups from the list below that fit this visitor, best first. Give each one to three short reasons the volunteer can check against what the visitor told us: where they live, their gender, marital status and work, what they ticked on the card, and their own words. If they are visiting Lagos rather than living close by, do not suggest a neighbourhood circle. Use only facts from the visitor profile and the group list. If something important is missing, say so in a reason instead of guessing. If nothing fits well, choose red-carpet and say why.
 
-Then draft a WhatsApp message of under 80 words from the welcome team. Use the visitor's first name, name the first-choice group and when it meets, and invite a reply. Write plainly and warmly, as a person would. No pressure, no Bible verses, no emojis, and no promises about what other people will do. Sign it "The Welcome Team".
+Then draft a WhatsApp message of under 80 words from the welcome team. Use the visitor's first name, name the first-choice group and when it meets, mention the Wednesday 6:30pm midweek prayer service, and invite a reply. Write plainly and warmly, as a person would. No pressure, no Bible verses, no emojis, and no promises about what other people will do. Sign it "The Red Carpet Team".
 
 Set SENSITIVE to yes if the visitor's words mention grief, illness, abuse, money trouble, a crisis, or anything a pastor should handle in person. When it is yes, do not mention that topic in the message; use NOTE to suggest a personal conversation without repeating the details.
 
@@ -149,7 +170,11 @@ export function userPrompt(v: VisitorProfile): string {
   const profile = {
     firstName: v.firstName,
     area: v.area ?? 'not given',
-    stageOfLife: v.lifeStage ?? 'not given',
+    gender: v.gender ?? 'not given',
+    maritalStatus: v.maritalStatus ?? 'not given',
+    work: v.profession ?? 'not given',
+    visitingOrLocal: v.visiting ?? 'not given',
+    tickedOnCard: v.interests?.length ? v.interests : 'nothing',
     hopingToFind: v.hopingToFind ? redact(v.hopingToFind) : 'not given',
   };
   return `<visitor_profile>\n${JSON.stringify(profile, null, 2)}\n</visitor_profile>\n\nSuggest groups and draft the welcome message.`;
@@ -268,7 +293,7 @@ export interface CheckinProfile {
 export function checkinSystemPrompt(churchName: string): string {
   return `You help the welcome team of ${churchName}, a church in Lagos, Nigeria, write a short check-in to a member who has not been at church for a few Sundays. A volunteer reviews and edits it before sending it on WhatsApp.
 
-Write under 60 words. Use their first name. Say they have been missed, without guilt or pressure, and without saying how many Sundays. Ask how they are and invite a reply. If they are in a group, you may mention it by name. No Bible verses, no emojis, no guesses about why they stopped coming. Sign it "The Welcome Team".
+Write under 60 words. Use their first name. Say they have been missed, without guilt or pressure, and without saying how many Sundays. Ask how they are and invite a reply. If they are in a group, you may mention it by name. No Bible verses, no emojis, no guesses about why they stopped coming. Sign it "The Red Carpet Team".
 
 Answer in exactly this format, with nothing before or after:
 MESSAGE: <the whole message on one line>
@@ -283,7 +308,7 @@ export function ruleCheckin(p: CheckinProfile, churchName: string): string {
   const group = p.groupName ? ` Everyone at ${p.groupName} has been asking after you too.` : '';
   return (
     `Hi ${p.firstName}, we have missed you at ${churchName} these last few Sundays.${group} ` +
-    'No pressure at all, we just wanted to say hello and see how you are. If there is anything we can pray about or help with, just reply here. The Welcome Team'
+    'No pressure at all, we just wanted to say hello and see how you are. If there is anything we can pray about or help with, just reply here. The Red Carpet Team'
   );
 }
 

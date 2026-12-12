@@ -22,10 +22,20 @@ export const AREAS = [
   'Ikeja',
   'Gbagada',
   'Maryland',
+  'Agege',
+  'Ikorodu',
+  'Igando',
   'Mainland (other)',
   'Island (other)',
   'Outside Lagos',
 ] as const;
+
+// The TWB first-timer card (Red Carpet). Home address is asked as a neighbourhood only, for privacy.
+export const GENDERS = ['Male', 'Female'] as const;
+export const MARITAL = ['Single', 'Married', 'Divorced', 'Widowed'] as const;
+export const PROFESSIONS = ['Student', 'Entrepreneur', 'Professional', 'Other'] as const;
+export const HEARD_FROM = ['Website', 'Social media', 'Friends and family', 'Upper Room'] as const;
+export const VISITING = ['Visiting Lagos', 'Staying close by'] as const;
 
 /** Normalises a phone number to E.164. Local Nigerian formats (080…, 80…, 234…) become +234…. */
 export function normalizePhone(input: string): string | null {
@@ -73,7 +83,22 @@ export const connectSchema = z
       .pipe(z.email('That email address does not look right.').optional()),
     area: optionalText(60),
     lifeStage: optionalText(60),
+    gender: z.enum(GENDERS).optional().or(z.literal('').transform(() => undefined)),
+    maritalStatus: z.enum(MARITAL).optional().or(z.literal('').transform(() => undefined)),
+    birthday: z
+      .string()
+      .regex(/^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])$/, 'Choose a day and month.')
+      .optional()
+      .or(z.literal('').transform(() => undefined)),
+    profession: z.enum(PROFESSIONS).optional().or(z.literal('').transform(() => undefined)),
+    heardFrom: z.enum(HEARD_FROM).optional().or(z.literal('').transform(() => undefined)),
+    visiting: z.enum(VISITING).optional().or(z.literal('').transform(() => undefined)),
+    interests: z.array(z.string().max(40)).max(8).optional(),
     hopingToFind: optionalText(500),
+    // Prayer requests go to the pastoral team only. Never to AI, the CRM or the leadership sheet.
+    prayerRequest: optionalText(600),
+    feedback: optionalText(600),
+    wantsMembership: z.boolean().default(false),
     consents: z.object({
       store: z.literal(true, 'We can only keep your details if you agree.'),
       contact: z.boolean().default(false),

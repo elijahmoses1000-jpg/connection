@@ -16,7 +16,11 @@ const CHURCH = 'The WaterBrook Church';
 const profile = (v: (typeof samples)[number]['visitor']) => ({
   firstName: v.firstName,
   area: v.area,
-  lifeStage: v.lifeStage,
+  gender: v.gender,
+  maritalStatus: v.maritalStatus,
+  profession: v.profession,
+  visiting: v.visiting,
+  interests: v.interests,
   hopingToFind: v.hopingToFind,
 });
 
@@ -34,12 +38,14 @@ describe('three sample visitors (brief: explain each match)', () => {
     });
   }
 
-  it('Tunde gets both the Worship Team and Yaba Campus Fellowship', () => {
+  it('Tunde gets Creatives first, from his card and his own words', () => {
     const out = ruleSuggestion(profile(samples[2].visitor), GROUPS, CHURCH);
-    expect(out.matches.map(m => m.groupId).sort()).toEqual([
-      'worship-team',
-      'yaba-campus',
-    ]);
+    expect(out.matches[0].groupId).toBe('creatives');
+  });
+
+  it('never suggests a neighbourhood circle to someone visiting Lagos', () => {
+    const out = ruleSuggestion({ ...profile(samples[0].visitor), visiting: 'Visiting Lagos' }, GROUPS, CHURCH);
+    expect(out.matches.some(m => m.groupId.endsWith('-circle'))).toBe(false);
   });
 });
 
@@ -53,7 +59,6 @@ describe('privacy of the AI prompt', () => {
     const p = userPrompt({
       firstName: 'Chidi',
       area: 'Lekki',
-      lifeStage: null,
       hopingToFind: 'text me on 08030000001',
     });
     expect(p).not.toMatch(/Okafor|0803/);
@@ -64,12 +69,12 @@ describe('privacy of the AI prompt', () => {
 describe('reading the AI answer', () => {
   const good = [
     'SENSITIVE: no',
-    'GROUP: lekki-young-pros',
+    'GROUP: brook-business-alliance',
     'REASON: Meets in Lekki.',
     'REASON: For young professionals.',
-    'GROUP: ikeja-midweek',
+    'GROUP: lekki-circle',
     'REASON: Midweek.',
-    'MESSAGE: Hi Chidi, Lekki Young Professionals meets Thursdays 7pm. Would you like to come? The Welcome Team',
+    'MESSAGE: Hi Chidi, Brook Business Alliance meets Thursdays 7pm. Would you like to come? The Welcome Team',
     'NOTE:',
     'END',
   ].join('\n');
@@ -94,9 +99,9 @@ describe('reading the AI answer', () => {
         model: 'x',
         matches: [
           { groupId: 'made-up', reasons: ['x'] },
-          { groupId: 'lekki-young-pros', reasons: [] },
+          { groupId: 'brook-business-alliance', reasons: [] },
         ],
-        message: 'Hi Chidi, Lekki Young Professionals',
+        message: 'Hi Chidi, Brook Business Alliance',
         volunteerNote: '',
         sensitive: false,
         warnings: [],
@@ -104,7 +109,7 @@ describe('reading the AI answer', () => {
       v,
       GROUPS
     );
-    expect(out.matches.map(m => m.groupId)).toEqual(['lekki-young-pros']);
+    expect(out.matches.map(m => m.groupId)).toEqual(['brook-business-alliance']);
     expect(out.warnings.join(' ')).toMatch(/does not exist/);
   });
 });
@@ -114,7 +119,7 @@ describe('suggestFor', () => {
     const ai = vi
       .fn()
       .mockResolvedValue(
-        'SENSITIVE: no\nGROUP: mainland-parents\nREASON: Childcare provided.\nMESSAGE: Hi Amaka, Mainland Parents meets Fridays. The Welcome Team\nNOTE:\nEND'
+        'SENSITIVE: no\nGROUP: kidstone\nREASON: Childcare provided.\nMESSAGE: Hi Amaka, Kidstone meets Fridays. The Welcome Team\nNOTE:\nEND'
       );
     const out = await suggestFor(
       profile(samples[1].visitor),
@@ -123,7 +128,7 @@ describe('suggestFor', () => {
       ai
     );
     expect(out.source).toBe('ai');
-    expect(out.matches[0].groupId).toBe('mainland-parents');
+    expect(out.matches[0].groupId).toBe('kidstone');
   });
 
   it('falls back to rules, with a warning, when the AI fails', async () => {

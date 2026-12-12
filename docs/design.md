@@ -1,4 +1,4 @@
-# Design: Connection Matters (v0.7.0)
+# Design: Connection Matters (v0.8.0)
 
 The rules behind the interface. Read before changing any screen.
 
@@ -34,7 +34,11 @@ Warm and premium, quiet. One accent, generous space, type that reads well, motio
 ## Screens
 
 - **Home**: one message, two actions, the first-30-days card, and an honest "real and simulated" list.
-- **Visitor card**: three steps with a thin progress bar, labels above inputs, errors under the field, unticked consent boxes, offline save, and a "what happens next" thank-you.
+- **Rotation** (v0.8): three wave tabs (Mon-Tue, Sat-Sun, Extended care), an x/3 badge per person, the last handoff note in a left-ruled block, and a lock line ("Halima is on this one, 12m left") in the warn colour.
+- **Lounge assist** (v0.8): one short form for a specialist's phone, then a card with two big actions: Send WhatsApp welcome, Register next lounge guest.
+- **Communities** (v0.8, public): service times, TWB ministries as a two-column list, proposed neighbourhood circles as plain pills.
+- **Private pastoral box** (v0.8): prayer requests, lounge notes and feedback sit in their own panel with a warm top rule, labelled private.
+- **Visitor card**: four steps (v0.8; was three) with a thin progress bar, labels above inputs, errors under the field, unticked consent boxes, offline save, and a "what happens next" thank-you.
 - **This week**: four numbers, then four lists (welcome, follow-ups, gone quiet, needs a pastor), each row saying why the person is there and what to do. The team's load and the first-30-days counts sit beside it.
 - **Person**: the journey bar (click to move them on), about and their own words, the AI suggestion to check and approve, follow-ups, and a timeline of everything that happened.
 - **Sunday demo**: the brief's five steps with live ticks, demo data controls, how the AI is kept in check, and a typed-confirmation reset.

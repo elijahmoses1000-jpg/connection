@@ -1,6 +1,6 @@
 # Handoff: Connection Matters
 
-Status on 12 December 2026, version 0.7.0: rebuilt from scratch at the user's request to cover the whole brief, with a premium design. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.
+Status on 12 December 2026, version 0.8.0: aligned with TWB's real first-timer card, ministries and service times, the PRD (`Connection_matters.docx`) and Update 001 (rotational follow-up, Red Carpet Lounge Assist, leadership sheet). See `docs/twb-alignment.md` for what came from which document and what is still a draft to confirm with TWB. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.
 
 ## The project
 
@@ -15,16 +15,16 @@ Rules from the brief, which the code keeps:
 
 ## What is built and tested
 
-Live at https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`). Source on GitHub as `connection`; both hold the same files. 47 unit tests and the typecheck pass. Evidence is in `docs/test-results.md`.
+Live at https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`). Source on GitHub as `connection`; both hold the same files. 52 unit tests and the typecheck pass. Evidence is in `docs/test-results.md`.
 
 The five things the brief asks to show on Sunday, and where:
 
 | Brief step | Where |
 |---|---|
-| Register a sample visitor | QR welcome card `#/connect` (three steps, consent, offline save), volunteer scan `#/scan`, or **Sunday demo > Add them** for Chidi, Amaka and Tunde |
+| Register a sample visitor | TWB first-timer card `#/connect` (four steps, consent, offline save), **Lounge assist** `#/lounge` for Red Carpet specialists, volunteer scan `#/scan`, or **Sunday demo > Add them** for Chidi, Amaka and Tunde |
 | Suggest a group, with reasons | Person page: AI reads their own words, picks from the real group list, reasons shown; rules as the fallback |
 | Draft a welcome message | Same panel: edit, approve under your name, send yourself on WhatsApp |
-| Assign a follow-up | Person page: kind, who (suggested: nearby volunteer with the lightest load; care goes to the pastor), date, private note |
+| Assign a follow-up | **Rotation** `#/rotation`: claim (15-minute lock), call, log the touchpoint with a handoff note. Person page: kind, who (suggested: nearby volunteer with the lightest load; care goes to the pastor), date, private note |
 | Who needs attention this week | **This week** (`#/desk`): new visitors to welcome, follow-ups due, people gone quiet (from attendance), care requests |
 
 Push further: **Sunday demo > Load them** adds 500 fictional members with 12 weeks of attendance (generated in `shared/people.ts`, nothing stored), so the quiet ones and the team's load show up. AI drafts "we have missed you" check-ins for them, also approved by a person.
@@ -34,7 +34,9 @@ Push further: **Sunday demo > Load them** adds 500 fictional members with 12 wee
 | Backend routes | `backend/index.ts` (one `loadWorld` read per request, demo scale) |
 | Matching, drafts, checks | `backend/logic.ts`; labelled-line AI answers with an END marker |
 | People model | `shared/people.ts`: volunteers, groups, stages, 500 members, quiet detection, assignee suggestion |
-| Desk screens | `src/desk/`: Shell (sign-in, who is at the desk), Week, People, Person, Groups, Events, Demo |
+| Desk screens | `src/desk/`: Shell (sign-in, who is at the desk, 15-minute idle lock), Week, Rotation, Touch (touchpoint panel), Lounge, People, Person, Groups, Events, Demo |
+| Public | `src/pages/Communities.tsx` (`#/communities`): service times, ministries, proposed neighbourhood circles, socials |
+| Leadership sheet | `syncLeadershipSheet` in `backend/index.ts`, cron in `cron.json` (every 2 hours), Apps Script in `docs/leadership-sheet.md` |
 | Visitor | `src/pages/Connect.tsx`, offline outbox `src/outbox.ts` |
 | Design | `src/styles.css` and `docs/design.md` |
 
@@ -61,7 +63,10 @@ Listed in priority order; IDs are from `docs/acceptance-criteria.md`.
 - **AppDeploy hosting** (v0.6.0) in place of the starter's Cloudflare Worker and D1, at the user's request. Routes and rules are unchanged; the Cloudflare version is v0.5.0 in the handoff zip.
 - **Twenty is the CRM.**
 - **WhatsApp:** the volunteer sends the message through a `wa.me` link; there is no automatic sending.
-- **Data sent to the AI:** only the first name, area, life stage and the redacted note.
+- **Data sent to the AI:** only the first name, area, gender, marital status, work, visiting or local, the ministries ticked, and the redacted note. Never prayer requests, lounge notes or feedback; those are not sent to the CRM or the leadership sheet either.
+- **Home address** on TWB's paper card is asked as a neighbourhood only (PRD privacy rule, NDPA 2023).
+- **Journey stages** follow Update 001: welcomed, Mon-Tue wave, came midweek, Sat-Sun wave, second Sunday, integrated. Older records are mapped by `normalizeStage`.
+- **StoryPad** (GPL-3.0, Flutter) was read for ideas only; no code was copied. Adopted: pinned people, "on this day" visit anniversaries, note templates, a privacy-safe export and an idle lock. See `docs/twb-alignment.md`.
 - **BiblioX:** only the word filter and the PWA shell were reused. Its AI counsellor, Bible reading, hubs, sprints and translations were left out on purpose (see `docs/architecture.md`).
 - **AfriSpeech:** `africa-tts` is a later option as pre-recorded audio. `afrispeech-selector` is reference only (see `docs/speech-languages.md`).
 

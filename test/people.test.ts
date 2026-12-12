@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   attendancePattern,
+  cycleFor,
+  nextStage,
+  normalizeStage,
+  weekKey,
   simulatedMembers,
   suggestAssignee,
   recentSundays,
@@ -76,6 +80,7 @@ describe('spotting the quiet ones', () => {
 describe('who should follow up', () => {
   it('prefers a volunteer who lives nearby, then the lightest load', () => {
     expect(suggestAssignee('Ikeja', {})).toBe('halima');
+    expect(suggestAssignee('Ikorodu', {})).toBe('tobi');
     expect(suggestAssignee('Ikeja', { halima: 4 })).not.toBe('halima');
   });
 
@@ -121,5 +126,31 @@ describe('check-in drafts', () => {
       vi.fn().mockResolvedValue('MESSAGE: Hi Nkechi, sh1t week?\nEND')
     );
     expect(s.source).toBe('rules');
+  });
+});
+
+describe('the TWB rotation', () => {
+  it('opens the right wave for the day', () => {
+    expect(cycleFor('2026-12-14')).toBe('mon_tue_pre_midweek'); // Monday
+    expect(cycleFor('2026-12-16')).toBe('extended_care'); // Wednesday
+    expect(cycleFor('2026-12-19')).toBe('sat_sun_pre_sunday'); // Saturday
+    expect(weekKey('2026-12-20')).toBe('2026-12-14');
+  });
+
+  it('starts the Mon-Tue wave on the first touch and ends it after 3 or a confirmation', () => {
+    expect(nextStage('welcomed', 'mon_tue_pre_midweek', 1, 'voicemail_no_answer')).toBe('mon_tue_active');
+    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 2, 'confirmed_attending')).toBe('midweek_attended');
+    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 3, 'connected_warm')).toBe('sat_sun_active');
+  });
+
+  it('marks the second Sunday only on a confirmation in the Sat-Sun wave', () => {
+    expect(nextStage('midweek_attended', 'sat_sun_pre_sunday', 1, 'connected_warm')).toBe('sat_sun_active');
+    expect(nextStage('sat_sun_active', 'sat_sun_pre_sunday', 2, 'confirmed_attending')).toBe('second_visit_completed');
+  });
+
+  it('maps stages saved before the TWB journey', () => {
+    expect(normalizeStage('new')).toBe('welcomed');
+    expect(normalizeStage('belonging')).toBe('integrated');
+    expect(normalizeStage('sat_sun_active')).toBe('sat_sun_active');
   });
 });

@@ -1,18 +1,38 @@
 // The church's people model, shared by the browser and the backend.
-// Everything here is fictional demo data: volunteers, groups and the 500 simulated members.
+// Ministries and service times are The WaterBrook Church's (TWB). Volunteers, neighbourhood circles
+// and the 500 simulated members are fictional demo data.
 
-export type Stage = 'new' | 'welcomed' | 'coffee' | 'group' | 'belonging';
+/** The TWB first-timer journey (Update 001): Sunday welcome, the Mon-Tue wave before Wednesday's midweek
+ *  service, the Sat-Sun wave before the second Sunday, then integration into a ministry or community. */
+export type Stage =
+  | 'welcomed'
+  | 'mon_tue_active'
+  | 'midweek_attended'
+  | 'sat_sun_active'
+  | 'second_visit_completed'
+  | 'integrated';
 
-/** The first 30 days, from the brief: welcome, coffee chat, a group, then real belonging. */
 export const STAGES: { id: Stage; label: string; hint: string }[] = [
-  { id: 'new', label: 'First visit', hint: 'Filled in the welcome card' },
-  { id: 'welcomed', label: 'Welcomed', hint: 'A volunteer sent a first message' },
-  { id: 'coffee', label: 'Coffee chat', hint: 'Met someone from the welcome team' },
-  { id: 'group', label: 'In a group', hint: 'Joined a small group or serving team' },
-  { id: 'belonging', label: 'Belonging', hint: 'Coming regularly and known by name' },
+  { id: 'welcomed', label: 'Welcomed', hint: 'Registered and welcomed on Sunday' },
+  { id: 'mon_tue_active', label: 'Mon-Tue wave', hint: 'Being called before the Wednesday midweek service' },
+  { id: 'midweek_attended', label: 'Came midweek', hint: 'Came to the Wednesday 6:30pm midweek service' },
+  { id: 'sat_sun_active', label: 'Sat-Sun wave', hint: 'Being called before their second Sunday' },
+  { id: 'second_visit_completed', label: 'Second Sunday', hint: 'Came back for a second Sunday' },
+  { id: 'integrated', label: 'Integrated', hint: 'Joined a ministry or community' },
 ];
 
+/** Records saved before the TWB journey used the first-30-days stages. Map them onto the new ones. */
+export function normalizeStage(s: string | null | undefined): Stage {
+  if (STAGES.some(x => x.id === s)) return s as Stage;
+  return ({ new: 'welcomed', welcomed: 'mon_tue_active', coffee: 'midweek_attended', group: 'integrated', belonging: 'integrated' } as Record<string, Stage>)[s ?? ''] ?? 'welcomed';
+}
+
 export const stageLabel = (s: Stage) => STAGES.find(x => x.id === s)?.label ?? s;
+
+export const SERVICES = {
+  sunday: 'Sunday Celebration Service, 10:00am',
+  midweek: 'Wednesday Midweek Prayer Service, 6:30pm',
+};
 
 export interface Volunteer {
   id: string;
@@ -22,12 +42,13 @@ export interface Volunteer {
   pastoral?: boolean;
 }
 
+// Fictional Red Carpet team for the demo.
 export const VOLUNTEERS: Volunteer[] = [
-  { id: 'bisi', name: 'Bisi Adeyemi', role: 'Welcome team lead', area: 'Lekki' },
-  { id: 'kelechi', name: 'Kelechi Nwosu', role: 'Welcome volunteer', area: 'Yaba' },
-  { id: 'halima', name: 'Halima Bello', role: 'Welcome volunteer', area: 'Ikeja' },
-  { id: 'tobi', name: 'Tobi Ogunleye', role: 'Welcome volunteer', area: 'Victoria Island' },
-  { id: 'ngozi', name: 'Ngozi Okonkwo', role: 'Welcome volunteer', area: 'Surulere' },
+  { id: 'bisi', name: 'Bisi Adeyemi', role: 'Red Carpet lead', area: 'Lekki' },
+  { id: 'kelechi', name: 'Kelechi Nwosu', role: 'Red Carpet specialist', area: 'Yaba' },
+  { id: 'halima', name: 'Halima Bello', role: 'Red Carpet specialist', area: 'Ikeja' },
+  { id: 'tobi', name: 'Tobi Ogunleye', role: 'Red Carpet specialist', area: 'Ikorodu' },
+  { id: 'ngozi', name: 'Ngozi Okonkwo', role: 'Red Carpet specialist', area: 'Surulere' },
   { id: 'femi', name: 'Pastor Femi Adebayo', role: 'Pastoral care', area: 'Ikoyi', pastoral: true },
 ];
 
@@ -37,143 +58,230 @@ export const volunteerName = (id: string | null | undefined) =>
 export interface Group {
   id: string;
   name: string;
-  kind: 'small_group' | 'serving_team' | 'newcomers';
+  kind: 'newcomers' | 'fellowship' | 'ministry' | 'prayer' | 'neighbourhood';
   area: string | null;
   side: 'Island' | 'Mainland' | 'Any';
-  life_stages: string;
+  /** Card answers this community is made for: gender, marital status or profession, separated by "|". */
+  fits: string;
   meets: string;
-  leader: string;
+  leader: string | null;
   description: string;
   keywords: string;
+  /** False for anything this demo made up rather than took from TWB. */
+  official: boolean;
 }
 
-// Fictional groups for the demo.
+const N = (area: string, side: 'Island' | 'Mainland'): Group => ({
+  id: `${area.toLowerCase()}-circle`,
+  name: `${area} Neighbourhood Circle`,
+  kind: 'neighbourhood',
+  area,
+  side,
+  fits: '',
+  meets: 'Monthly, at a member\'s home (proposed)',
+  leader: null,
+  description: `Members who live in and around ${area}, for rides, meals and support during the week. Proposed in the product requirements; not yet a TWB group.`,
+  keywords: `near|close|neighbour|neighbourhood|${area.toLowerCase()}|rides|friends`,
+  official: false,
+});
+
+// TWB's ministries (from the TWB media card), the prayer community, and proposed neighbourhood circles.
+// Descriptions are short drafts to confirm with TWB; leaders are left blank until TWB names them.
 export const GROUPS: Group[] = [
   {
-    id: 'newcomers-coffee',
-    name: "Newcomers' Coffee",
-    kind: 'newcomers',
-    area: 'Ikoyi',
-    side: 'Any',
-    life_stages: '',
-    meets: 'Sundays after the 2nd service, church foyer',
-    leader: 'Bisi Adeyemi',
-    description:
-      'A relaxed 30 minutes with tea, coffee and a few people from the welcome team. The easiest first step for anyone new.',
-    keywords: 'new|friends|meet people|coffee|welcome|belong',
+    id: 'red-carpet', name: 'Red Carpet', kind: 'newcomers', area: 'Ikoyi', side: 'Any', fits: '',
+    meets: 'Sundays after the 10am service, in the lounge', leader: null,
+    description: 'The welcome ministry. Meets first-timers in the lounge and walks with them through their first weeks. The easiest first step.',
+    keywords: 'new|welcome|friends|meet people|belong|first',
+    official: true,
   },
   {
-    id: 'lekki-young-pros',
-    name: 'Lekki Young Professionals',
-    kind: 'small_group',
-    area: 'Lekki',
-    side: 'Island',
-    life_stages: 'Young professional|Student',
-    meets: 'Thursdays 7pm, Lekki Phase 1',
-    leader: 'Dayo Martins',
-    description:
-      'Bible study and dinner for people in their 20s and 30s working on the Island. Strong on friendship and faith at work.',
-    keywords: 'friends|career|work|job|young|bible study|dinner|age',
+    id: 'prayer-community', name: 'Prayer Community', kind: 'prayer', area: 'Ikoyi', side: 'Any', fits: '',
+    meets: 'Wednesdays 6:30pm, Midweek Prayer Service', leader: null,
+    description: 'Prayer as a cornerstone of the Christian life, to stay consistent and thrive. Gathers at the midweek prayer service.',
+    keywords: 'prayer|pray|praying|intercession|midweek|spiritual',
+    official: true,
   },
   {
-    id: 'yaba-campus',
-    name: 'Yaba Campus Fellowship',
-    kind: 'small_group',
-    area: 'Yaba',
-    side: 'Mainland',
-    life_stages: 'Student',
-    meets: 'Wednesdays 5pm, near UNILAG',
-    leader: 'Ife Akinola',
-    description: 'Students from UNILAG, YabaTech and nearby. Study groups, worship and exam-season prayer.',
-    keywords: 'student|campus|university|school|exams|study|worship',
+    id: 'brook-brothers', name: 'Brook Brothers', kind: 'fellowship', area: null, side: 'Any', fits: 'Male',
+    meets: 'Meeting times to confirm with TWB', leader: null,
+    description: 'The men of TWB, growing together in faith and friendship.',
+    keywords: 'men|man|brothers|husband|father|fellowship',
+    official: true,
   },
   {
-    id: 'ikoyi-couples',
-    name: 'Ikoyi and VI Couples',
-    kind: 'small_group',
-    area: 'Ikoyi',
-    side: 'Island',
-    life_stages: 'Married, no children|Parent of young children',
-    meets: 'Second Saturday of the month, 6pm',
-    leader: 'Chuka and Ada Obi',
-    description: 'Married couples sharing dinner and honest conversation about marriage and faith.',
-    keywords: 'marriage|married|couple|husband|wife|spouse',
+    id: 'brook-ladies', name: 'Brook Ladies', kind: 'fellowship', area: null, side: 'Any', fits: 'Female',
+    meets: 'Meeting times to confirm with TWB', leader: null,
+    description: 'The women of TWB, growing together in faith and friendship.',
+    keywords: 'women|woman|ladies|sisters|wife|mother|fellowship',
+    official: true,
   },
   {
-    id: 'mainland-parents',
-    name: 'Mainland Parents',
-    kind: 'small_group',
-    area: 'Surulere',
-    side: 'Mainland',
-    life_stages: 'Parent of young children|Parent of teenagers',
-    meets: 'Fridays 6:30pm, Surulere (childcare provided)',
-    leader: 'Funke Alabi',
-    description: 'Parents encouraging each other, with childcare during the meeting.',
-    keywords: 'parent|children|kids|family|parenting|teenager',
+    id: 'brook-business-alliance', name: 'Brook Business Alliance', kind: 'fellowship', area: null, side: 'Any', fits: 'Entrepreneur|Professional',
+    meets: 'Meeting times to confirm with TWB', leader: null,
+    description: 'Entrepreneurs and professionals bringing faith into work and business.',
+    keywords: 'business|work|career|job|entrepreneur|startup|professional|network',
+    official: true,
   },
   {
-    id: 'ikeja-midweek',
-    name: 'Ikeja Midweek Group',
-    kind: 'small_group',
-    area: 'Ikeja',
-    side: 'Mainland',
-    life_stages: 'Young professional|Married, no children|Parent of teenagers|Empty nester',
-    meets: 'Tuesdays 7pm, GRA Ikeja',
-    leader: 'Musa Ibrahim',
-    description: 'A mixed-age group on the Mainland. Bible study, prayer and a shared meal once a month.',
-    keywords: 'bible study|prayer|midweek|mixed|meal',
+    id: 'kidstone', name: 'Kidstone', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'Sundays during the 10am service', leader: null,
+    description: 'The children\'s ministry, for parents who want their children looked after and taught on Sundays.',
+    keywords: 'kids|children|child|parent|family|son|daughter|looked after',
+    official: true,
   },
   {
-    id: 'golden-years',
-    name: 'Golden Years Fellowship',
-    kind: 'small_group',
-    area: 'Ikoyi',
-    side: 'Any',
-    life_stages: 'Empty nester|Retired',
-    meets: 'Saturdays 10am at church',
-    leader: 'Mama Grace Oyelaran',
-    description: 'Older members meeting for tea, prayer and visits to members who cannot get out.',
-    keywords: 'retired|older|prayer|care|visits|fellowship',
+    id: 'brookstone', name: 'Brookstone', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'A TWB ministry. Description to confirm with TWB.',
+    keywords: 'brookstone',
+    official: true,
   },
   {
-    id: 'hospitality-team',
-    name: 'Hospitality Team',
-    kind: 'serving_team',
-    area: null,
-    side: 'Any',
-    life_stages: '',
-    meets: 'Sundays, on a monthly rota',
-    leader: 'Seun Bakare',
-    description: 'Welcomes people at the door and serves refreshments. Good for people who love meeting others.',
-    keywords: 'serve|serving|volunteer|welcome|hospitality|help|cook|people',
+    id: 'brook-academy', name: 'Brook Academy', kind: 'ministry', area: null, side: 'Any', fits: 'Student',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'A TWB ministry for learning and growth. Description to confirm with TWB.',
+    keywords: 'learn|learning|class|study|grow|academy|teach',
+    official: true,
   },
   {
-    id: 'worship-team',
-    name: 'Worship Team',
-    kind: 'serving_team',
-    area: null,
-    side: 'Any',
-    life_stages: '',
-    meets: 'Rehearsals Saturdays 4pm',
-    leader: 'Ebuka Chukwu',
-    description: 'Singers and musicians. A short audition with the music director comes first.',
-    keywords: 'music|sing|singer|worship|instrument|choir|guitar|keyboard|drums',
+    id: 'brookkeepers', name: 'Brookkeepers', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'Sundays and Wednesdays, on a rota', leader: null,
+    description: 'Ushers, protocol and hospitality. For people who love serving and making others feel at home.',
+    keywords: 'serve|serving|usher|ushering|protocol|hospitality|help|volunteer|people',
+    official: true,
   },
   {
-    id: 'media-team',
-    name: 'Media and Tech Team',
-    kind: 'serving_team',
-    area: null,
-    side: 'Any',
-    life_stages: '',
-    meets: 'Sundays, on a rota',
-    leader: 'Zainab Yusuf',
-    description: 'Cameras, sound, livestream and slides. Training given.',
-    keywords: 'media|tech|technology|camera|sound|video|design|livestream|slides',
+    id: 'concierge', name: 'Concierge', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'Sundays, on a rota', leader: null,
+    description: 'Guest services on Sundays. Description to confirm with TWB.',
+    keywords: 'guests|service|help|organise|coordination',
+    official: true,
   },
+  {
+    id: 'media', name: 'Media', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'Sundays and Wednesdays, on a rota', leader: null,
+    description: 'Cameras, sound, livestream and slides for services.',
+    keywords: 'media|camera|sound|video|livestream|slides|tech|technology|photography',
+    official: true,
+  },
+  {
+    id: 'communications', name: 'Communications', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'Church communications and social media (@TWB_media).',
+    keywords: 'writing|social media|communications|content|marketing|instagram',
+    official: true,
+  },
+  {
+    id: 'creatives', name: 'Creatives', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'Creative gifts in the service of the church. Scope (music, design, drama) to confirm with TWB.',
+    keywords: 'music|sing|keyboard|guitar|drums|art|design|creative|drama|dance|worship',
+    official: true,
+  },
+  {
+    id: 'evangelism', name: 'Evangelism', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'Sharing the love of Christ beyond the church walls.',
+    keywords: 'evangelism|share|gospel|witness|mission',
+    official: true,
+  },
+  {
+    id: 'outreaches', name: 'Outreaches', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'Community service outreaches, dates announced', leader: null,
+    description: 'Community service: serving society and showing love through action.',
+    keywords: 'outreach|community|serve|volunteer|charity|help|give',
+    official: true,
+  },
+  {
+    id: 'welfare', name: 'Welfare', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'To confirm with TWB', leader: null,
+    description: 'Practical care for members in need.',
+    keywords: 'welfare|care|support|help',
+    official: true,
+  },
+  {
+    id: 'counseling', name: 'Counseling', kind: 'ministry', area: null, side: 'Any', fits: '',
+    meets: 'By appointment', leader: null,
+    description: 'Confidential counselling. A pastor or counsellor arranges this in person, never by message.',
+    keywords: 'counsel|counseling|counselling|advice|marriage support',
+    official: true,
+  },
+  N('Lekki', 'Island'),
+  N('Ikeja', 'Mainland'),
+  N('Yaba', 'Mainland'),
+  N('Surulere', 'Mainland'),
+  N('Ikorodu', 'Mainland'),
+  N('Agege', 'Mainland'),
+  N('Igando', 'Mainland'),
 ];
 
 export const groupName = (id: string | null | undefined) => GROUPS.find(g => g.id === id)?.name ?? '';
+
+// ---------- Rotation windows (Update 001) ----------
+
+export type CycleWindow = 'mon_tue_pre_midweek' | 'sat_sun_pre_sunday' | 'extended_care';
+
+export const CYCLES: { id: CycleWindow; label: string; goal: string }[] = [
+  { id: 'mon_tue_pre_midweek', label: 'Mon-Tue wave', goal: '3 touchpoints before the Wednesday midweek service' },
+  { id: 'sat_sun_pre_sunday', label: 'Sat-Sun wave', goal: 'Bring them back for a second Sunday' },
+  { id: 'extended_care', label: 'Extended care', goal: 'Anyone still not settled, and people who have gone quiet' },
+];
+
+/** The window that is open on a given Lagos date (YYYY-MM-DD). Wednesday to Friday is extended care. */
+export function cycleFor(date: string): CycleWindow {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  if (day === 1 || day === 2) return 'mon_tue_pre_midweek';
+  if (day === 6 || day === 0) return 'sat_sun_pre_sunday';
+  return 'extended_care';
+}
+
+/** The Monday that starts the rotation week holding this Lagos date, so each wave counts its own touchpoints. */
+export function weekKey(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - back);
+  return d.toISOString().slice(0, 10);
+}
+
+export type TouchChannel = 'whatsapp' | 'phone_call' | 'sms' | 'in_person';
+export type TouchOutcome =
+  | 'connected_warm'
+  | 'connected_needs_prayer'
+  | 'voicemail_no_answer'
+  | 'whatsapp_sent'
+  | 'confirmed_attending'
+  | 'wrong_number';
+
+export const CHANNELS: { id: TouchChannel; label: string }[] = [
+  { id: 'whatsapp', label: 'WhatsApp' },
+  { id: 'phone_call', label: 'Phone call' },
+  { id: 'sms', label: 'SMS' },
+  { id: 'in_person', label: 'In person' },
+];
+
+export const OUTCOMES: { id: TouchOutcome; label: string }[] = [
+  { id: 'connected_warm', label: 'Spoke, went well' },
+  { id: 'connected_needs_prayer', label: 'Spoke, needs prayer' },
+  { id: 'voicemail_no_answer', label: 'No answer' },
+  { id: 'whatsapp_sent', label: 'WhatsApp sent' },
+  { id: 'confirmed_attending', label: 'Confirmed coming' },
+  { id: 'wrong_number', label: 'Wrong number' },
+];
+
+/** Where a person moves after a touchpoint: a wave starts on the first touch, and ends after 3 or a confirmation. */
+export function nextStage(current: Stage, window: CycleWindow, number: number, outcome: TouchOutcome): Stage {
+  const done = number >= 3 || outcome === 'confirmed_attending';
+  if (window === 'mon_tue_pre_midweek') {
+    if (done) return outcome === 'confirmed_attending' ? 'midweek_attended' : 'sat_sun_active';
+    return current === 'welcomed' ? 'mon_tue_active' : current;
+  }
+  if (window === 'sat_sun_pre_sunday') {
+    if (done && outcome === 'confirmed_attending') return 'second_visit_completed';
+    return current === 'integrated' || current === 'second_visit_completed' ? current : 'sat_sun_active';
+  }
+  return current;
+}
 
 // ---------- Sundays ----------
 
@@ -241,12 +349,11 @@ const LAST = [
 ];
 const AREAS_W: [string, number][] = [
   ['Lekki', 18], ['Ikoyi', 9], ['Victoria Island', 8], ['Ajah', 9], ['Yaba', 11], ['Surulere', 12],
-  ['Ikeja', 13], ['Gbagada', 8], ['Maryland', 6], ['Mainland (other)', 4], ['Island (other)', 2],
+  ['Ikeja', 13], ['Gbagada', 8], ['Maryland', 6], ['Agege', 5], ['Ikorodu', 6], ['Igando', 4],
+  ['Mainland (other)', 3], ['Island (other)', 2],
 ];
-const STAGES_W: [string, number][] = [
-  ['Student', 10], ['Young professional', 30], ['Married, no children', 12], ['Parent of young children', 18],
-  ['Parent of teenagers', 12], ['Empty nester', 10], ['Retired', 8],
-];
+const MARITAL_W: [string, number][] = [['Single', 45], ['Married', 46], ['Divorced', 4], ['Widowed', 5]];
+const PROFESSION_W: [string, number][] = [['Student', 14], ['Entrepreneur', 26], ['Professional', 50], ['Other', 10]];
 
 /** A small seeded random generator, so every load of the demo gives the same 500 people. */
 function mulberry32(seed: number) {
@@ -273,7 +380,9 @@ export interface Member {
   lastName: string;
   phoneE164: string;
   area: string;
-  lifeStage: string;
+  gender: 'Male' | 'Female';
+  maritalStatus: string;
+  profession: string;
   groupId: string | null;
   stage: Stage;
   attended: boolean[]; // the last 12 Sundays, oldest first
@@ -281,11 +390,16 @@ export interface Member {
   simulated: true;
 }
 
-function groupFor(rand: () => number, area: string, lifeStage: string): string | null {
+function groupFor(rand: () => number, area: string, tags: string[]): string | null {
   const fits = GROUPS.filter(
-    g => g.kind === 'small_group' && (g.life_stages.split('|').includes(lifeStage) || g.area === area)
+    g =>
+      (g.kind === 'fellowship' && g.fits.split('|').some(t => tags.includes(t))) ||
+      (g.kind === 'neighbourhood' && g.area === area)
   );
-  if (rand() < 0.08) return ['hospitality-team', 'worship-team', 'media-team'][Math.floor(rand() * 3)];
+  if (rand() < 0.3) {
+    const serving = ['brookkeepers', 'media', 'creatives', 'outreaches', 'prayer-community', 'evangelism'];
+    return serving[Math.floor(rand() * serving.length)];
+  }
   return fits.length ? fits[Math.floor(rand() * fits.length)].id : null;
 }
 
@@ -295,7 +409,9 @@ export function simulatedMembers(count = 500): Member[] {
   const out: Member[] = [];
   for (let i = 0; i < count; i++) {
     const area = weighted(rand, AREAS_W);
-    const lifeStage = weighted(rand, STAGES_W);
+    const gender: Member['gender'] = rand() < 0.52 ? 'Female' : 'Male';
+    const maritalStatus = weighted(rand, MARITAL_W);
+    const profession = weighted(rand, PROFESSION_W);
     const roll = rand();
     // Most members are steady; some are new, some drifting, some have gone quiet.
     const kind = roll < 0.07 ? 'quiet' : roll < 0.13 ? 'new' : roll < 0.22 ? 'occasional' : 'steady';
@@ -308,9 +424,15 @@ export function simulatedMembers(count = 500): Member[] {
     }
     if (kind === 'quiet') for (let w = 9; w < 12; w++) attended[w] = false;
     if (kind === 'new') attended[11] = true;
-    const groupId = kind === 'new' ? null : rand() < 0.62 ? groupFor(rand, area, lifeStage) : null;
+    const groupId = kind === 'new' ? null : rand() < 0.62 ? groupFor(rand, area, [gender, maritalStatus, profession]) : null;
     const stage: Stage =
-      kind === 'new' ? (rand() < 0.5 ? 'new' : 'welcomed') : groupId ? (rand() < 0.7 ? 'belonging' : 'group') : rand() < 0.5 ? 'coffee' : 'welcomed';
+      kind === 'new'
+        ? (['welcomed', 'mon_tue_active', 'midweek_attended', 'sat_sun_active'] as Stage[])[Math.floor(rand() * 4)]
+        : groupId
+          ? 'integrated'
+          : rand() < 0.5
+            ? 'second_visit_completed'
+            : 'sat_sun_active';
     out.push({
       id: `m-${String(i + 1).padStart(3, '0')}`,
       firstName: FIRST[Math.floor(rand() * FIRST.length)],
@@ -318,7 +440,9 @@ export function simulatedMembers(count = 500): Member[] {
       // Fictional numbers in a range not issued to real Nigerian subscribers in this demo.
       phoneE164: `+2347000${String(100000 + i * 37).slice(-6)}`,
       area,
-      lifeStage,
+      gender,
+      maritalStatus,
+      profession,
       groupId,
       stage,
       attended,
