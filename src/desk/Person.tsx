@@ -5,7 +5,6 @@ import {
   Copy,
   HandHeart,
   ShieldCheck,
-  Sparkle,
   WarningCircle,
   WhatsappLogo,
 } from '@phosphor-icons/react';
@@ -182,7 +181,6 @@ function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => 
           <div className="row">
             {p.kind === 'visitor' || !p.groupName ? (
               <button type="button" className="btn primary" onClick={() => suggest('welcome')}>
-                <Sparkle size={18} />
                 Suggest a group
               </button>
             ) : null}

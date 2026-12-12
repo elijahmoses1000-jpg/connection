@@ -160,3 +160,22 @@ export function Skeleton({ lines = 4 }: { lines?: number }) {
     </div>
   );
 }
+
+/**
+ * The Connection mark: a brook (two flowing lines) inside a rounded square. Drawn here, not an icon-set glyph,
+ * so the brand looks deliberate on every screen.
+ */
+export function Logo({ label = 'Connection', sub }: { label?: string; sub?: string }) {
+  return (
+    <>
+      <span className="mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <path d="M2 6.2c2-1.6 4-1.6 6 0s4 1.6 6 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M2 10.4c2-1.6 4-1.6 6 0s4 1.6 6 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
+        </svg>
+      </span>
+      {label}
+      {sub && <small>{sub}</small>}
+    </>
+  );
+}

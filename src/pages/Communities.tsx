@@ -1,4 +1,5 @@
-import { ArrowLeft, CalendarCheck, HandHeart, HandsPraying } from '@phosphor-icons/react';
+import { ArrowLeft, CalendarCheck, HandsPraying } from '@phosphor-icons/react';
+import { Logo } from '../ui';
 import { GROUPS, SERVICES } from '../../shared/people';
 
 const KIND = {
@@ -17,8 +18,7 @@ export function CommunitiesPage() {
     <div className="public">
       <header className="topbar">
         <a className="wordmark" href="#/">
-          <HandHeart size={26} weight="duotone" />
-          Connection
+          <Logo />
         </a>
         <a className="btn quiet" href="#/">
           <ArrowLeft size={18} />
@@ -34,11 +34,11 @@ export function CommunitiesPage() {
 
         <div className="services">
           <div className="panel">
-            <CalendarCheck size={24} weight="duotone" color="var(--accent)" />
+            <CalendarCheck size={24} color="var(--accent)" />
             <h2 style={{ marginTop: '0.5rem' }}>{SERVICES.sunday}</h2>
           </div>
           <div className="panel">
-            <HandsPraying size={24} weight="duotone" color="var(--accent)" />
+            <HandsPraying size={24} color="var(--accent)" />
             <h2 style={{ marginTop: '0.5rem' }}>{SERVICES.midweek}</h2>
           </div>
         </div>

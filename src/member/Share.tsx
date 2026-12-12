@@ -16,6 +16,11 @@ const appBase = () => `${location.origin}${location.pathname}`;
 
 /** Draws a 1080x1350 picture: right for WhatsApp status, Instagram and Facebook feeds. */
 async function drawCard(c: ShareContent): Promise<Blob> {
+  // Make sure both faces are loaded before drawing, or the canvas falls back to a system font.
+  await Promise.all([
+    document.fonts?.load('96px "Instrument Serif"'),
+    document.fonts?.load('600 42px "Inter Variable"'),
+  ]).catch(() => undefined);
   await document.fonts?.ready;
   const W = 1080;
   const H = 1350;
@@ -54,20 +59,20 @@ async function drawCard(c: ShareContent): Promise<Blob> {
 
   g.textBaseline = 'top';
   g.fillStyle = '#a8540a';
-  g.font = '700 38px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
+  g.font = '700 38px "Inter Variable", system-ui, sans-serif';
   g.fillText(c.kicker.toUpperCase(), 96, 120);
 
   let y = 210;
   g.fillStyle = '#14201b';
-  const headFont = '600 86px "Outfit Variable", system-ui, sans-serif';
+  const headFont = '400 96px "Instrument Serif", Georgia, serif';
   for (const line of wrap(c.headline, headFont, W - 192).slice(0, 6)) {
     g.font = headFont;
     g.fillText(line, 96, y);
-    y += 100;
+    y += 104;
   }
   y += 30;
   g.fillStyle = '#3c4a44';
-  const bodyFont = '400 42px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
+  const bodyFont = '400 42px "Inter Variable", system-ui, sans-serif';
   for (const line of wrap(c.body, bodyFont, W - 192).slice(0, 6)) {
     g.font = bodyFont;
     g.fillText(line, 96, y);
@@ -75,14 +80,14 @@ async function drawCard(c: ShareContent): Promise<Blob> {
   }
 
   g.fillStyle = '#1d5a46';
-  g.font = '600 44px "Outfit Variable", system-ui, sans-serif';
+  g.font = '600 42px "Inter Variable", system-ui, sans-serif';
   g.fillText('The WaterBrook Church', 96, H - 270);
   g.fillStyle = '#56645e';
-  g.font = '400 34px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
+  g.font = '400 34px "Inter Variable", system-ui, sans-serif';
   g.fillText(c.footnote, 96, H - 210);
   g.fillText('Sundays 10am  ·  Wednesdays 6:30pm  ·  Ikoyi, Lagos', 96, H - 160);
   g.fillStyle = '#a8540a';
-  g.font = '700 32px "Atkinson Hyperlegible Next Variable", system-ui, sans-serif';
+  g.font = '700 32px "Inter Variable", system-ui, sans-serif';
   g.fillText(new URL(appBase()).host, 96, H - 105);
 
   return new Promise(res => canvas.toBlob(b => res(b!), 'image/png'));

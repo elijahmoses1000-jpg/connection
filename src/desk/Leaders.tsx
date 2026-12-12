@@ -1,4 +1,4 @@
-import { ChartBar, FileDoc, FilePdf, FilePpt, Sparkle } from '@phosphor-icons/react';
+import { FileDoc, FilePdf, FilePpt } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Skeleton } from '../ui';
@@ -176,7 +176,6 @@ export function LeadersPage() {
           </p>
         </div>
         <button type="button" className="btn primary" onClick={makeDraft} disabled={busy !== ''}>
-          <Sparkle size={18} aria-hidden="true" />
           {busy === 'draft' ? 'Drafting' : 'Draft the growth report'}
         </button>
       </header>
@@ -200,9 +199,7 @@ export function LeadersPage() {
       {draft && (
         <section className="panel raised report" aria-labelledby="report-title" style={{ margin: '1.5rem 0' }}>
           <div className="spread">
-            <h2 id="report-title">
-              <ChartBar size={20} aria-hidden="true" /> Growth report draft
-            </h2>
+            <h2 id="report-title">Growth report draft</h2>
             <span className="pill">{draft.source === 'ai' ? 'Drafted with AI, check before sharing' : 'From rules'}</span>
           </div>
           <label className="field" style={{ marginTop: '1rem' }}>

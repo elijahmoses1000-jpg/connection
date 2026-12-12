@@ -1,4 +1,4 @@
-import { MagnifyingGlass, Sparkle } from '@phosphor-icons/react';
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '../ui';
 import type { HubCard } from './Home';
@@ -21,17 +21,13 @@ export function HubCardView({ h, onJoin, busy }: { h: HubCard; onJoin: (h: HubCa
         <strong>{h.name}</strong>
         {!h.official && <span className="pill warn">proposed</span>}
         <span className="small muted">{h.description}</span>
-        {h.why && (
-          <span className="small why-line">
-            <Sparkle size={14} weight="fill" aria-hidden="true" /> {h.why}
-          </span>
-        )}
-        <span className="small muted">
-          {h.members} {w.members}
+        {h.why && <span className="small why-line">{h.why}</span>}
+        <span className="tiny muted">
+          {h.members ? `${h.members} ${w.members}` : 'Be one of the first to join'}
           {h.posts ? `, ${h.posts} posts` : ''}
         </span>
       </a>
-      <button type="button" className={h.joined ? 'btn quiet' : 'btn primary'} onClick={() => onJoin(h)} disabled={busy} aria-pressed={h.joined}>
+      <button type="button" className={h.joined ? 'btn small' : 'btn primary small'} onClick={() => onJoin(h)} disabled={busy} aria-pressed={h.joined}>
         {h.joined ? w.joined : w.join}
       </button>
     </li>
@@ -77,9 +73,9 @@ export function MemberHubs() {
 
   return (
     <div className="stack" style={{ ['--gap' as string]: '1rem' }}>
-      <header>
+      <header className="m-head">
         <h1>{w.hubs}</h1>
-        <p className="muted">Find your people: fellowships, ways to serve, prayer and neighbours. Each hub has CareX to answer questions.</p>
+        <p>Find your people: fellowships, ways to serve, prayer and neighbours. Each hub has CareX to answer questions.</p>
       </header>
       <label className="search">
         <span className="visually-hidden">Search hubs</span>
@@ -105,7 +101,7 @@ export function MemberHubs() {
           {forYou.length > 0 && (
             <section aria-labelledby="picked">
               <h2 id="picked">{w.forYou}</h2>
-              <ul className="m-list">
+              <ul className="m-list two">
                 {forYou.map(h => (
                   <HubCardView key={h.id} h={h} onJoin={toggle} busy={busy === h.id} />
                 ))}
@@ -117,7 +113,7 @@ export function MemberHubs() {
             {rest.length === 0 ? (
               <p className="muted">No hubs match that yet. Try another word.</p>
             ) : (
-              <ul className="m-list">
+              <ul className="m-list two">
                 {rest.map(h => (
                   <HubCardView key={h.id} h={h} onJoin={toggle} busy={busy === h.id} />
                 ))}

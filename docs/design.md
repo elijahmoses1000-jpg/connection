@@ -1,4 +1,4 @@
-# Design: Connection Matters (v1.0.0)
+# Design: Connection Matters (v1.1.0)
 
 The rules behind the interface. Read before changing any screen.
 
@@ -9,27 +9,41 @@ The rules behind the interface. Read before changing any screen.
 
 ## Feel
 
-Warm and premium, quiet. One accent, generous space, type that reads well, motion only when something changes. Nothing decorative that is not information.
+Quiet and exact, in the school of Resend and Stripe: a neutral canvas, one accent, hairline borders, a serif only for the few lines that should feel human. Nothing decorative that is not information, no AI sparkles or robot icons, no emoji.
 
-## Tokens (all in `src/styles.css`, light and dark)
+## What we took from Resend and Stripe (v1.1)
+
+Measured from the live sites with computed styles, not guessed:
+
+- **Resend**: near-black ground, soft-white text, a grey for secondary text, a large serif display line (weight 400) over a 16px sans body, ghost buttons with a faint border, cells divided by single hairlines, sections about 1024px wide.
+- **Stripe**: white ground, navy ink, slate secondary text, headings with tight negative tracking (about -0.02em), one solid button colour, small radii.
+
+So: light mode reads like Stripe, dark mode like Resend, and both share one emerald accent and one type system.
+
+## Tokens (in `src/styles.css`, light and dark)
 
 | Name | Light | Dark | Use |
 |---|---|---|---|
-| Ground | `#f4f6f4` | `#0e1412` | Page background (a neutral green-grey, not cream) |
-| Surface | `#ffffff` | `#151d1a` | Panels and inputs |
-| Ink | `#14201b` | `#e7eeea` | Text |
-| Ink 3 | `#56645e` | `#94a29b` | Secondary text (AA on the ground) |
-| Forest (the one accent) | `#1d5a46` | `#86c9aa` | Primary buttons, links, focus, selected chips, progress |
-| Warn | `#7f4600` on `#fdf0dc` | | Over-48-hours, simulated labels, AI checks |
-| Danger | `#a1281c` on `#fbe8e5` | | Errors and late follow-ups only |
+| Ground (`--bg`) | `#ffffff` | `#0a0a0b` | Page |
+| Ground 2 (`--bg-2`) | `#f7f8fa` | `#0e0e10` | Sidebars, previews, the call-to-action band |
+| Surface | `#ffffff` | `#111113` | Panels, cards, inputs |
+| Ink | `#0b1220` | `#f2f2f3` | Text |
+| Ink 2 / Ink 3 | `#3f4b5b` / `#5f6b78` | `#b4b4bc` / `#8d8d96` | Body copy / labels (AA on the ground) |
+| Line | `#e6e8eb` | `#202024` | Hairlines |
+| Accent | `#0b7a5c` | `#3ddc97` (ink `#03140d`) | Primary buttons, links, focus, selected chips, progress |
+| Warn / Danger | `#8a5300` / `#b42318` | `#f5b45c` / `#f87171` | Late follow-ups, private notes, errors only |
 
-**Type.** Outfit (variable) for headings, Atkinson Hyperlegible Next (variable) for reading and forms. Both self-hosted through Fontsource; no font CDN.
+**Type.** Inter Variable for everything; Instrument Serif (400) only for display lines: the homepage headline, the member greeting, hub titles, the Daily Dose affirmation, the sign-in quote. Both self-hosted through Fontsource; no font CDN. Sizes are fluid (`clamp()`), so a 13-inch laptop and a 27-inch screen both fit without zooming.
 
-**Shape rule.** Buttons and chips are pills. Panels are 18px. Inputs are 12px. The hero journey card and the QR stand are 28px. Nothing else.
+**Shape rule.** Buttons and inputs 10px, panels 14px, chips and pills fully round, the product preview and CTA band 20px. Nothing else.
 
-**Icons.** Phosphor, regular weight; duotone only for the wordmark and the visitor's next steps.
+**Icons.** Phosphor, regular weight only. The brand mark is a small drawn brook (two wavy strokes) in an accent square, from `Logo` in `src/ui.tsx`.
 
-**Motion.** A 260ms rise-in when a screen or step appears, 100ms press on buttons, colour transitions on chips and the progress bar. All of it switches off with reduced motion.
+**Motion.** A 240ms rise-in when a screen appears, a 90ms press on buttons, colour transitions on chips. All of it switches off with reduced motion or calm mode.
+
+**Layout.** Page width is `min(72rem, 100% - gutters)`. The member app is one column with a bottom tab bar on phones, and from 64rem (1024px) a left sidebar with a two-column page, so nothing floats in a thin strip on a laptop. Sign-in is a split screen on laptops. The hub page shows posts and CareX side by side on laptops and as two tabs on phones.
+
+**Stylesheets.** `styles.css` (tokens, base, buttons, forms, public site), `styles-desk.css` (first-timer card and welcome desk), `styles-member.css` (member app, insights, share sheet, tour).
 
 ## Screens
 
@@ -49,7 +63,7 @@ No em dashes in the interface, no fake numbers or testimonials, no three identic
 
 ## Two apps, one church (v0.9 and v1.0)
 
-- **Members** get a warmer room: cream ground (hospitality, safety) and one sunrise amber (`--sun`) used only for things worth celebrating: a streak, your own neighbourhood, the church pin, the Daily Dose line. The forest accent stays everywhere (growth, calm, trust), so both apps read as the same church. Every text pair was measured: amber on cream 4.99:1, forest on cream 7.55:1, dark-mode amber 10.45:1.
+- **Members and leaders** share one palette since v1.1 (the v0.9 cream ground and amber were retired: two grounds made the product look like two products). Warmth now comes from the serif lines and the words, not from colour. Amber (`--sun`) is kept only for the church pin on the map.
 - **Leaders** keep the cool, quiet desk palette, because their job is reading numbers. Charts are single-series bars in the accent, with a table view and hover values; no dual axes, no rainbow.
 - **Behaviour:** one clear next step per screen; the Daily Dose asks how you feel before it speaks; streaks count weeks, not days, so missing a day never feels like failing; nothing is locked behind sign-up except what needs a name (posts, the map, push). Sharing is one tap, with the picture made on the phone.
 - **Comfort:** three text sizes, stronger contrast and calm mode on the Me page; touch targets at least 44px; tab bar and sheets respect the iPhone safe area.

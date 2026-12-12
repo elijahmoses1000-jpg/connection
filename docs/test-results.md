@@ -121,3 +121,13 @@ Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI 
 - Local preview against the live API: sample member sign-in, Daily Dose drawn by the AI, the share picture, the neighbourhood map with OpenStreetMap, and a CareX conversation that used the member's neighbourhood and called the circles "proposed". Found and fixed: newer Chrome returns a Promise from `scrollIntoView`, which crashed the CareX page when returned from an effect; the share sheet now renders on `body` above the tab bar.
 - Live: the invite page and the member sign-up screen load on a 375px screen.
 - Not verified live: a real sign-up and PIN sign-in (it would create an account on the live app; left for the user), a push arriving on a real phone, the Insights page and report files with the real access code, and the translations with native speakers.
+
+## v1.1.0 redesign (12 December 2026)
+
+- Why: the user found the app looked odd and did not fit a laptop. Redesigned after measuring resend.com and stripe.com (see `docs/design.md`). Removed AI sparkle and robot icons, duotone icons and the old wordmark; new drawn brook mark.
+- `npm run typecheck`: clean. `npm test`: 70 passed. `npm run build:local`: built.
+- Found and fixed: the Daily Dose AI said a sample member "visited this past Sunday" and served on the Red Carpet team (the default hub was passed as an interest). The prompt now forbids facts that were not given, the default hub is left out, and the cache key moved to `v2` so old answers are not served.
+- Deployed in five staged calls (intent v1.1.0). AppDeploy validation passed; QA reported no frontend, network or backend errors.
+- Byte sync: every file sent was rebuilt from the deploy inputs and compared with the repository. 26 files, 0 differences.
+- Live at 1280x720: the homepage fits with no sideways scroll, Inter and Instrument Serif load, the member home shows the sidebar and two columns (564px and 364px), and the new Daily Dose names only the member's neighbourhood. Live at 375x812: no sideways scroll, bottom tab bar shown.
+- The Claude app's built-in browser refuses service workers ("unknown error when fetching the script") although `/sw.js` serves 200 as JavaScript; the app catches it, and AppDeploy QA in Chrome reported no error. Offline mode and push still need a check on a real phone.

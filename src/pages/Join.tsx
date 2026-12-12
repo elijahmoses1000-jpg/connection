@@ -1,4 +1,5 @@
-import { ArrowRight, CalendarCheck, HandHeart, HandsPraying } from '@phosphor-icons/react';
+import { ArrowRight, CalendarCheck, HandsPraying } from '@phosphor-icons/react';
+import { Logo } from '../ui';
 import { useEffect, useState } from 'react';
 import { SERVICES } from '../../shared/people';
 import { api, currentRoute } from '../api';
@@ -23,8 +24,7 @@ export function JoinPage() {
     <div className="public member-landing">
       <header className="topbar">
         <a className="wordmark" href="#/">
-          <HandHeart size={26} weight="duotone" />
-          TWB
+          <Logo label="TWB" />
         </a>
       </header>
       <main id="main-content" tabIndex={-1} className="enter join">
@@ -36,11 +36,11 @@ export function JoinPage() {
         </p>
         <div className="services">
           <div className="m-card">
-            <CalendarCheck size={24} weight="duotone" color="var(--accent)" />
+            <CalendarCheck size={24} color="var(--accent)" />
             <h2 style={{ marginTop: '0.5rem' }}>{SERVICES.sunday}</h2>
           </div>
           <div className="m-card">
-            <HandsPraying size={24} weight="duotone" color="var(--accent)" />
+            <HandsPraying size={24} color="var(--accent)" />
             <h2 style={{ marginTop: '0.5rem' }}>{SERVICES.midweek}</h2>
           </div>
         </div>

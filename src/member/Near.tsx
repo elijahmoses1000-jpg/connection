@@ -109,9 +109,9 @@ export default function MemberNear() {
 
   return (
     <div className="stack" style={{ ['--gap' as string]: '1rem' }}>
-      <header>
+      <header className="m-head">
         <h1>{w.mapTitle}</h1>
-        <p className="muted">{w.mapIntro}</p>
+        <p>{w.mapIntro}</p>
       </header>
       {error && (
         <p className="notice error" role="alert">
@@ -138,14 +138,17 @@ export default function MemberNear() {
           {found}
         </p>
       )}
+      <div className="near-layout">
+      <div className="stack" style={{ ['--gap' as string]: '0.75rem' }}>
       {!d ? <Skeleton lines={8} /> : <div ref={box} className="m-map" role="application" aria-label="Map of TWB neighbourhoods in Lagos" />}
       <p className="small muted">
         <ShieldCheck size={16} aria-hidden="true" /> Your exact location never leaves this phone. Dots sit at the centre of
         each neighbourhood. First names appear only for people who chose to show them.
         {d?.simulated ? ' Counts include the simulated demo members.' : ''}
       </p>
+      </div>
       {d && (
-        <ul className="m-list">
+        <ul className="m-list" style={{ marginTop: 0 }}>
           {d.areas
             .filter(a => a.people)
             .sort((a, b) => b.people - a.people)
@@ -170,6 +173,7 @@ export default function MemberNear() {
             ))}
         </ul>
       )}
+      </div>
     </div>
   );
 }

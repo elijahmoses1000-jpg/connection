@@ -79,7 +79,7 @@ export function RotationPage() {
         <Skeleton lines={6} />
       ) : data.people.length === 0 ? (
         <div className="empty">
-          <ArrowsClockwise size={32} weight="duotone" />
+          <ArrowsClockwise size={32} />
           <p>Nobody is waiting in this wave. New first-timers join the Mon-Tue wave as soon as they register.</p>
         </div>
       ) : (

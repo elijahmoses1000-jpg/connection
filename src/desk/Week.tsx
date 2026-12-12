@@ -1,4 +1,4 @@
-import { ChatCircleText, HandHeart, Moon, PresentationChart, Sparkle } from '@phosphor-icons/react';
+import { ChatCircleText, HandHeart, Moon, PresentationChart } from '@phosphor-icons/react';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { STAGES, volunteerName, type Volunteer } from '../../shared/people';
 import { api, deskVolunteer } from '../api';
@@ -127,7 +127,7 @@ export function WeekPage() {
 
       {nothing ? (
         <div className="empty">
-          <PresentationChart size={36} weight="duotone" />
+          <PresentationChart size={36} />
           <h2>A quiet week so far</h2>
           <p>When visitors fill in the welcome card they appear here. To show the full journey, load the demo data.</p>
           <a className="btn primary" href="#/demo">
@@ -154,7 +154,6 @@ export function WeekPage() {
                         </p>
                       </div>
                       <a className="btn primary act" href={personLink(p.id)}>
-                        <Sparkle size={18} />
                         {p.welcomeStatus === 'proposed' ? 'Review' : 'Suggest a group'}
                       </a>
                     </li>

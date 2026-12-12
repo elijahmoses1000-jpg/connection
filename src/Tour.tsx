@@ -54,7 +54,9 @@ export function Tour({ id, steps }: { id: string; steps: TourStep[] }) {
   useLayoutEffect(() => {
     if (i === null) return;
     const step = steps[i];
-    const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`) : null;
+    // Member tab steps point at the bottom tabs on phones and at the sidebar on laptops, whichever is showing.
+    const find = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)].find(e => e.offsetParent !== null);
+    const el = step.target ? (find(step.target) ?? (step.target.startsWith('tab-') ? find(step.target.replace('tab-', 'side-')) : undefined) ?? null) : null;
     const visible = el && el.offsetParent !== null;
     if (visible) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const measure = () => setBox(visible ? el.getBoundingClientRect() : null);

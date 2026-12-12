@@ -1,4 +1,5 @@
-import { HandHeart, Sparkle } from '@phosphor-icons/react';
+import { Check } from '@phosphor-icons/react';
+import { Logo } from '../ui';
 import { useState, type FormEvent } from 'react';
 import { AREAS } from '../../shared/connect';
 import { ApiError, api } from '../api';
@@ -55,10 +56,26 @@ export function MemberGate({ onReady, startWith = 'signup', invitedBy }: { onRea
   }
 
   return (
-    <main id="main-content" className="member-gate enter">
-      <span className="member-mark" aria-hidden="true">
-        <HandHeart size={34} weight="duotone" />
-      </span>
+    <div className="member-gate">
+      <aside className="gate-aside">
+        <a className="wordmark" href="#/">
+          <Logo label="TWB" sub="Connection" />
+        </a>
+        <blockquote>There is a place for you here.</blockquote>
+        <ul>
+          <li>
+            <Check size={16} weight="bold" aria-hidden="true" /> A Daily Dose each morning, written for you
+          </li>
+          <li>
+            <Check size={16} weight="bold" aria-hidden="true" /> Hubs for what you love, with CareX to answer questions
+          </li>
+          <li>
+            <Check size={16} weight="bold" aria-hidden="true" /> People from TWB near you, by neighbourhood only
+          </li>
+        </ul>
+      </aside>
+    <main id="main-content" className="gate-main enter">
+      <div className="gate-box">
       <h1>{mode === 'signup' ? 'Find your place at TWB' : 'Welcome back'}</h1>
       <p className="muted">
         {invitedBy
@@ -143,10 +160,11 @@ export function MemberGate({ onReady, startWith = 'signup', invitedBy }: { onRea
       <div className="gate-or">
         <span>or</span>
       </div>
-      <button type="button" className="btn quiet block" onClick={sample} disabled={busy}>
-        <Sparkle size={18} aria-hidden="true" />
+      <button type="button" className="btn block" onClick={sample} disabled={busy}>
         Look around as Ada, a sample member
       </button>
+      </div>
     </main>
+    </div>
   );
 }

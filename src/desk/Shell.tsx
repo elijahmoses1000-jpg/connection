@@ -3,7 +3,6 @@ import {
   ChartLineUp,
   ArrowsClockwise,
   CalendarCheck,
-  HandHeart,
   PresentationChart,
   QrCode,
   Scan,
@@ -15,7 +14,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { VOLUNTEERS, volunteerName } from '../../shared/people';
 import { ApiError, adminToken, api, deskVolunteer } from '../api';
 import { DESK_TOUR, Tour } from '../Tour';
-import { Avatar } from '../ui';
+import { Avatar, Logo } from '../ui';
 
 const NAV = [
   { key: 'desk', label: 'This week', icon: CalendarCheck },
@@ -69,8 +68,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     <main id="main-content" className="gate" tabIndex={-1}>
       <div className="gate-card enter">
         <a className="wordmark" href="#/">
-          <HandHeart size={26} weight="duotone" />
-          Connection
+          <Logo />
         </a>
         <h1>Sign in to the welcome desk</h1>
         <p className="muted" style={{ marginTop: '0.5rem' }}>
@@ -190,8 +188,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
       <aside className="side">
         <div className="spread">
           <a className="wordmark" href="#/desk">
-            <HandHeart size={24} weight="duotone" />
-            Connection
+            <Logo sub="Red Carpet" />
           </a>
           <div className="me-mobile">
             <button type="button" className="btn quiet small" onClick={change} title="Change who is at the desk">

@@ -1,4 +1,5 @@
-import { ArrowLeft, CalendarCheck, CloudArrowUp, HandHeart, ChatCircleText, UsersThree, AddressBook } from '@phosphor-icons/react';
+import { ArrowLeft, CalendarCheck, CloudArrowUp, ChatCircleText, UsersThree, AddressBook } from '@phosphor-icons/react';
+import { Logo } from '../ui';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { AREAS, GENDERS, HEARD_FROM, MARITAL, PROFESSIONS, VISITING, buildVCard } from '../../shared/connect';
 import { GROUPS } from '../../shared/people';
@@ -218,8 +219,7 @@ export function ConnectPage() {
   const head = (
     <header className="visitor-head">
       <span className="wordmark">
-        <HandHeart size={24} weight="duotone" />
-        The WaterBrook Church
+        <Logo label="The WaterBrook Church" />
       </span>
       {event.state === 'ready' && <span className="event">{event.info.name}</span>}
     </header>
@@ -284,7 +284,7 @@ export function ConnectPage() {
           <h2 style={{ marginTop: '2rem' }}>What happens next</h2>
           <ul className="next-steps">
             <li>
-              <ChatCircleText size={26} weight="duotone" color="var(--accent)" />
+              <ChatCircleText size={26} color="var(--accent)" />
               <div>
                 <span className="when">This week</span>
                 {v.consentContact
@@ -293,14 +293,14 @@ export function ConnectPage() {
               </div>
             </li>
             <li>
-              <CalendarCheck size={26} weight="duotone" color="var(--accent)" />
+              <CalendarCheck size={26} color="var(--accent)" />
               <div>
                 <span className="when">Wednesday, 6:30pm</span>
                 Midweek Prayer Service. Come as you are. Then Sunday's Celebration Service at 10am.
               </div>
             </li>
             <li>
-              <UsersThree size={26} weight="duotone" color="var(--accent)" />
+              <UsersThree size={26} color="var(--accent)" />
               <div>
                 <span className="when">When you are ready</span>
                 A ministry or community where you belong. <a href="#/communities">Explore TWB's ministries</a>

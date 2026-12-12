@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/outfit/wght.css';
-import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource/instrument-serif/400.css';
 import { App } from './App';
 import { flushOutbox } from './outbox';
 import './styles.css';
+import './styles-desk.css';
+import './styles-member.css';
 
 const container = document.getElementById('root');
 

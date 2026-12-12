@@ -1,21 +1,77 @@
-import { ArrowRight, CalendarCheck, ChartLineUp, HandHeart, Handshake, Phone, UsersThree } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  Armchair,
+  ArrowsClockwise,
+  ChartLineUp,
+  ChatsCircle,
+  EyeSlash,
+  HandHeart,
+  MapPin,
+  ShieldCheck,
+  SunHorizon,
+  UserCheck,
+} from '@phosphor-icons/react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { api, connectUrl } from '../api';
+import { Logo } from '../ui';
+
+const FEATURES = [
+  {
+    icon: SunHorizon,
+    title: 'Daily Dose',
+    text: 'A short word each morning, written for the person reading it and shaped by how they feel today.',
+    who: 'Members',
+  },
+  {
+    icon: ChatsCircle,
+    title: 'Hubs, hosted by CareX',
+    text: 'Every ministry and neighbourhood has a hub. CareX answers questions; anything personal goes to a pastor.',
+    who: 'Members',
+  },
+  {
+    icon: MapPin,
+    title: 'People near you',
+    text: 'See how many people from TWB live in your neighbourhood. Only areas are shown, never homes.',
+    who: 'Members',
+  },
+  {
+    icon: ArrowsClockwise,
+    title: 'Red Carpet rotation',
+    text: 'Mon-Tue and Sat-Sun follow-up waves, three touchpoints each, with a handoff note for the next caller.',
+    who: 'Church team',
+  },
+  {
+    icon: Armchair,
+    title: 'Lounge assist',
+    text: 'Register a guest in the lounge in thirty seconds and send their welcome from your own WhatsApp.',
+    who: 'Church team',
+  },
+  {
+    icon: ChartLineUp,
+    title: 'Insights and reports',
+    text: 'The numbers leaders need, and a growth report drafted from counts only, as PowerPoint, Word or PDF.',
+    who: 'Leaders',
+  },
+];
 
 const HONEST: [string, string, string][] = [
-  ['QR welcome card, storage, vCard', 'Real', 'Visitors scan, fill in the card and are saved to the database with their consent.'],
-  ['Group suggestions and messages', 'Real AI', 'AppDeploy AI reads their own words. A named volunteer approves every message.'],
-  ['Member app, hubs and CareX', 'Real', 'Each first-timer gets their own app link: hubs for what they love, CareX to answer questions, a pastor on request.'],
-  ['Neighbourhood map', 'Real', 'Counts and opted-in first names per neighbourhood. Exact locations never leave the phone.'],
-  ['Insights and growth report', 'Real', 'Analytics for leaders, and a report drafted from counts only, as PowerPoint, Word or PDF.'],
-  ['Rotation waves and touchpoints', 'Real', 'Mon-Tue and Sat-Sun waves, 3 touchpoints each, 15-minute claim locks and handoff notes.'],
-  ['Red Carpet lounge assist', 'Real', 'Specialists register guests in the lounge and send a WhatsApp welcome from their own phone.'],
-  ['Follow-ups and the weekly list', 'Real', 'Assigned, tracked and closed by volunteers on the welcome desk.'],
-  ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet. Never includes prayer requests.'],
+  ['First-timer card and storage', 'Real', 'Saved to the database with the visitor’s consent.'],
+  ['Matching and welcome drafts', 'Real AI', 'A named volunteer approves every message before it is sent.'],
+  ['Member app, hubs and CareX', 'Real', 'Prayer and care requests go to a person, never to the AI.'],
+  ['Daily Dose and reminders', 'Real', 'Written each morning; the 7am push carries no personal content.'],
+  ['Neighbourhood map', 'Real', 'Area centres only. Exact locations never leave the phone.'],
+  ['Rotation, lounge assist, follow-ups', 'Real', 'Claims, touchpoints and handoff notes stored for the team.'],
+  ['Insights and growth report', 'Real', 'Counts only; files are made in the browser.'],
+  ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet.'],
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
-  ['Sending on WhatsApp', 'By hand', 'The volunteer sends from their own phone. Nothing is sent automatically.'],
-  ['CRM sync', 'Optional', 'Twenty CRM sync works when the church connects one. Not connected for the demo.'],
+  ['CRM sync', 'Optional', 'Works when the church connects Twenty CRM. Not connected for the demo.'],
 ];
+
+/** In-page links: the app uses hash routes, so scroll in code instead of changing the hash. */
+const jump = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 
 export function HomePage() {
   const [demoLink, setDemoLink] = useState<string>();
@@ -35,111 +91,223 @@ export function HomePage() {
   }, []);
 
   return (
-    <div className="public">
-      <header className="topbar">
-        <a className="wordmark" href="#/">
-          <HandHeart size={26} weight="duotone" />
-          Connection
-        </a>
-        <a className="btn quiet" href="#/desk">
-          Welcome desk
-        </a>
+    <>
+      <header className="site-nav">
+        <div className="inner">
+          <a className="wordmark" href="#/" aria-label="Connection, home">
+            <Logo />
+          </a>
+          <nav className="nav-links" aria-label="Site">
+            <a href="#/" onClick={jump('features')}>
+              Features
+            </a>
+            <a href="#/" onClick={jump('journey')}>
+              How it works
+            </a>
+            <a href="#/communities">Ministries</a>
+            <a href="#/privacy">Privacy</a>
+          </nav>
+          <div className="row" style={{ gap: '0.5rem' }}>
+            <a className="btn quiet" href="#/desk">
+              Church team
+            </a>
+            <a className="btn ink" href="#/app">
+              Open the app
+            </a>
+          </div>
+        </div>
       </header>
 
-      <main id="main-content" tabIndex={-1}>
-        <section className="hero enter">
-          <div>
-            <h1>No one stays a stranger.</h1>
-            <p className="lede">
-              First-timers at The WaterBrook Church say hello with a QR code. The Red Carpet team gets a calm weekly
-              list of who to call, and AI help that a person always checks.
-            </p>
-            <div className="doors">
-              <a className="door members" href="#/app">
-                <UsersThree size={28} weight="duotone" color="var(--accent)" />
-                <strong>I'm part of TWB</strong>
-                <span className="muted">Your hubs, CareX, today's word and who lives near you.</span>
-                <span className="small">
-                  Open the member app <ArrowRight size={14} weight="bold" />
-                </span>
-              </a>
-              <a className="door" href="#/desk">
-                <ChartLineUp size={28} weight="duotone" color="var(--accent)" />
-                <strong>Church team</strong>
-                <span className="muted">Red Carpet desk, rotation, lounge assist, insights and the growth report.</span>
-                <span className="small">
-                  Open the desk <ArrowRight size={14} weight="bold" />
-                </span>
-              </a>
+      <div className="public">
+        <main id="main-content" tabIndex={-1}>
+          <section className="hero enter">
+            <div>
+              <span className="badge">
+                <span>New</span> The WaterBrook Church, Ikoyi
+              </span>
+              <h1 className="display">No one stays a stranger.</h1>
+              <p className="lede">
+                First-timers say hello with a QR code and get their own app: a Daily Dose, hubs for what they love, and
+                people from TWB who live nearby. The Red Carpet team gets a calm list of who to call, and AI help that a
+                person always checks.
+              </p>
+              <div className="cta">
+                <a className="btn primary big" href="#/app">
+                  Join the TWB app <ArrowRight size={16} weight="bold" aria-hidden="true" />
+                </a>
+                {demoLink && (
+                  <a className="btn big" href={demoLink}>
+                    Try the first-timer card
+                  </a>
+                )}
+              </div>
+              <div className="meta">
+                <span>Sundays 10:00am</span>
+                <span>Wednesdays 6:30pm</span>
+                <span>Five languages</span>
+              </div>
             </div>
-            {demoLink && (
-              <a className="btn big" href={demoLink}>
-                Try the first-timer card
-              </a>
-            )}
-          </div>
 
-          <div className="journey-card">
-            <h2>A first-timer's first two weeks at TWB</h2>
-            <ol>
-              <li>
-                <Handshake size={22} weight="duotone" />
-                <div>
-                  <strong>Sunday, 10am: welcomed in the lounge</strong>
-                  <span>The pastor prays with them. They scan the QR, or Red Carpet registers them.</span>
+            <div className="preview" aria-label="A preview of the member app">
+              <div className="preview-bar" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </div>
+              <div className="preview-body">
+                <div className="preview-card tall">
+                  <span className="eyebrow">Daily Dose</span>
+                  <h3>Room at the table</h3>
+                  <p>
+                    New places take time, Ada. You do not have to have it all figured out to belong here. Someone saved
+                    you a seat on Wednesday.
+                  </p>
+                  <p className="affirm">Ada, you are made for more.</p>
                 </div>
+                <div className="preview-card">
+                  <span className="eyebrow">Next service</span>
+                  <h3>Midweek Prayer</h3>
+                  <p>Wednesday, 6:30pm. Ikoyi.</p>
+                </div>
+                <div className="preview-card">
+                  <span className="eyebrow">Picked for you</span>
+                  <ul>
+                    <li>
+                      <b>Creatives</b> <span>Join</span>
+                    </li>
+                    <li>
+                      <b>Yaba Circle</b> <span>Join</span>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="section" id="features" aria-labelledby="features-title">
+            <div className="section-head">
+              <span className="eyebrow">Two apps, one church</span>
+              <h2 id="features-title">Everything a first-timer needs, and everything the team needs to follow up.</h2>
+              <p>Members get a warm, personal app. The Red Carpet team and leaders get a calm desk with the full picture.</p>
+            </div>
+            <div className="feature-grid">
+              {FEATURES.map(f => (
+                <article className="feature" key={f.title}>
+                  <f.icon size={22} aria-hidden="true" />
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                  <span className="who">{f.who}</span>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="section" id="journey" aria-labelledby="journey-title">
+            <div className="section-head">
+              <span className="eyebrow">How it works</span>
+              <h2 id="journey-title">A first-timer’s first two weeks at TWB.</h2>
+            </div>
+            <ol className="timeline4">
+              <li>
+                <strong>Sunday, 10am</strong>
+                <span>Welcomed in the lounge. They scan the QR code, or Red Carpet registers them in thirty seconds.</span>
               </li>
               <li>
-                <Phone size={22} weight="duotone" />
-                <div>
-                  <strong>Monday and Tuesday: three touchpoints</strong>
-                  <span>Red Carpet calls in turns, each picking up the last caller's note.</span>
-                </div>
+                <strong>Monday and Tuesday</strong>
+                <span>Three touchpoints. Each caller picks up the last caller’s note, so nobody repeats a question.</span>
               </li>
               <li>
-                <CalendarCheck size={22} weight="duotone" />
-                <div>
-                  <strong>Wednesday 6:30pm, then Sunday 10am</strong>
-                  <span>Midweek prayer, then a second Sunday, with a Sat-Sun call in between.</span>
-                </div>
+                <strong>Wednesday, then Sunday</strong>
+                <span>Midweek prayer at 6:30pm, a Saturday call, and a second Sunday that feels familiar.</span>
               </li>
               <li>
-                <UsersThree size={22} weight="duotone" />
-                <div>
-                  <strong>Then: a ministry or community</strong>
-                  <span>Matched on their card and their own words. <a href="#/communities" style={{ color: 'inherit' }}>See the ministries</a></span>
-                </div>
+                <strong>A place to belong</strong>
+                <span>
+                  A ministry or community, matched on their card and their own words. <a href="#/communities">See the ministries</a>
+                </span>
               </li>
             </ol>
-          </div>
-        </section>
+          </section>
 
-        <section className="honest" aria-labelledby="honest-title">
-          <h2 id="honest-title">What is real and what is simulated</h2>
-          <p className="muted" style={{ marginTop: '0.5rem', maxWidth: '40rem' }}>
-            Built for the TWB AI Hackathon 2026, Challenge 02. Only fictional or consented details are used.
-          </p>
-          <dl>
-            {HONEST.map(([what, status, how]) => (
-              <div key={what}>
-                <dt>{what}</dt>
-                <dd>
-                  <span className={status === 'Simulated' ? 'pill warn' : 'pill accent'}>{status}</span>
-                </dd>
-                <dd>{how}</dd>
+          <section className="section" aria-labelledby="trust-title">
+            <div className="section-head">
+              <span className="eyebrow">Care, kept human</span>
+              <h2 id="trust-title">Built for trust from the first hello.</h2>
+            </div>
+            <div className="trust">
+              <div>
+                <UserCheck size={22} color="var(--accent)" aria-hidden="true" />
+                <h3>A person approves every message</h3>
+                <p>AI drafts; a named volunteer reads, edits and sends from their own phone. Nothing goes out on its own.</p>
               </div>
-            ))}
-          </dl>
-        </section>
-      </main>
+              <div>
+                <HandHeart size={22} color="var(--accent)" aria-hidden="true" />
+                <h3>Prayer stays with people</h3>
+                <p>Prayer requests and pastoral notes never reach the AI, the CRM or any report. A pastor follows up.</p>
+              </div>
+              <div>
+                <EyeSlash size={22} color="var(--accent)" aria-hidden="true" />
+                <h3>Neighbourhoods, never homes</h3>
+                <p>Location stays on the phone. Consent is asked plainly, and fictional data is used for the demo.</p>
+              </div>
+            </div>
+          </section>
 
-      <footer className="footer">
-        <span>The WaterBrook Church, Ikoyi</span>
-        <a href="#/privacy">How we use your details</a>
-        <span role="status">
-          {db === 'checking' ? 'Checking the database' : db === 'ok' ? 'Connected to the database' : 'The database did not answer'}
-        </span>
-      </footer>
-    </div>
+          <section className="honest" aria-labelledby="honest-title">
+            <div className="section-head">
+              <span className="eyebrow">For the judges</span>
+              <h2 id="honest-title">What is real and what is simulated.</h2>
+              <p>Built for the TWB AI Hackathon 2026, Challenge 02. Only fictional or consented details are used.</p>
+            </div>
+            <dl>
+              {HONEST.map(([what, status, how]) => (
+                <div key={what}>
+                  <dt>{what}</dt>
+                  <dd>
+                    <span className={status === 'Simulated' ? 'pill warn' : status === 'Optional' || status === 'Ready' ? 'pill' : 'pill accent'}>
+                      {status}
+                    </span>
+                  </dd>
+                  <dd>{how}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="section" aria-labelledby="cta-title">
+            <div className="cta-band">
+              <div>
+                <h2 id="cta-title">There is a place for you here.</h2>
+                <p className="muted" style={{ marginTop: '0.5rem' }}>
+                  Join in a minute with your phone number. No password to remember.
+                </p>
+              </div>
+              <div className="row">
+                <a className="btn primary big" href="#/app">
+                  Join the TWB app
+                </a>
+                <a className="btn big" href="#/desk">
+                  <ShieldCheck size={18} aria-hidden="true" /> Church team sign in
+                </a>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer className="site-footer">
+          <a className="wordmark" href="#/">
+            <Logo sub="The WaterBrook Church" />
+          </a>
+          <nav aria-label="Footer">
+            <a href="#/communities">Ministries</a>
+            <a href="#/privacy">How we use your details</a>
+            <a href="#/desk">Church team</a>
+          </nav>
+          <span role="status" className={`status-dot ${db === 'ok' ? 'ok' : db === 'down' ? 'down' : ''}`}>
+            {db === 'checking' ? 'Checking the service' : db === 'ok' ? 'All systems normal' : 'The service did not answer'}
+          </span>
+        </footer>
+      </div>
+    </>
   );
 }

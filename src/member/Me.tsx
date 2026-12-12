@@ -80,12 +80,16 @@ export function MemberMe() {
 
   return (
     <div className="stack" style={{ ['--gap' as string]: '1.25rem' }}>
-      <h1>{w.settings}</h1>
+      <header className="m-head">
+        <h1>{w.settings}</h1>
+        <p>Your language, reading comfort, reminders and details. Comfort settings stay on this phone.</p>
+      </header>
       {error && (
         <p className="notice error" role="alert">
           {error}
         </p>
       )}
+      <div className="settings-grid">
       <section className="m-card form-grid" aria-labelledby="lang">
         <h2 id="lang">{w.language}</h2>
         <div className="chips" role="radiogroup" aria-labelledby="lang">
@@ -232,6 +236,15 @@ export function MemberMe() {
         </form>
       )}
 
+      </div>
+
+      {saved && (
+        <p className="small" role="status">
+          {saved}
+        </p>
+      )}
+
+      <div className="row">
       <button
         type="button"
         className="btn"
@@ -244,11 +257,6 @@ export function MemberMe() {
         Take the tour again
       </button>
 
-      {saved && (
-        <p className="small" role="status">
-          {saved}
-        </p>
-      )}
 
       <button
         type="button"
@@ -261,6 +269,7 @@ export function MemberMe() {
         <SignOut size={18} aria-hidden="true" />
         Sign out on this phone
       </button>
+      </div>
     </div>
   );
 }

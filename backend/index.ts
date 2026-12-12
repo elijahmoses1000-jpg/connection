@@ -2052,7 +2052,7 @@ export const handler = router({
         const parsed = doseSchema.safeParse(ctx.body ?? {});
         const mood = parsed.success ? (parsed.data.mood ?? null) : null;
         const day = lagosToday();
-        const id = `${m.id}:${day}:${mood ?? '-'}`;
+        const id = `v2:${m.id}:${day}:${mood ?? '-'}`;
         const cached = (await listAll<Dose & { id: string }>('doses', 8)).find(x => x.id === id);
         if (cached) return json({ dose: { title: cached.title, word: cached.word, step: cached.step, affirm: cached.affirm, source: cached.source }, verse: await todaysVerse() });
         const w = await loadWorld();
@@ -2060,8 +2060,9 @@ export const handler = router({
         const verse = await todaysVerse();
         const dose = await dailyDose({
           firstName: m.firstName,
-          stage: STAGES.find(s => s.id === (person?.stage ?? 'welcomed'))?.hint ?? 'New at TWB',
-          hubs: m.hubs.map(h => GROUPS.find(g => g.id === h)?.name ?? h),
+          // Only what we know: the journey stage label, and hubs they chose (everyone starts in the Red Carpet welcome hub).
+          stage: person ? (STAGES.find(s => s.id === person.stage)?.label ?? 'New at TWB') : 'New to the TWB app',
+          hubs: m.hubs.filter(h => h !== 'red-carpet').map(h => GROUPS.find(g => g.id === h)?.name ?? h),
           area: m.area,
           mood,
           streak: weekStreak(m.weeks, weekStart(day)),
