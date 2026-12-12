@@ -2,13 +2,13 @@
 
 **Connection Matters**, TWB AI Hackathon 2026, Challenge 02: "From first visit to real belonging". The WaterBrook Church, Ikoyi.
 
-A first-time visitor scans a QR code and says hello in a three-step welcome card on their phone. The welcome team works from **This week**: new visitors to welcome, follow-ups due, people who have gone quiet and care requests for a pastor. For each person, AI suggests a group with reasons and drafts a message from their own words; a named volunteer edits and approves it, sends it themselves on WhatsApp, and assigns the next follow-up. Nothing reaches a visitor without a person approving it.
+A first-time visitor scans a QR code and says hello in a three-step welcome card on their phone. The welcome team works from **This week**: new visitors to welcome, follow-ups due, people who have gone quiet and care requests for a pastor. For each person, AI suggests a group with reasons and drafts a message in their own words; a named volunteer edits and approves it, sends it themselves on WhatsApp, and assigns the next follow-up. Nothing reaches a visitor without a person approving it.
 
 - **Live app:** https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`)
 - **Try the visitor card:** open the live app and click **Try the visitor card**. Use fictional details only.
 - **Welcome desk:** **Open the welcome desk**, enter the access code the team lead set (`ADMIN_TOKEN`), and choose who is at the desk. **Sunday demo** walks through the five things the brief asks to show, and loads the three sample visitors and 500 fictional members.
 
-The build plan and the 100 supporting open-source repositories are in [docs/build.md](docs/build.md) and [docs/build.pdf](docs/build.pdf). Status and next steps are in [HANDOFF.md](HANDOFF.md). Design rules are in [docs/design.md](docs/design.md).
+The build plan and supporting open-source tools are in [docs/build.md](docs/build.md) and [docs/build.pdf](docs/build.pdf). Status and next steps are in [HANDOFF.md](HANDOFF.md). Design rules are in [docs/design.md](docs/design.md).
 
 ## How the code is laid out
 
