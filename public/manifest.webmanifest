@@ -9,14 +9,58 @@
   "orientation": "any",
   "background_color": "#f5f5f9",
   "theme_color": "#696cff",
-  "categories": ["lifestyle", "social"],
+  "categories": [
+    "lifestyle",
+    "social"
+  ],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "/resources/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/resources/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/resources/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Daily Dose", "url": "/#/app" },
-    { "name": "Hubs", "url": "/#/app/hubs" },
-    { "name": "Red Carpet desk", "url": "/#/desk" }
+    {
+      "name": "Daily Dose",
+      "url": "/#/app"
+    },
+    {
+      "name": "Hubs",
+      "url": "/#/app/hubs"
+    },
+    {
+      "name": "Red Carpet desk",
+      "url": "/#/desk"
+    },
+    {
+      "name": "Command centre",
+      "url": "/#/crm"
+    }
   ]
 }

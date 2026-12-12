@@ -31,7 +31,7 @@ const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : 'n/
 const sorted = (o: Record<string, number>, n = 8): [string, number][] => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
 
 /** Single-series bar chart: one hue, thin bars, rounded data end, hover value, and a table view. */
-function Bars({ title, rows, horizontal = false, caption }: { title: string; rows: [string, number][]; horizontal?: boolean; caption?: string }) {
+export function Bars({ title, rows, horizontal = false, caption }: { title: string; rows: [string, number][]; horizontal?: boolean; caption?: string }) {
   const max = Math.max(1, ...rows.map(r => r[1]));
   const id = title.replace(/\W+/g, '-').toLowerCase();
   return (

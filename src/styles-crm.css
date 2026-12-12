@@ -1,0 +1,247 @@
+/* v1.5: Command centre and audit trail */
+.sneat .range-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 1.25rem;
+}
+
+.sneat .range-tabs .chip {
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  cursor: pointer;
+}
+
+.sneat .range-tabs .muted {
+  margin-left: auto;
+}
+
+.sneat .crm-grid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+@media (min-width: 64rem) {
+  .sneat .crm-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+.sneat .flow-steps {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: flow;
+}
+
+.sneat .flow-steps li {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.sneat .flow-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sneat .flow-label {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sneat .flow-label::before {
+  counter-increment: flow;
+  content: counter(flow);
+  display: inline-grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-right: 0.5rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.sneat .flow-n strong {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sneat .flow-track {
+  display: block;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.sneat .flow-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 400ms ease;
+}
+
+.sneat .vb-stack {
+  display: flex;
+  align-items: flex-end;
+  width: min(70%, 1.5rem);
+  border-radius: 4px 4px 0 0;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.sneat .vb-ok {
+  display: block;
+  width: 100%;
+  background: var(--accent);
+}
+
+.sneat .legend {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.5rem 0 0;
+}
+
+.sneat .legend .key {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-left: 0.5rem;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.sneat .legend .key.soft {
+  margin-left: 0;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.sneat .people-table.compact th,
+.sneat .people-table.compact td {
+  padding: 0.55rem 0.75rem;
+}
+
+.sneat .people-table .num,
+.sneat .people-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sneat .people-table .block {
+  display: block;
+  font-weight: 400;
+}
+
+.sneat .people-table .nowrap {
+  white-space: nowrap;
+}
+
+.sneat .tiny {
+  font-size: 0.75rem;
+}
+
+.sneat .definitions dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+@media (min-width: 48rem) {
+  .sneat .definitions dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+}
+
+.sneat .definitions dt {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sneat .definitions dd {
+  margin: 0.15rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.sneat .search-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+  margin: 0 0 1rem;
+}
+
+.sneat .search-row .grow {
+  flex: 1;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sneat .flow-bar {
+    transition: none;
+  }
+}
+
+/* v1.5 fixes: six headline tiles in even rows, row headers in sentence case, small tables stay tables on phones */
+.sneat .tiles.six {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .sneat .tiles.six {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 90rem) {
+  .sneat .tiles.six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.sneat .people-table tbody th {
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+}
+
+.sneat .vbars.stacked + .legend {
+  margin-top: 2.75rem;
+}
+
+@media (max-width: 47.99rem) {
+  .sneat .people-table.compact thead {
+    display: table-header-group;
+  }
+
+  .sneat .people-table.compact tr {
+    display: table-row;
+    padding: 0;
+  }
+
+  .sneat .people-table.compact th,
+  .sneat .people-table.compact td {
+    padding: 0.5rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sneat .tiles.six .tile {
+    padding: 1rem;
+  }
+}

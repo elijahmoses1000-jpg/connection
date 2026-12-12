@@ -7,6 +7,8 @@ import {
   QrCode,
   Scan,
   Files,
+  Gauge,
+  ClipboardText,
   List,
   TrendUp,
   Megaphone,
@@ -51,8 +53,10 @@ const MENU = [
   {
     header: 'Leadership',
     items: [
+      { key: 'crm', label: 'Command centre', icon: Gauge },
       { key: 'leaders', label: 'Insights', icon: ChartLineUp },
       { key: 'retention', label: 'Retention', icon: TrendUp },
+      { key: 'audit', label: 'Audit trail', icon: ClipboardText },
       { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
     ],
   },

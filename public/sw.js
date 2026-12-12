@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
  * Caches only the app shell so the volunteer screens open on a weak signal.
  * Nothing under /api/ is ever cached: visitor details stay on the server. */
-const VERSION = 'connection-v3';
+const VERSION = 'connection-v4';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {

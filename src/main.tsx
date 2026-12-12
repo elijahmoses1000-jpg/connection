@@ -9,6 +9,7 @@ import './styles-desk.css';
 import './styles-member.css';
 import '@fontsource-variable/public-sans/wght.css';
 import './styles-sneat.css';
+import './styles-crm.css';
 
 const container = document.getElementById('root');
 
