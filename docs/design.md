@@ -43,6 +43,8 @@ So: light mode reads like Stripe, dark mode like Resend, and both share one emer
 
 **Layout.** Page width is `min(72rem, 100% - gutters)`. The member app is one column with a bottom tab bar on phones, and from 64rem (1024px) a left sidebar with a two-column page, so nothing floats in a thin strip on a laptop. Sign-in is a split screen on laptops. The hub page shows posts and CareX side by side on laptops and as two tabs on phones.
 
+**Sneat (v1.2).** The supplied Sneat zip is the paid Pro edition on Bootstrap and jQuery, with no licence record in it, so none of its files are in the app. The desk follows its layout patterns instead (vertical menu, a row of stat cards over a data table with row actions, a profile with a timeline), drawn with these tokens. The Broadcasts page is the clearest example.
+
 **Stylesheets.** `styles.css` (tokens, base, buttons, forms, public site), `styles-desk.css` (first-timer card and welcome desk), `styles-member.css` (member app, insights, share sheet, tour).
 
 ## Screens

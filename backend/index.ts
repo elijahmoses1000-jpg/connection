@@ -1,6 +1,9 @@
 // Connection Matters backend on AppDeploy.
 // Every recommendation and message is stored as a proposal; only a signed-in volunteer can approve it.
-import { ai, db, json, router, secrets, type RouterContext } from '@appdeploy/sdk';
+import { db, isAppDatabaseError, json, router, secrets, storage, type RouterContext } from '@appdeploy/sdk';
+import { aiStatus, aiTest, generate, makeImage } from './llm';
+import { audienceOf, parseBroadcastDraft } from './broadcast-rules';
+import { canManage, inQuietHours, recordKey, seesPastoral, signStaff, staffRole, verifyStaff, type StaffRole } from './staff';
 import { z } from 'zod';
 import { buildVCard, connectSchema, type ConnectData } from '../shared/connect';
 import { checkText } from '../shared/moderation';
@@ -13,6 +16,11 @@ import {
   cycleFor,
   groupName,
   nextStage,
+  attendanceStage,
+  contactable,
+  cycleId,
+  TOUCH_TARGET,
+  type ServiceKind,
   normalizeStage,
   simulatedMembers,
   suggestAssignee,
@@ -208,6 +216,50 @@ interface ClaimRec {
   expiresAt: string;
 }
 
+/** v1.2: the lease row behind a claim. Its id is derived from the person, so one conditional write decides it. */
+interface LeaseRec {
+  id: string;
+  personId: string;
+  by: string;
+  expiresAt: string;
+}
+
+/** v1.2: one row per person per service, recorded at the desk or by a service QR. Never from a phone call. */
+interface AttendanceRec {
+  id: string;
+  personId: string;
+  serviceDate: string;
+  kind: ServiceKind;
+  method: 'desk_checkin' | 'event_qr';
+  recordedBy: string | null;
+  createdAt: string;
+}
+
+interface StaffPinRec {
+  id: string; // volunteer id
+  pinHash: string;
+  failures: number;
+  lockedUntil: string | null;
+}
+
+/** v1.2: a notice to members' phones and their app. Delivery is counted only as far as the push service says. */
+interface BroadcastRec {
+  id: string;
+  title: string;
+  body: string;
+  audience: 'all' | 'hub';
+  hubId: string | null;
+  imagePath: string | null;
+  imageAlt: string | null;
+  status: 'draft' | 'sending' | 'sent';
+  aiDrafted: boolean;
+  createdBy: string;
+  createdAt: string;
+  sentBy: string | null;
+  sentAt: string | null;
+  stats: { targeted: number; accepted: number; failed: number; expired: number; noDevice: number } | null;
+}
+
 /**
  * A member app profile. Its own id, not the visitor record's, so a link never opens someone else's details:
  * it holds only what was typed on the card that created it. personId links it to the desk record privately.
@@ -310,6 +362,7 @@ interface Person {
   stage: Stage;
   groupId: string | null;
   consentContact: boolean;
+  optedOut?: boolean;
   careFlag: boolean;
   visits: number;
   attended: boolean[] | null;
@@ -444,12 +497,21 @@ async function requireAdmin(ctx: RouterContext) {
   if (!given || !safeEqual(given, expected)) {
     return json({ error: 'That access code is not right. Check it with the welcome team lead.' }, 401);
   }
+  // v1.2: who is acting comes from a signed staff session (PIN sign-in), never from a name in the request.
+  const vid = await verifyStaff(expected, (ctx.body as { staff?: unknown } | null)?.staff);
+  if (vid && VOLUNTEERS.some(v => v.id === vid)) staffOf.set(ctx, vid);
 }
 
 /** The volunteer acting, from the body. Every decision is recorded against a named person. */
 function actingVolunteer(ctx: RouterContext): string | null {
-  const id = (ctx.body as { volunteer?: unknown } | null)?.volunteer;
-  return typeof id === 'string' && VOLUNTEERS.some(v => v.id === id) ? id : null;
+  return staffOf.get(ctx) ?? null;
+}
+
+const staffOf = new WeakMap<RouterContext, string>();
+
+function roleOf(ctx: RouterContext): StaffRole | null {
+  const v = VOLUNTEERS.find(x => x.id === staffOf.get(ctx));
+  return v ? staffRole(v) : null;
 }
 
 function tooLarge(ctx: RouterContext) {
@@ -464,7 +526,7 @@ async function crmConfig(): Promise<CrmConfig | null> {
 
 function withoutAccess(body: unknown): unknown {
   if (!body || typeof body !== 'object') return body;
-  const { access: _access, volunteer: _volunteer, ...rest } = body as Record<string, unknown>;
+  const { access: _access, volunteer: _volunteer, staff: _staff, ...rest } = body as Record<string, unknown>;
   return rest;
 }
 
@@ -613,20 +675,23 @@ interface World {
 
 /** Everything the desk needs, read once per request. Demo scale: hundreds of records, not millions. */
 async function loadWorld(): Promise<World> {
-  const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers] = await Promise.all([
+  const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers, optouts] = await Promise.all([
     listAll<VisitorRec>('visitors'),
     listAll<SuggestionRec>('suggestions'),
     listAll<FollowupRec>('followups'),
     listAll<MemberState>('member_state'),
     listAll<TouchpointRec>('touchpoints'),
-    listAll<ClaimRec>('claims'),
+    loadLeases(),
     demoMembersOn(),
+    listAll<{ id: string; personId: string }>('optouts'),
   ]);
   const people = visitors.map(visitorPerson);
   if (demoMembers) {
     const states = new Map(memberStates.map(s => [s.id, s]));
     for (const m of simulatedMembers()) people.push(memberPerson(m, states.get(m.id)));
   }
+  const out = new Set(optouts.map(o => o.personId));
+  for (const p of people) if (out.has(p.id)) p.optedOut = true;
   return { visitors, suggestions, followups, memberStates, touchpoints, claims, people, demoMembers };
 }
 
@@ -721,13 +786,19 @@ function touchState(personId: string, w: World) {
 /** Who belongs in each rotation queue. */
 function inWindow(p: Person, c: CycleWindow): boolean {
   if (c === 'mon_tue_pre_midweek') return p.stage === 'welcomed' || p.stage === 'mon_tue_active';
-  if (c === 'sat_sun_pre_sunday') return p.stage === 'midweek_attended' || p.stage === 'sat_sun_active';
+  // Missing Wednesday never blocks the Sunday invitation (Update 001).
+  if (c === 'sat_sun_pre_sunday') return p.stage === 'mon_tue_active' || p.stage === 'midweek_attended' || p.stage === 'sat_sun_active';
   return p.careFlag || Boolean(p.attended && attendancePattern(p.attended).quiet);
 }
 
 function rotationQueue(w: World, c: CycleWindow) {
+  const lastOutcome = new Map<string, TouchpointRec>();
+  for (const t of w.touchpoints) {
+    const prev = lastOutcome.get(t.personId);
+    if (!prev || prev.createdAt < t.createdAt) lastOutcome.set(t.personId, t);
+  }
   return w.people
-    .filter(p => inWindow(p, c))
+    .filter(p => inWindow(p, c) && contactable(p, lastOutcome.get(p.id)?.outcome ?? null))
     .map(p => personRow(p, w))
     .sort((a, b) => a.touches[c] - b.touches[c] || a.lastSeenAt.localeCompare(b.lastSeenAt));
 }
@@ -894,6 +965,7 @@ const touchSchema = z.object({
   ]),
   summary: z.string().trim().min(3, 'Say briefly what happened, for the next volunteer.').max(500),
   nextAngle: z.string().trim().max(300).optional(),
+  requestId: z.string().uuid().optional(),
 });
 
 const loungeSchema = z.object({
@@ -1073,9 +1145,131 @@ async function saveVisitor(
   return { record: saved ?? { ...base, key: '' }, created: true };
 }
 
+// ---------- v1.2: claim leases, attendance, broadcasts ----------
+
+const LEASE_MS = 15 * 60000;
+const EPOCH = '1970-01-01T00:00:00.000Z';
+
+async function loadLeases(): Promise<Stored<ClaimRec>[]> {
+  return (await listAll<LeaseRec>('claim_leases')).map(l => ({ id: l.personId, by: l.by, expiresAt: l.expiresAt, key: l.key }));
+}
+
+async function readLease(id: string): Promise<LeaseRec | null> {
+  const [rec] = await db.get<LeaseRec>('claim_leases', [id], { consistent: true });
+  return rec ?? null;
+}
+
+/**
+ * Takes the 15-minute lease. The first claim is a chosen-id insert and a takeover is a conditional patch on the
+ * holder and expiry it saw, so two volunteers pressing Claim together cannot both win.
+ */
+async function takeLease(personId: string, by: string): Promise<{ ok: true; expiresAt: string } | { ok: false; holder: LeaseRec }> {
+  const id = await recordKey('lease', personId);
+  const expiresAt = new Date(Date.now() + LEASE_MS).toISOString();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [added] = await db.tx.add('claim_leases', [{ id, personId, by, expiresAt }]);
+    if (added) return { ok: true, expiresAt };
+    const cur = await readLease(id);
+    if (!cur) continue;
+    if (cur.by !== by && cur.expiresAt > now()) return { ok: false, holder: cur };
+    const [took] = await db.tx.update('claim_leases', [{ id, record: { by, expiresAt }, if: { by: cur.by, expiresAt: cur.expiresAt } }], {
+      patch: true,
+    });
+    if (took) return { ok: true, expiresAt };
+  }
+  throw new Error('lease contention');
+}
+
+/** Lets go of a lease the caller holds. Expiring it (not deleting it) keeps the release conditional too. */
+async function dropLease(personId: string, by: string): Promise<void> {
+  const id = await recordKey('lease', personId);
+  const cur = await readLease(id);
+  if (cur && cur.by === by) {
+    await db.tx.update('claim_leases', [{ id, record: { expiresAt: EPOCH }, if: { by, expiresAt: cur.expiresAt } }], { patch: true });
+  }
+}
+
+const serviceKindOn = (date: string): ServiceKind | null => {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day === 0 ? 'sunday' : day === 3 ? 'midweek' : null;
+};
+
+/** A returning person scanning a service's own signed QR. Unique per person and service. */
+async function eventAttendance(personId: string, startsAt: string): Promise<void> {
+  const date = new Date(new Date(startsAt).getTime() + 3600_000).toISOString().slice(0, 10);
+  const kind = serviceKindOn(date);
+  if (!kind) return;
+  const id = await recordKey('att', `${personId}|${date}|${kind}`);
+  const [added] = await db.tx.add('attendance', [
+    { id, personId, serviceDate: date, kind, method: 'event_qr', recordedBy: null, createdAt: now() },
+  ]);
+  if (!added) return;
+  const w = await loadWorld();
+  const p = w.people.find(x => x.id === personId);
+  if (!p) return;
+  const stage = attendanceStage(p.stage, kind, date > p.createdAt.slice(0, 10));
+  if (stage !== p.stage) await setStage(w, p, stage, undefined, 'service-qr');
+  await log(personId, `Checked in at the ${kind === 'sunday' ? 'Sunday' : 'midweek'} service on ${date} with the service QR`, null);
+}
+
+const attendanceSchema = z.object({
+  serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the service date.'),
+  kind: z.enum(['midweek', 'sunday']),
+  remove: z.boolean().optional(),
+});
+
+const broadcastSchema = z
+  .object({
+    title: z.string().trim().min(3, 'Add a short title.').max(80),
+    body: z.string().trim().min(10, 'Write a little more.').max(500),
+    audience: z.enum(['all', 'hub']),
+    hubId: z.string().max(40).nullable().optional(),
+    aiDrafted: z.boolean().optional(),
+  })
+  .refine(b => b.audience === 'all' || GROUPS.some(g => g.id === b.hubId), { message: 'Choose a hub.', path: ['hubId'] });
+
+const BROADCAST_SYSTEM = [
+  "You write short notices from The WaterBrook Church (TWB) Red Carpet team to members' phones, in Lagos, Nigeria.",
+  'Warm, plain English. No emoji, no hashtags, at most one exclamation mark.',
+  'Never invent dates, times, places, names or numbers that are not in the brief.',
+  'Answer in exactly these lines and nothing else:',
+  'TITLE: (at most 60 characters)',
+  'BODY: (at most 300 characters)',
+  "ALT: (one sentence describing a fitting picture, with no people's names)",
+  'END',
+].join('\n');
+
+async function broadcastJson(b: BroadcastRec) {
+  let imageUrl: string | null = null;
+  if (b.imagePath) {
+    try {
+      imageUrl = (await storage.url([b.imagePath]))[0]?.url ?? null;
+    } catch {
+      imageUrl = null;
+    }
+  }
+  return {
+    id: b.id,
+    title: b.title,
+    body: b.body,
+    audience: b.audience,
+    hubId: b.hubId,
+    hubName: b.hubId ? (GROUPS.find(g => g.id === b.hubId)?.name ?? null) : null,
+    imageUrl,
+    imageAlt: b.imageAlt,
+    status: b.status,
+    aiDrafted: b.aiDrafted,
+    createdBy: volunteerName(b.createdBy),
+    createdAt: b.createdAt,
+    sentBy: b.sentBy ? volunteerName(b.sentBy) : null,
+    sentAt: b.sentAt,
+    stats: b.stats,
+  };
+}
+
 const aiCall = async (system: string, prompt: string) => {
   // Only a first name, area, life stage, group and a redacted note ever reach the model.
-  const res = await ai.generate({ system, prompt, maxTokens: 2000, thinkingMode: 'NONE', temperature: 0.4 });
+  const res = await generate({ task: 'suggest', system, prompt, maxTokens: 2000, temperature: 0.4 });
   return res.text;
 };
 
@@ -1481,6 +1675,8 @@ export const handler = router({
       if (!event) return json({ error: 'That event was not found.' }, 404);
 
       const { record, created } = await saveVisitor(data, event, data.source, byVolunteer ? 'verbal' : 'self');
+      // A returning person scanning this service's signed QR is a real check-in for that service.
+      if (!created) await eventAttendance(record.id, event.startsAt).catch(() => undefined);
       if (record.key) {
         try {
           await runCrmSync(record);
@@ -1500,7 +1696,18 @@ export const handler = router({
 
   // ---------- Volunteers ----------
 
-  'POST /api/admin/check': [requireAdmin, async () => json({ ok: true, volunteers: VOLUNTEERS })],
+  'POST /api/admin/check': [
+    requireAdmin,
+    safe('check', async ctx => {
+      const pins = await listAll<StaffPinRec>('staff_pins');
+      const me = VOLUNTEERS.find(v => v.id === actingVolunteer(ctx));
+      return json({
+        ok: true,
+        volunteers: VOLUNTEERS.map(v => ({ ...v, staffRole: staffRole(v), pinSet: pins.some(p => p.id === v.id) })),
+        me: me ? { id: me.id, name: me.name, role: staffRole(me) } : null,
+      });
+    }),
+  ],
 
   'POST /api/admin/overview': [requireAdmin, safe('overview', async () => json(attention(await loadWorld())))],
 
@@ -1554,6 +1761,11 @@ export const handler = router({
         .filter(t => t.personId === p.id)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(touchJson);
+      const pastoralOk = seesPastoral(roleOf(ctx));
+      const attendance = (await listAll<AttendanceRec>('attendance'))
+        .filter(a => a.personId === p.id)
+        .sort((a, b) => b.serviceDate.localeCompare(a.serviceDate))
+        .map(a => ({ id: a.id, serviceDate: a.serviceDate, kind: a.kind, method: a.method, by: a.recordedBy ? volunteerName(a.recordedBy) : null }));
       return json({
         person: {
           ...personRow(p, w),
@@ -1569,12 +1781,15 @@ export const handler = router({
           wantsMembership: Boolean(v?.wantsMembership),
           captureMode: v?.captureMode ?? (p.kind === 'member' ? null : 'self_qr'),
           capturedByName: v?.capturedBy ? volunteerName(v.capturedBy) : null,
-          // Private to the pastoral team: shown on the desk, never sent to AI, the CRM or the sheet.
-          prayerRequest: v?.prayerRequest ?? null,
-          pastoralNote: v?.pastoralNote ?? null,
+          // Private to the pastoral team: the lead and the pastor only. Never sent to AI, the CRM or the sheet.
+          prayerRequest: pastoralOk ? (v?.prayerRequest ?? null) : null,
+          pastoralNote: pastoralOk ? (v?.pastoralNote ?? null) : null,
+          pastoralHidden: !pastoralOk && Boolean(v?.prayerRequest || v?.pastoralNote),
+          optedOut: Boolean(p.optedOut),
           feedback: v?.feedback ?? null,
         },
         touchpoints,
+        attendance,
         openWindow: cycleFor(lagosToday()),
         pattern: p.attended ? attendancePattern(p.attended) : null,
         suggestion: suggestion ? suggestionJson(suggestion) : null,
@@ -1591,7 +1806,7 @@ export const handler = router({
     requireAdmin,
     safe('suggest', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const kind = (ctx.body as { kind?: string } | null)?.kind === 'checkin' ? 'checkin' : 'welcome';
       const w = await loadWorld();
       const p = w.people.find(x => x.id === ctx.params.id);
@@ -1662,7 +1877,7 @@ export const handler = router({
     requireAdmin,
     safe('decision', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = decisionSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Approve or reject.' }, 400);
       const w = await loadWorld();
@@ -1713,7 +1928,7 @@ export const handler = router({
     requireAdmin,
     safe('followup-create', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = followupSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the follow-up.' }, 400);
       const d = parsed.data;
@@ -1749,7 +1964,7 @@ export const handler = router({
     requireAdmin,
     safe('followup-done', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = doneSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: 'Say how it went.' }, 400);
       const w = await loadWorld();
@@ -1772,7 +1987,7 @@ export const handler = router({
     requireAdmin,
     safe('stage', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = stageSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: 'Choose a stage.' }, 400);
       const w = await loadWorld();
@@ -1780,6 +1995,12 @@ export const handler = router({
       if (!p) return json({ error: 'That person was not found.' }, 404);
       const { stage, groupId } = parsed.data;
       if (groupId && !GROUPS.some(g => g.id === groupId)) return json({ error: 'That group does not exist.' }, 400);
+      // Attendance stages come from check-ins, and integration from a confirmed group. Setting them by hand is a
+      // correction, which is for the lead or the pastor.
+      const evidence = stage === 'midweek_attended' || stage === 'second_visit_completed' || (stage === 'integrated' && !groupId);
+      if (evidence && !canManage(roleOf(ctx))) {
+        return json({ error: 'Record a check-in for that service instead (or ask the lead or the pastor to correct it).' }, 403);
+      }
       await setStage(w, p, stage, groupId, by);
       return json({ ok: true });
     }),
@@ -1791,6 +2012,7 @@ export const handler = router({
     requireAdmin,
     safe('rotation', async ctx => {
       const asked = (ctx.body as { cycle?: string } | null)?.cycle;
+      const offset = Math.max(0, Math.min(5000, Number((ctx.body as { offset?: unknown } | null)?.offset) || 0));
       const today = lagosToday();
       const cycle = (CYCLES.some(c => c.id === asked) ? asked : cycleFor(today)) as CycleWindow;
       const w = await loadWorld();
@@ -1799,8 +2021,11 @@ export const handler = router({
         cycle,
         openWindow: cycleFor(today),
         counts: Object.fromEntries(CYCLES.map(c => [c.id, rotationQueue(w, c.id).length])),
-        people: queue.slice(0, 120),
+        people: queue.slice(offset, offset + 60),
         total: queue.length,
+        offset,
+        target: TOUCH_TARGET,
+        cycleId: cycleId(cycle, weekKey(today)),
       });
     }),
   ],
@@ -1809,25 +2034,25 @@ export const handler = router({
     requireAdmin,
     safe('claim', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
-      const release = (ctx.body as { release?: boolean } | null)?.release === true;
-      const claims = await listAll<ClaimRec>('claims');
-      const current = claims.find(c => c.id === ctx.params.id);
-      if (release) {
-        if (current && current.by === by) await db.delete('claims', [current.key]);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const personId = ctx.params.id;
+      if (!personId || personId.length > 64) return json({ error: 'That person was not found.' }, 404);
+      if ((ctx.body as { release?: boolean } | null)?.release === true) {
+        await dropLease(personId, by);
         return json({ ok: true });
       }
-      if (current && current.expiresAt > now() && current.by !== by) {
-        const mins = Math.max(1, Math.ceil((new Date(current.expiresAt).getTime() - Date.now()) / 60000));
+      const r = await takeLease(personId, by);
+      if ('holder' in r) {
+        const mins = Math.max(1, Math.ceil((new Date(r.holder.expiresAt).getTime() - Date.now()) / 60000));
         return json(
-          { error: `${volunteerName(current.by)} is on this one right now (${mins} minutes left).`, claim: { by: current.by, byName: volunteerName(current.by), expiresAt: current.expiresAt } },
+          {
+            error: `${volunteerName(r.holder.by)} is on this one right now (${mins} minutes left).`,
+            claim: { by: r.holder.by, byName: volunteerName(r.holder.by), expiresAt: r.holder.expiresAt },
+          },
           409
         );
       }
-      const rec: ClaimRec = { id: ctx.params.id, by, expiresAt: new Date(Date.now() + 15 * 60000).toISOString() };
-      if (current) await save('claims', { ...rec, key: current.key });
-      else await insert('claims', rec);
-      return json({ claim: { by, byName: volunteerName(by), expiresAt: rec.expiresAt } });
+      return json({ claim: { by, byName: volunteerName(by), expiresAt: r.expiresAt } });
     }),
   ],
 
@@ -1835,42 +2060,147 @@ export const handler = router({
     requireAdmin,
     safe('touchpoint', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = touchSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the touchpoint.' }, 400);
+      const d = parsed.data;
       const w = await loadWorld();
       const p = w.people.find(x => x.id === ctx.params.id);
       if (!p) return json({ error: 'That person was not found.' }, 404);
-      const claim = w.claims.find(c => c.id === p.id && c.expiresAt > now());
-      if (claim && claim.by !== by) {
-        return json({ error: `${volunteerName(claim.by)} is on this one right now. Wait for their handoff note.` }, 409);
+      if (!contactable(p, null)) return json({ error: 'This person has not agreed to be contacted, or has opted out.' }, 409);
+
+      // A retry of the same log (same volunteer, same request id) returns the first result instead of a second touch.
+      const requestId = d.requestId ?? crypto.randomUUID();
+      const receiptId = await recordKey('rcpt', `${by}|${requestId}`);
+      const findReceipt = async () => (await db.get<{ touchId: string }>('touch_receipts', [receiptId], { consistent: true }))[0];
+      const replay = async (touchId: string) => {
+        const t = (await listAll<TouchpointRec>('touchpoints')).find(x => x.id === touchId);
+        return json({ touchpoint: t ? touchJson(t) : null, stage: p.stage, duplicate: true });
+      };
+      const prior = await findReceipt();
+      if (prior) return replay(prior.touchId);
+
+      // The log needs the caller's own, unexpired lease.
+      const leaseId = await recordKey('lease', p.id);
+      const lease = await readLease(leaseId);
+      if (!lease || lease.by !== by || lease.expiresAt <= now()) {
+        const other = lease && lease.by !== by && lease.expiresAt > now();
+        return json(
+          { error: other ? `${volunteerName(lease!.by)} is on this one right now. Wait for their handoff note.` : 'Claim this person first, so no one else calls them at the same time.' },
+          409
+        );
       }
-      const d = parsed.data;
+
       const today = lagosToday();
       const cycleWindow = d.cycleWindow ?? cycleFor(today);
       const week = weekKey(today);
-      const number = w.touchpoints.filter(t => t.personId === p.id && t.cycleWindow === cycleWindow && t.weekKey === week).length + 1;
-      const rec: TouchpointRec = {
-        id: crypto.randomUUID(),
-        personId: p.id,
-        cycleWindow,
-        weekKey: week,
-        touchpointNumber: number,
-        channel: d.channel,
-        outcome: d.outcome,
-        volunteer: by,
-        // Handoff notes are for the next Red Carpet volunteer. Keep pastoral details out of them.
-        summary: d.summary,
-        nextAngle: d.nextAngle || null,
-        createdAt: now(),
-      };
-      await insert('touchpoints', rec);
-      if (claim) await db.delete('claims', [claim.key]);
-      const label = CYCLES.find(c => c.id === cycleWindow)!.label;
-      await log(p.id, `${label} touchpoint ${Math.min(number, 3)}/3: ${d.channel.replace('_', ' ')}, ${d.outcome.replace(/_/g, ' ')}`, by);
-      const stage = nextStage(p.stage, cycleWindow, number, d.outcome);
+      const cycle = cycleId(cycleWindow, week);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const existing = (await listAll<TouchpointRec>('touchpoints')).filter(
+          t => t.personId === p.id && t.cycleWindow === cycleWindow && t.weekKey === week
+        );
+        const number = existing.length + 1;
+        // The id is the person, the dated cycle and the sequence number: a second touch 2 for the same cycle cannot exist.
+        const id = await recordKey('tp', `${p.id}|${cycle}|${number}`);
+        const rec: TouchpointRec = {
+          id,
+          personId: p.id,
+          cycleWindow,
+          weekKey: week,
+          touchpointNumber: number,
+          channel: d.channel,
+          outcome: d.outcome,
+          volunteer: by,
+          // Handoff notes are for the next Red Carpet volunteer. Keep pastoral details out of them.
+          summary: d.summary,
+          nextAngle: d.nextAngle || null,
+          createdAt: now(),
+        };
+        try {
+          await db.transact([
+            db.tx.add('touchpoints', [rec as unknown as Record<string, unknown>]),
+            db.tx.add('touch_receipts', [{ id: receiptId, touchId: id, personId: p.id, by }]),
+            db.tx.update('claim_leases', [{ id: leaseId, record: { expiresAt: EPOCH }, if: { by, expiresAt: lease.expiresAt } }], { patch: true }),
+          ]);
+        } catch (e) {
+          if (!isAppDatabaseError(e)) throw e;
+          if (e.code === 'AppDatabaseConditionFailed') {
+            return json({ error: 'Your 15 minutes ran out and someone else may be calling. Claim again, then log it.' }, 409);
+          }
+          if (e.code === 'AppDatabaseDuplicateId' || e.code === 'AppDatabaseUnknownOutcome' || e.code === 'AppDatabaseConflict') {
+            const done = await findReceipt();
+            if (done) return replay(done.touchId);
+            continue; // Another log took this sequence number first: count again.
+          }
+          throw e;
+        }
+        const label = CYCLES.find(c => c.id === cycleWindow)!.label;
+        await log(p.id, `${label} touchpoint ${Math.min(number, TOUCH_TARGET)}/${TOUCH_TARGET}: ${d.channel.replace('_', ' ')}, ${d.outcome.replace(/_/g, ' ')}`, by);
+        // Outreach only: "confirmed attending" is a promise, so the journey moves on a check-in, not here.
+        const stage = nextStage(p.stage, cycleWindow, number, d.outcome);
+        if (stage !== p.stage) await setStage(w, p, stage, undefined, by);
+        return json({ touchpoint: touchJson(rec), stage, outreachComplete: number >= TOUCH_TARGET }, 201);
+      }
+      return json({ error: 'Several people logged at once. Please try again.' }, 409);
+    }),
+  ],
+
+  // Attendance: a check-in at the desk for a real service date. Corrections are for the lead or the pastor.
+  'POST /api/admin/person/:id/attendance': [
+    requireAdmin,
+    safe('attendance', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const parsed = attendanceSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the service.' }, 400);
+      const d = parsed.data;
+      if (d.serviceDate > lagosToday()) return json({ error: 'That service has not happened yet.' }, 400);
+      if (serviceKindOn(d.serviceDate) !== d.kind) {
+        return json({ error: d.kind === 'sunday' ? 'That date is not a Sunday.' : 'That date is not a Wednesday.' }, 400);
+      }
+      const w = await loadWorld();
+      const p = w.people.find(x => x.id === ctx.params.id);
+      if (!p) return json({ error: 'That person was not found.' }, 404);
+      const id = await recordKey('att', `${p.id}|${d.serviceDate}|${d.kind}`);
+      const label = d.kind === 'sunday' ? 'Sunday service' : 'midweek service';
+      if (d.remove) {
+        if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can correct attendance.' }, 403);
+        await db.tx.delete('attendance', [id]);
+        await log(p.id, `Corrected: removed the ${label} on ${d.serviceDate}. The journey stage was left as it was.`, by);
+        return json({ ok: true, stage: p.stage });
+      }
+      const [added] = await db.tx.add('attendance', [
+        { id, personId: p.id, serviceDate: d.serviceDate, kind: d.kind, method: 'desk_checkin', recordedBy: by, createdAt: now() },
+      ]);
+      if (!added) return json({ duplicate: true, stage: p.stage });
+      const stage = attendanceStage(p.stage, d.kind, d.serviceDate > p.createdAt.slice(0, 10));
       if (stage !== p.stage) await setStage(w, p, stage, undefined, by);
-      return json({ touchpoint: touchJson(rec), stage }, 201);
+      await log(p.id, `Checked in at the ${label} on ${d.serviceDate}`, by);
+      return json({ stage, attendanceId: id }, 201);
+    }),
+  ],
+
+  // Opt-out: off every call queue at once. Only the lead or the pastor can turn contact back on.
+  'POST /api/admin/person/:id/opt-out': [
+    requireAdmin,
+    safe('opt-out', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const optOut = (ctx.body as { optOut?: unknown } | null)?.optOut !== false;
+      const w = await loadWorld();
+      const p = w.people.find(x => x.id === ctx.params.id);
+      if (!p) return json({ error: 'That person was not found.' }, 404);
+      const id = await recordKey('opt', p.id);
+      if (optOut) {
+        await db.tx.add('optouts', [{ id, personId: p.id, by, at: now() }]);
+        await log(p.id, 'Asked not to be contacted. Taken off every call queue.', by);
+      } else {
+        if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can turn contact back on.' }, 403);
+        await db.tx.delete('optouts', [id]);
+        await log(p.id, 'Contact turned back on, at their request.', by);
+      }
+      await dropLease(p.id, by);
+      return json({ ok: true, optedOut: optOut });
     }),
   ],
 
@@ -1880,7 +2210,7 @@ export const handler = router({
     tooLarge,
     safe('lounge', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const parsed = loungeSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) {
         const fields: Record<string, string> = {};
@@ -1933,6 +2263,216 @@ export const handler = router({
       return json({ status: created ? 'created' : 'merged', visitorId: record.id, whatsappWelcomeUrl }, created ? 201 : 200);
     }),
   ],
+
+  // ---------- Staff sign-in (v1.2) ----------
+
+  // First use sets the person's PIN; after that it checks it. Five wrong PINs lock that person for 15 minutes.
+  'POST /api/admin/staff/signin': [
+    requireAdmin,
+    tooLarge,
+    safe('staff-signin', async ctx => {
+      const body = (ctx.body ?? {}) as { who?: unknown; pin?: unknown };
+      const v = VOLUNTEERS.find(x => x.id === body.who);
+      if (!v) return json({ error: 'Choose who you are.' }, 400);
+      const pin = typeof body.pin === 'string' ? body.pin : '';
+      if (!PIN_RULE.test(pin)) return json({ error: 'Your PIN is 4 to 6 digits.' }, 400);
+      const [rec] = await db.get<StaffPinRec>('staff_pins', [v.id], { consistent: true });
+      let created = false;
+      if (!rec) {
+        const [ok] = await db.tx.add('staff_pins', [{ id: v.id, pinHash: await hashPin(pin), failures: 0, lockedUntil: null }]);
+        if (!ok) return json({ error: 'Someone set this PIN a moment ago. Sign in with it.' }, 409);
+        created = true;
+      } else {
+        if (rec.lockedUntil && rec.lockedUntil > now()) {
+          return json({ error: 'Too many wrong PINs. Try again in 15 minutes, or ask the lead to reset it.' }, 429);
+        }
+        if (!(await checkPin(pin, rec.pinHash))) {
+          const failures = (rec.failures ?? 0) + 1;
+          const lockedUntil = failures >= LOCK_AFTER ? new Date(Date.now() + LOCK_MS).toISOString() : null;
+          await db.tx.update('staff_pins', [{ id: v.id, record: { failures: lockedUntil ? 0 : failures, lockedUntil } }], { patch: true });
+          return json({ error: 'That PIN is not right.' }, 401);
+        }
+        if (rec.failures || rec.lockedUntil) {
+          await db.tx.update('staff_pins', [{ id: v.id, record: { failures: 0, lockedUntil: null } }], { patch: true });
+        }
+      }
+      const token = await signStaff((await readSecret('ADMIN_TOKEN'))!, v.id);
+      return json({ token, staff: { id: v.id, name: v.name, role: staffRole(v) }, created });
+    }),
+  ],
+
+  // The lead or the pastor clears a forgotten PIN; that person sets a new one at their next sign-in.
+  'POST /api/admin/staff/reset': [
+    requireAdmin,
+    safe('staff-reset', async ctx => {
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can reset a PIN.' }, 403);
+      const who = (ctx.body as { who?: unknown } | null)?.who;
+      const v = VOLUNTEERS.find(x => x.id === who);
+      if (!v) return json({ error: 'Choose whose PIN to reset.' }, 400);
+      await db.tx.delete('staff_pins', [v.id]);
+      return json({ ok: true });
+    }),
+  ],
+
+  // ---------- AI provider (v1.2) ----------
+
+  'POST /api/admin/ai/status': [requireAdmin, safe('ai-status', async () => json(await aiStatus()))],
+
+  'POST /api/admin/ai/test': [
+    requireAdmin,
+    safe('ai-test', async ctx => {
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can run the AI check.' }, 403);
+      return json(await aiTest());
+    }),
+  ],
+
+  // ---------- Broadcasts (v1.2) ----------
+
+  'POST /api/admin/broadcasts/list': [
+    requireAdmin,
+    safe('broadcasts', async () => {
+      const all = (await listAll<BroadcastRec>('broadcasts')).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50);
+      return json({ broadcasts: await Promise.all(all.map(broadcastJson)), quietHours: inQuietHours(), hubs: GROUPS.map(g => ({ id: g.id, name: g.name })) });
+    }),
+  ],
+
+  // An AI first draft from the leader's brief. Nothing is saved or sent: the leader edits it first.
+  'POST /api/admin/broadcasts/draft': [
+    requireAdmin,
+    tooLarge,
+    safe('broadcast-draft', async ctx => {
+      if (!actingVolunteer(ctx)) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const brief = String((ctx.body as { brief?: unknown } | null)?.brief ?? '').trim();
+      if (brief.length < 10) return json({ error: 'Say in a sentence or two what the notice is about.' }, 400);
+      if (brief.length > 600) return json({ error: 'Keep the brief under 600 characters.' }, 400);
+      try {
+        const r = await generate({ task: 'broadcast', system: BROADCAST_SYSTEM, prompt: `Brief from the team:\n${brief}`, maxTokens: 400, temperature: 0.6 });
+        const draft = parseBroadcastDraft(r.text);
+        if (!draft) return json({ error: 'The draft came back incomplete. Try again, or write it yourself.' }, 502);
+        return json({ ...draft, provider: r.provider });
+      } catch {
+        return json({ error: 'The AI could not draft this just now. Write it yourself; nothing is lost.' }, 503);
+      }
+    }),
+  ],
+
+  'POST /api/admin/broadcasts': [
+    requireAdmin,
+    tooLarge,
+    safe('broadcast-save', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const parsed = broadcastSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the notice.' }, 400);
+      const d = parsed.data;
+      const rec: BroadcastRec = {
+        id: crypto.randomUUID(),
+        title: d.title,
+        body: d.body,
+        audience: d.audience,
+        hubId: d.audience === 'hub' ? (d.hubId ?? null) : null,
+        imagePath: null,
+        imageAlt: null,
+        status: 'draft',
+        aiDrafted: Boolean(d.aiDrafted),
+        createdBy: by,
+        createdAt: now(),
+        sentBy: null,
+        sentAt: null,
+        stats: null,
+      };
+      await insert('broadcasts', rec);
+      return json({ broadcast: await broadcastJson(rec) }, 201);
+    }),
+  ],
+
+  // A picture for a draft, made by OpenAI from a short theme (never names or personal details) and kept in storage.
+  'POST /api/admin/broadcasts/:id/image': [
+    requireAdmin,
+    tooLarge,
+    safe('broadcast-image', async ctx => {
+      if (!actingVolunteer(ctx)) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const theme = String((ctx.body as { theme?: unknown } | null)?.theme ?? '').trim();
+      if (theme.length < 3 || theme.length > 300) return json({ error: 'Describe the picture in a few words.' }, 400);
+      const rec = (await listAll<BroadcastRec>('broadcasts')).find(b => b.id === ctx.params.id);
+      if (!rec) return json({ error: 'That notice was not found.' }, 404);
+      if (rec.status !== 'draft') return json({ error: 'This notice has already gone out.' }, 409);
+      const made = await makeImage(theme, `broadcasts/${rec.id}.png`);
+      if ('error' in made) return json({ error: made.error }, 503);
+      const next = { ...rec, imagePath: made.path, imageAlt: theme };
+      await save('broadcasts', next);
+      return json({ broadcast: await broadcastJson(next) });
+    }),
+  ],
+
+  // Send: lead or pastor, outside quiet hours, once. Counts are what the push services accepted, not "delivered".
+  'POST /api/admin/broadcasts/:id/send': [
+    requireAdmin,
+    safe('broadcast-send', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can send a notice.' }, 403);
+      if (inQuietHours()) return json({ error: 'It is quiet hours in Lagos (9pm to 7am). Send it after 7am.' }, 409);
+      const rec = (await listAll<BroadcastRec>('broadcasts')).find(b => b.id === ctx.params.id);
+      if (!rec) return json({ error: 'That notice was not found.' }, 404);
+      // Only one send can move it out of draft, so a double tap never sends twice.
+      const [mine] = await db.tx.update('broadcasts', [{ id: rec.key, record: { status: 'sending', sentBy: by, sentAt: now() }, if: { status: 'draft' } }], {
+        patch: true,
+      });
+      if (!mine) return json({ error: 'This notice has already gone out.' }, 409);
+      const profiles = await listAll<MemberProfileRec>('member_profiles');
+      const targeted = audienceOf(profiles, rec.audience, rec.hubId);
+      const ids = new Set(targeted.map(m => m.id));
+      const subs = (await listAll<PushSubRec>('push_subs', 8)).filter(s => ids.has(s.memberId));
+      const keys = await vapidKeys();
+      const stats = { targeted: targeted.length, accepted: 0, failed: 0, expired: 0, noDevice: 0 };
+      const gone: string[] = [];
+      for (const s of subs) {
+        const r = await sendPush(s.endpoint, keys, APP_URL);
+        if (r === 'sent') stats.accepted++;
+        else if (r === 'gone') {
+          stats.expired++;
+          gone.push(s.key);
+        } else stats.failed++;
+      }
+      stats.noDevice = targeted.filter(m => !subs.some(s => s.memberId === m.id)).length;
+      if (gone.length) await db.delete('push_subs', gone);
+      await db.tx.update('broadcasts', [{ id: rec.key, record: { status: 'sent', stats } }], { patch: true });
+      return json({ ok: true, stats });
+    }),
+  ],
+
+  // Members: notices for everyone and for the hubs they joined, from the last 30 days.
+  'POST /api/member/notices': [
+    safe(
+      'member-notices',
+      requireMember(async (_ctx, m) => {
+        const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+        const mine = (await listAll<BroadcastRec>('broadcasts'))
+          .filter(b => b.status === 'sent' && (b.sentAt ?? '') > since)
+          .filter(b => b.audience === 'all' || (b.hubId !== null && m.hubs.includes(b.hubId)))
+          .sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''))
+          .slice(0, 10);
+        const out = await Promise.all(mine.map(broadcastJson));
+        return json({ notices: out.map(n => ({ id: n.id, title: n.title, body: n.body, imageUrl: n.imageUrl, imageAlt: n.imageAlt, hubName: n.hubName, sentAt: n.sentAt })) });
+      })
+    ),
+  ],
+
+  // What a push notification says. Pushes carry no data, so the phone asks here; nothing personal is returned.
+  'GET /api/push/latest': [
+    safe('push-latest', async () => {
+      const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+      const last = (await listAll<BroadcastRec>('broadcasts'))
+        .filter(b => b.status === 'sent' && (b.sentAt ?? '') > since)
+        .sort((a, b) => (b.sentAt ?? '').localeCompare(a.sentAt ?? ''))[0];
+      if (!last) return json({ title: null });
+      return last.audience === 'all'
+        ? json({ title: last.title, body: last.body.slice(0, 140) })
+        : json({ title: 'A new message in your hub', body: 'Open the TWB app to read it.' });
+    }),
+  ],
+
 
   // Read-only leadership sheet: the same push the 2-hourly cron makes, on demand.
   'POST /api/admin/sheet-sync': [requireAdmin, safe('sheet-sync', async () => json(await syncLeadershipSheet()))],
@@ -2442,7 +2982,7 @@ export const handler = router({
     requireAdmin,
     safe('demo', async ctx => {
       const by = actingVolunteer(ctx);
-      if (!by) return json({ error: 'Choose who is at the desk first.' }, 400);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
       const body = (ctx.body ?? {}) as { action?: string; confirm?: string };
       if (body.action === 'members') {
         if (!(await demoMembersOn())) {
@@ -2467,7 +3007,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'member_profiles', 'posts', 'usage']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'member_profiles', 'posts', 'usage']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);

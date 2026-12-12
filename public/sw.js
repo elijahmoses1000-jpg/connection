@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
  * Caches only the app shell so the volunteer screens open on a weak signal.
  * Nothing under /api/ is ever cached: visitor details stay on the server. */
-const VERSION = 'connection-v2';
+const VERSION = 'connection-v3';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {
@@ -72,16 +72,36 @@ self.addEventListener('fetch', event => {
 
 /* Push (v1.0): the server sends an empty push, so nothing personal passes through the push service.
  * The notification text is fixed here, and a tap opens the member app. */
+// v1.2: a push may also be a church notice. The push carries nothing, so the phone asks the backend for the
+// latest notice title (public, never personal) and falls back to the Daily Dose text.
+const API = 'https://api-v2.appdeploy.ai/app/connection-matters-7iek5k';
+
+async function noticeOrDose() {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch(`${API}/api/push/latest`, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    const data = res.ok ? await res.json() : null;
+    if (data && data.title) return { title: data.title, body: data.body || '', tag: 'notice' };
+  } catch {
+    // Offline or slow: show the Daily Dose text.
+  }
+  return { title: 'Your Daily Dose is ready', body: 'A short word for you today, from your TWB family. You are made for more.', tag: 'daily-dose' };
+}
+
 self.addEventListener('push', event => {
   event.waitUntil(
-    self.registration.showNotification('Your Daily Dose is ready', {
-      body: 'A short word for you today, from your TWB family. You are made for more.',
-      icon: '/icon.svg',
-      badge: '/icon.svg',
-      tag: 'daily-dose',
-      renotify: false,
-      data: { url: '/#/app' },
-    })
+    noticeOrDose().then(n =>
+      self.registration.showNotification(n.title, {
+        body: n.body,
+        icon: '/icon.svg',
+        badge: '/icon.svg',
+        tag: n.tag,
+        renotify: false,
+        data: { url: '/#/app' },
+      })
+    )
   );
 });
 

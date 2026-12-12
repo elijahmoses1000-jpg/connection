@@ -6,6 +6,16 @@ import { Skeleton } from '../ui';
 import { memberError } from './Shell';
 import { mapi, t } from './session';
 
+interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  hubName: string | null;
+  sentAt: string;
+}
+
 interface Me {
   member: { firstName: string; area: string | null; hubs: string[]; demo: boolean; inviteCode: string };
   stage: string;
@@ -57,6 +67,7 @@ export function MemberHome() {
   const [dose, setDose] = useState<Dose | null>(null);
   const [doseBusy, setDoseBusy] = useState(true);
   const [share, setShare] = useState<ShareContent | null>(null);
+  const [notices, setNotices] = useState<Notice[]>([]);
   const w = t();
 
   useEffect(() => {
@@ -82,6 +93,9 @@ export function MemberHome() {
         setPicks(r.picks);
       })
       .catch(() => setHubs([]));
+    mapi<{ notices: Notice[] }>('/api/member/notices')
+      .then(r => setNotices(r.notices))
+      .catch(() => setNotices([]));
   }, []);
 
   async function askPastor() {
@@ -214,6 +228,28 @@ export function MemberHome() {
         </div>
 
         <div className="m-col">
+          {notices.length > 0 && (
+            <section className="m-card" aria-labelledby="notices-title">
+              <span className="eyebrow" id="notices-title">
+                Notices
+              </span>
+              <ul className="m-notices">
+                {notices.slice(0, 3).map(n => (
+                  <li key={n.id}>
+                    {n.imageUrl && <img src={n.imageUrl} alt={n.imageAlt ?? ''} loading="lazy" />}
+                    <div>
+                      <strong>{n.title}</strong>
+                      <p>{n.body}</p>
+                      <span className="tiny muted">
+                        {n.hubName ? `${n.hubName}, ` : ''}
+                        {new Date(n.sentAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="m-card service" aria-labelledby="next-title">
             <CalendarCheck size={22} aria-hidden="true" />
             <div>

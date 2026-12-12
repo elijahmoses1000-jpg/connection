@@ -131,3 +131,13 @@ Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI 
 - Byte sync: every file sent was rebuilt from the deploy inputs and compared with the repository. 26 files, 0 differences.
 - Live at 1280x720: the homepage fits with no sideways scroll, Inter and Instrument Serif load, the member home shows the sidebar and two columns (564px and 364px), and the new Daily Dose names only the member's neighbourhood. Live at 375x812: no sideways scroll, bottom tab bar shown.
 - The Claude app's built-in browser refuses service workers ("unknown error when fetching the script") although `/sw.js` serves 200 as JavaScript; the app catches it, and AppDeploy QA in Chrome reported no error. Offline mode and push still need a check on a real phone.
+
+## v1.2.0 master prompt, phase 1 and 2 (12 December 2026)
+
+- Scope and status per requirement: `docs/IMPLEMENTATION_PLAN.md` and `docs/REQUIREMENTS_TRACEABILITY.md`.
+- `npm run typecheck`: clean. `npm test`: 83 passed (new: outreach never marks attendance, missed midweek still gets Sat-Sun outreach, check-ins advance the journey, dated cycles, opt-out and wrong-number suppression, OpenAI adapter with a fake fetch (model choice, reasoning models, empty answers, provider errors, pictures, moderation), staff session signing and expiry, roles, table-safe keys, quiet hours, broadcast draft parsing and audiences). `npm run build:local`: built.
+- Found and fixed: a "confirmed attending" call moved people to "midweek attended" and "second visit completed"; claims were read-then-write (two volunteers could both claim); a touchpoint retry could save twice; the acting volunteer was whatever name the browser sent; every desk user could read pastoral notes.
+- Deployed in five staged calls (intent v1.2.0). One stage failed AppDeploy's type check (its compiler did not narrow `!r.ok`); fixed with an `in` check. Final validation passed; QA reported no frontend, network or backend errors.
+- Byte sync: every file sent was rebuilt from the deploy inputs and compared with the repository. 17 files, 0 differences.
+- Live: `GET /api/push/latest` 200 with no notice; staff sign-in, AI status and claim all 401 without the access code (a forged volunteer name gets nowhere); member notices 401 without a member token and 200 (empty) for the sample member.
+- Not verified live (needs the owner): staff PIN sign-in, claims, touchpoints, check-ins and broadcasts behind the access code; OpenAI calls (the `OPENAI_API_KEY` form was created and not yet filled); a push arriving on a phone.

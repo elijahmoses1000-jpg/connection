@@ -6,13 +6,14 @@ import {
   PresentationChart,
   QrCode,
   Scan,
+  Megaphone,
   SignOut,
   UsersFour,
   UsersThree,
 } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { VOLUNTEERS, volunteerName } from '../../shared/people';
-import { ApiError, adminToken, api, deskVolunteer } from '../api';
+import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
 import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar, Logo } from '../ui';
 
@@ -23,6 +24,7 @@ const NAV = [
   { key: 'people', label: 'People', icon: UsersThree },
   { key: 'groups', label: 'Ministries', icon: UsersFour },
   { key: 'leaders', label: 'Insights', icon: ChartLineUp },
+  { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone },
   { key: 'events', label: 'QR and events', icon: QrCode },
   { key: 'scan', label: 'Scan a contact', icon: Scan },
   { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
@@ -31,7 +33,10 @@ const NAV = [
 /** Call from any desk page when a request fails: a wrong or missing code sends the volunteer back to sign in. */
 export function deskError(e: unknown): string {
   const err = e as ApiError;
-  if (err.status === 401) {
+  if (err.status === 401 && /PIN/.test(err.message ?? '')) {
+    deskVolunteer.clear();
+    window.dispatchEvent(new Event('desk-restaff'));
+  } else if (err.status === 401) {
     adminToken.clear();
     window.dispatchEvent(new Event('desk-signout'));
   }
@@ -101,17 +106,100 @@ function SignIn({ onDone }: { onDone: () => void }) {
   );
 }
 
+interface TeamMember {
+  id: string;
+  pinSet: boolean;
+}
+
+/** Who is at the desk, proved with their own 4 to 6 digit PIN. The first sign-in sets it. */
 function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [who, setWho] = useState<string>();
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    api<{ volunteers: TeamMember[] }>('/api/admin/check', { admin: true })
+      .then(r => setTeam(r.volunteers))
+      .catch(e => setError(deskError(e)));
+  }, []);
+
+  const firstTime = who ? !team.find(t => t.id === who)?.pinSet : false;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!who) return;
+    if (!/^\d{4,6}$/.test(pin)) return setError('Your PIN is 4 to 6 digits.');
+    if (firstTime && pin !== again) return setError('The two PINs do not match.');
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await api<{ token: string }>('/api/admin/staff/signin', { admin: true, body: { who, pin } });
+      staffToken.set(r.token);
+      onPick(who);
+    } catch (err) {
+      setError(deskError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (who) {
+    const name = volunteerName(who);
+    return (
+      <main id="main-content" className="gate" tabIndex={-1}>
+        <div className="gate-card enter">
+          <h1>{firstTime ? `Set your PIN, ${name.split(' ')[0]}` : `Welcome back, ${name.split(' ')[0]}`}</h1>
+          <p className="muted" style={{ marginTop: '0.5rem' }}>
+            {firstTime
+              ? 'Choose 4 to 6 digits only you know. Everything you do at the desk is recorded under your name.'
+              : 'Enter your PIN. Five wrong tries lock it for 15 minutes.'}
+          </p>
+          <form onSubmit={submit} noValidate className="form-grid">
+            {error && (
+              <p className="notice error" role="alert">
+                {error}
+              </p>
+            )}
+            <label className="field">
+              <span>{firstTime ? 'New PIN' : 'PIN'}</span>
+              <input type="password" inputMode="numeric" autoComplete={firstTime ? 'new-password' : 'current-password'} maxLength={6} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} autoFocus />
+            </label>
+            {firstTime && (
+              <label className="field">
+                <span>Type it again</span>
+                <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={6} value={again} onChange={e => setAgain(e.target.value.replace(/\D/g, ''))} />
+              </label>
+            )}
+            <button className="btn primary big" type="submit" disabled={busy}>
+              {busy ? 'Checking' : firstTime ? 'Set PIN and continue' : 'Continue'}
+            </button>
+            <button className="btn quiet" type="button" onClick={() => { setWho(undefined); setPin(''); setAgain(''); setError(undefined); }}>
+              Not {name.split(' ')[0]}? Choose again
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main id="main-content" className="gate" tabIndex={-1}>
       <div className="gate-card enter">
         <h1>Who is at the desk?</h1>
         <p className="muted" style={{ marginTop: '0.5rem' }}>
-          Approvals and follow-ups are recorded under your name.
+          Sign in as yourself. Calls, check-ins and notes are recorded under your name.
         </p>
+        {error && (
+          <p className="notice error" role="alert" style={{ marginTop: '1rem' }}>
+            {error}
+          </p>
+        )}
         <div className="who">
           {VOLUNTEERS.map(v => (
-            <button key={v.id} type="button" onClick={() => onPick(v.id)}>
+            <button key={v.id} type="button" onClick={() => setWho(v.id)}>
               <Avatar first={v.name.replace('Pastor ', '')} last={v.name.split(' ').pop()} />
               <span>
                 <strong>{v.name}</strong>
@@ -133,8 +221,13 @@ export function DeskShell({ current, children }: { current: string; children: Re
 
   useEffect(() => {
     const out = () => setSignedIn(false);
+    const restaff = () => setVolunteer('');
     window.addEventListener('desk-signout', out);
-    return () => window.removeEventListener('desk-signout', out);
+    window.addEventListener('desk-restaff', restaff);
+    return () => {
+      window.removeEventListener('desk-signout', out);
+      window.removeEventListener('desk-restaff', restaff);
+    };
   }, []);
 
   // Lounge phones get passed around: lock the desk after 15 quiet minutes. The access code is asked for again.

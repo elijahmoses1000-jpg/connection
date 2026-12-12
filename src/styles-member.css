@@ -1144,3 +1144,40 @@ table.data td {
     margin-bottom: auto;
   }
 }
+
+/* Notices from the church (v1.2) */
+.m-notices {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-notices li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.m-notices li:not(:has(img)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.m-notices img {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.m-notices strong {
+  font-weight: 600;
+}
+
+.m-notices p {
+  margin-top: 0.125rem;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}

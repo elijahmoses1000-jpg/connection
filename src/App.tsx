@@ -10,6 +10,7 @@ import { PersonPage } from './desk/Person';
 import { DeskShell } from './desk/Shell';
 import { WeekPage } from './desk/Week';
 import { LeadersPage } from './desk/Leaders';
+import { BroadcastsPage } from './desk/Broadcasts';
 import { MemberHome } from './member/Home';
 import { MemberHub } from './member/Hub';
 import { MemberHubs } from './member/Hubs';
@@ -50,6 +51,7 @@ const DESK: Record<string, () => ReactElement> = {
   scan: () => <ScanPage />,
   demo: () => <DemoPage />,
   leaders: () => <LeadersPage />,
+  broadcasts: () => <BroadcastsPage />,
 };
 
 function route(path: string) {

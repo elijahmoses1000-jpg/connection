@@ -270,17 +270,42 @@ export const OUTCOMES: { id: TouchOutcome; label: string }[] = [
 ];
 
 /** Where a person moves after a touchpoint: a wave starts on the first touch, and ends after 3 or a confirmation. */
-export function nextStage(current: Stage, window: CycleWindow, number: number, outcome: TouchOutcome): Stage {
-  const done = number >= 3 || outcome === 'confirmed_attending';
-  if (window === 'mon_tue_pre_midweek') {
-    if (done) return outcome === 'confirmed_attending' ? 'midweek_attended' : 'sat_sun_active';
-    return current === 'welcomed' ? 'mon_tue_active' : current;
-  }
+/**
+ * Outreach moves only the outreach stages. A call, a WhatsApp or even "I'll be there" never marks a service as
+ * attended (Update 001, engineering safeguard): attendance comes only from attendanceStage, on a recorded check-in.
+ */
+export function nextStage(current: Stage, window: CycleWindow, _number: number, _outcome: TouchOutcome): Stage {
+  if (window === 'mon_tue_pre_midweek') return current === 'welcomed' ? 'mon_tue_active' : current;
   if (window === 'sat_sun_pre_sunday') {
-    if (done && outcome === 'confirmed_attending') return 'second_visit_completed';
-    return current === 'integrated' || current === 'second_visit_completed' ? current : 'sat_sun_active';
+    return current === 'mon_tue_active' || current === 'midweek_attended' ? 'sat_sun_active' : current;
   }
   return current;
+}
+
+export type ServiceKind = 'midweek' | 'sunday';
+
+/** The journey after a verified check-in. A return Sunday is the second visit; the first Sunday is the welcome. */
+export function attendanceStage(current: Stage, kind: ServiceKind, isReturnVisit: boolean): Stage {
+  if (kind === 'midweek') return current === 'welcomed' || current === 'mon_tue_active' ? 'midweek_attended' : current;
+  if (!isReturnVisit) return current;
+  return current === 'welcomed' || current === 'mon_tue_active' || current === 'midweek_attended' || current === 'sat_sun_active'
+    ? 'second_visit_completed'
+    : current;
+}
+
+/** Outreach for this dated cycle is complete at the target (3 by default). Complete is not the same as attended. */
+export const TOUCH_TARGET = 3;
+export const outreachComplete = (touchesThisCycle: number, target = TOUCH_TARGET) => touchesThisCycle >= target;
+
+/** The dated cycle a touch belongs to: the window plus its week, so last week's touches never count again. */
+export const cycleId = (window: CycleWindow, week: string) => `${window}@${week}`;
+
+/**
+ * Who may be called. No contact consent, a wrong number or an opt-out takes a person off every queue: a touch
+ * target is never permission to override consent.
+ */
+export function contactable(p: { consentContact: boolean; optedOut?: boolean }, lastOutcome: TouchOutcome | null): boolean {
+  return p.consentContact && !p.optedOut && lastOutcome !== 'wrong_number';
 }
 
 // ---------- Sundays ----------

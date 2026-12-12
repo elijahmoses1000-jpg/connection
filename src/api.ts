@@ -2,6 +2,7 @@ import { api as client } from '@appdeploy/client';
 
 const ADMIN_KEY = 'connection.adminToken';
 const VOLUNTEER_KEY = 'connection.volunteer';
+const STAFF_KEY = 'connection.staff';
 
 export const adminToken = {
   get: () => sessionStorage.getItem(ADMIN_KEY) ?? '',
@@ -9,11 +10,20 @@ export const adminToken = {
   clear: () => sessionStorage.removeItem(ADMIN_KEY),
 };
 
-/** The volunteer at the desk. Every approval and follow-up is recorded against them. */
+/** The volunteer at the desk, for display. The server records actions against the signed staff session below. */
 export const deskVolunteer = {
-  get: () => sessionStorage.getItem(VOLUNTEER_KEY) ?? '',
+  get: () => (sessionStorage.getItem(STAFF_KEY) ? (sessionStorage.getItem(VOLUNTEER_KEY) ?? '') : ''),
   set: (id: string) => sessionStorage.setItem(VOLUNTEER_KEY, id),
-  clear: () => sessionStorage.removeItem(VOLUNTEER_KEY),
+  clear: () => {
+    sessionStorage.removeItem(VOLUNTEER_KEY);
+    sessionStorage.removeItem(STAFF_KEY);
+  },
+};
+
+/** The signed session from a PIN sign-in (12 hours). Cleared with the volunteer. */
+export const staffToken = {
+  get: () => sessionStorage.getItem(STAFF_KEY) ?? '',
+  set: (token: string) => sessionStorage.setItem(STAFF_KEY, token),
 };
 
 export class ApiError extends Error {
@@ -46,7 +56,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
               ? {
                   ...(options.body ?? {}),
                   access: adminToken.get(),
-                  volunteer: deskVolunteer.get(),
+                  staff: staffToken.get(),
                 }
               : (options.body ?? {})
           );

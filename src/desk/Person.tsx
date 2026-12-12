@@ -64,8 +64,11 @@ interface Detail {
     prayerRequest: string | null;
     pastoralNote: string | null;
     feedback: string | null;
+    pastoralHidden?: boolean;
+    optedOut?: boolean;
   };
   touchpoints: Touchpoint[];
+  attendance?: { id: string; serviceDate: string; kind: 'midweek' | 'sunday'; method: 'desk_checkin' | 'event_qr'; by: string | null }[];
   openWindow: CycleWindow;
   pattern: { quiet: boolean; reason: string; missed: number } | null;
   suggestion: Suggestion | null;
@@ -74,6 +77,108 @@ interface Detail {
   activity: { id: string; at: string; text: string; by: string | null }[];
   suggestedAssignee: string;
   defaultDue: string;
+}
+
+/** The most recent date (today or before) that falls on the given weekday, in Lagos. */
+function lastDay(weekday: number): string {
+  const d = new Date(Date.now() + 3600_000);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - weekday + 7) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Attendance is recorded here, from a real check-in, and only here (or by the service QR). A promise on a call
+ * never counts. Opting out takes the person off every call queue.
+ */
+function AttendancePanel({ d, reload }: { d: Detail; reload: () => Promise<void> }) {
+  const p = d.person;
+  const [kind, setKind] = useState<'sunday' | 'midweek'>('sunday');
+  const [date, setDate] = useState(lastDay(0));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [note, setNote] = useState<string>();
+
+  async function send(path: string, body: Record<string, unknown>, done: string) {
+    setBusy(true);
+    setError(undefined);
+    setNote(undefined);
+    try {
+      const r = await api<{ duplicate?: boolean }>(`/api/admin/person/${encodeURIComponent(p.id)}/${path}`, { admin: true, body });
+      setNote(r.duplicate ? 'Already recorded for that service.' : done);
+      await reload();
+    } catch (e) {
+      setError(deskError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel" aria-labelledby="att-title">
+      <h2 id="att-title">Attendance and contact</h2>
+      <p className="muted small" style={{ marginTop: '0.35rem' }}>
+        Record a service only when {p.firstName} was there. A promise on a call is not a visit.
+      </p>
+      {error && (
+        <p className="notice error" role="alert" style={{ marginTop: '0.75rem' }}>
+          {error}
+        </p>
+      )}
+      {note && (
+        <p className="notice good" role="status" style={{ marginTop: '0.75rem' }}>
+          {note}
+        </p>
+      )}
+      <div className="row" style={{ marginTop: '0.875rem', alignItems: 'end' }}>
+        <label className="field" style={{ minWidth: '9rem' }}>
+          <span>Service</span>
+          <select
+            value={kind}
+            onChange={e => {
+              const k = e.target.value as 'sunday' | 'midweek';
+              setKind(k);
+              setDate(lastDay(k === 'sunday' ? 0 : 3));
+            }}
+          >
+            <option value="sunday">Sunday 10am</option>
+            <option value="midweek">Wednesday 6:30pm</option>
+          </select>
+        </label>
+        <label className="field" style={{ minWidth: '10rem' }}>
+          <span>Date</span>
+          <input type="date" value={date} max={lastDay(new Date().getUTCDay())} onChange={e => setDate(e.target.value)} />
+        </label>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => send('attendance', { serviceDate: date, kind }, 'Check-in recorded.')}>
+          Record check-in
+        </button>
+      </div>
+      {d.attendance && d.attendance.length > 0 && (
+        <ul className="list" style={{ marginTop: '0.875rem' }}>
+          {d.attendance.map(a => (
+            <li key={a.id} className="spread small" style={{ padding: '0.4rem 0', borderTop: '1px solid var(--line)' }}>
+              <span>
+                {a.kind === 'sunday' ? 'Sunday' : 'Midweek'}, {a.serviceDate}
+              </span>
+              <span className="muted">{a.method === 'event_qr' ? 'service QR' : `desk, ${a.by ?? 'team'}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="spread" style={{ marginTop: '1rem', paddingTop: '0.875rem', borderTop: '1px solid var(--line)' }}>
+        <span className="small">
+          {p.optedOut ? <strong className="warn-text">Asked not to be contacted. Off every call queue.</strong> : 'Can be contacted.'}
+        </span>
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy}
+          onClick={() => send('opt-out', { optOut: !p.optedOut }, p.optedOut ? 'Contact is back on.' : 'Taken off every call queue.')}
+        >
+          {p.optedOut ? 'Turn contact back on' : 'They asked not to be contacted'}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => Promise<void>; autoCheckin: boolean }) {
@@ -789,6 +894,10 @@ export function PersonPage() {
               </dl>
             </section>
           )}
+          {p.pastoralHidden && (
+            <p className="notice info small">There is a private note for the pastoral team. Only the lead and the pastor can read it.</p>
+          )}
+          <AttendancePanel d={d} reload={reload} />
           <TouchPanel
             person={p}
             touchpoints={d.touchpoints}

@@ -3,6 +3,10 @@ import {
   attendancePattern,
   cycleFor,
   nextStage,
+  attendanceStage,
+  outreachComplete,
+  cycleId,
+  contactable,
   normalizeStage,
   weekKey,
   simulatedMembers,
@@ -137,15 +141,33 @@ describe('the TWB rotation', () => {
     expect(weekKey('2026-12-20')).toBe('2026-12-14');
   });
 
-  it('starts the Mon-Tue wave on the first touch and ends it after 3 or a confirmation', () => {
+  it('moves outreach stages only, never attendance (a promise is not a visit)', () => {
     expect(nextStage('welcomed', 'mon_tue_pre_midweek', 1, 'voicemail_no_answer')).toBe('mon_tue_active');
-    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 2, 'confirmed_attending')).toBe('midweek_attended');
-    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 3, 'connected_warm')).toBe('sat_sun_active');
+    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 2, 'confirmed_attending')).toBe('mon_tue_active');
+    expect(nextStage('mon_tue_active', 'mon_tue_pre_midweek', 3, 'connected_warm')).toBe('mon_tue_active');
+    expect(nextStage('midweek_attended', 'sat_sun_pre_sunday', 1, 'connected_warm')).toBe('sat_sun_active');
+    expect(nextStage('sat_sun_active', 'sat_sun_pre_sunday', 3, 'confirmed_attending')).toBe('sat_sun_active');
   });
 
-  it('marks the second Sunday only on a confirmation in the Sat-Sun wave', () => {
-    expect(nextStage('midweek_attended', 'sat_sun_pre_sunday', 1, 'connected_warm')).toBe('sat_sun_active');
-    expect(nextStage('sat_sun_active', 'sat_sun_pre_sunday', 2, 'confirmed_attending')).toBe('second_visit_completed');
+  it('lets someone who missed midweek still get Saturday-Sunday outreach', () => {
+    expect(nextStage('mon_tue_active', 'sat_sun_pre_sunday', 1, 'whatsapp_sent')).toBe('sat_sun_active');
+  });
+
+  it('advances the journey only on a recorded check-in', () => {
+    expect(attendanceStage('mon_tue_active', 'midweek', true)).toBe('midweek_attended');
+    expect(attendanceStage('sat_sun_active', 'sunday', true)).toBe('second_visit_completed');
+    expect(attendanceStage('welcomed', 'sunday', false)).toBe('welcomed');
+    expect(attendanceStage('integrated', 'sunday', true)).toBe('integrated');
+  });
+
+  it('completes outreach at three touches per dated cycle, and keeps opted-out people off the queue', () => {
+    expect(outreachComplete(2)).toBe(false);
+    expect(outreachComplete(3)).toBe(true);
+    expect(cycleId('mon_tue_pre_midweek', '2026-W50')).not.toBe(cycleId('mon_tue_pre_midweek', '2026-W51'));
+    expect(contactable({ consentContact: true }, null)).toBe(true);
+    expect(contactable({ consentContact: false }, null)).toBe(false);
+    expect(contactable({ consentContact: true }, 'wrong_number')).toBe(false);
+    expect(contactable({ consentContact: true, optedOut: true }, 'connected_warm')).toBe(false);
   });
 
   it('maps stages saved before the TWB journey', () => {

@@ -2,6 +2,7 @@
 // The persona boundaries and the two-gate, fail-closed post check are adapted from BiblioX (El and moderation.ts).
 
 import { ai } from '@appdeploy/sdk';
+import { generate, moderation } from './llm';
 import { EMERGENCY } from '../shared/member';
 import { carexRoute, fallbackDose, parseDose, parseReport, postPreCheck, type Dose, type ReportDraft } from './carex-rules';
 
@@ -106,7 +107,7 @@ export async function askCarex(input: {
   ];
 
   try {
-    const result = await ai.generate({ system, messages, temperature: 0.7, maxTokens: 700, thinkingMode: 'NONE' });
+    const result = await generate({ task: 'carex', system, messages, temperature: 0.7, maxTokens: 700 });
     const text = (result.text || '').trim();
     if (!text) throw new Error('empty');
     return { reply: text, source: 'ai', offerPastor: false };
@@ -150,6 +151,12 @@ export async function checkPost(text: string): Promise<PostVerdict> {
   // A care disclosure is held for a pastor, not published and not punished.
   const first = postPreCheck(text);
   if (first) return first;
+  // v1.2: OpenAI's moderation runs first when a key is set. A flag holds the post; self-harm goes to a pastor.
+  const mod = await moderation(text);
+  if (mod?.flagged) {
+    const care = mod.categories.some(c => c.startsWith('self-harm'));
+    return { allowed: false, category: care ? 'care' : mod.categories[0] ?? 'flagged', care };
+  }
   try {
     const result = await ai.classify({
       system: POST_SYSTEM,
@@ -207,7 +214,7 @@ export async function draftReport(facts: Record<string, string | number>, fallba
     .map(([k, v]) => `${k}: ${v}`)
     .join('\n');
   try {
-    const result = await ai.generate({ system, prompt, temperature: 0.3, maxTokens: 1200, thinkingMode: 'NONE' });
+    const result = await generate({ task: 'report', system, prompt, temperature: 0.3, maxTokens: 1200 });
     return parseReport(result.text || '') ?? fallback;
   } catch {
     return fallback;
@@ -256,7 +263,7 @@ export async function dailyDose(input: {
     input.verse ? `Today's verse: ${input.verse.reference}: ${input.verse.text}` : '',
   ].join('\n');
   try {
-    const result = await ai.generate({ system, prompt, temperature: 0.8, maxTokens: 500, thinkingMode: 'NONE' });
+    const result = await generate({ task: 'dose', system, prompt, temperature: 0.8, maxTokens: 500 });
     return parseDose(result.text || '') ?? fallback;
   } catch {
     return fallback;

@@ -32,6 +32,8 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
   const [nextAngle, setNextAngle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // One id per log attempt: a retry after a dropped connection is recognised and never saved twice.
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const lock = claimLabel(p.claim, me);
   const mine = p.claim?.by === me && Boolean(lock);
   const blocked = Boolean(p.claim && p.claim.by !== me && lock);
@@ -57,8 +59,9 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
     try {
       await api(`/api/admin/person/${encodeURIComponent(p.id)}/touchpoints`, {
         admin: true,
-        body: { cycleWindow: cycle, channel, outcome, summary, nextAngle },
+        body: { cycleWindow: cycle, channel, outcome, summary, nextAngle, requestId },
       });
+      setRequestId(crypto.randomUUID());
       setSummary('');
       setNextAngle('');
       await reload();
