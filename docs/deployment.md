@@ -18,6 +18,15 @@ Connection Matters runs as **one backend and one database** with **two front doo
 - **Vercel serves the same frontend**, built with `npm run build:local`, which swaps `@appdeploy/client` for `types/appdeploy-client-local.ts`. That stand-in calls `/api/...` on its own origin, and `vercel.json` rewrites `/api/:path*` to `https://api-v2.appdeploy.ai/app/connection-matters-7iek5k/api/:path*`. The browser never makes a cross-origin call.
 - **The service worker never caches `/api/`**, so no visitor data sits in a cache on either host.
 
+## Live addresses
+
+| Front door | URL | Notes |
+|---|---|---|
+| Vercel (production) | https://connection-sepia.vercel.app | Project `connection` (`prj_l4WDsZhMlc6zDVejVc76zveTR82k`), linked to GitHub. Node 24. Protection: production domain public; previews and per-deployment URLs need a Vercel login. |
+| AppDeploy | https://connection-matters-7iek5k.v2.appdeploy.ai | Also serves the backend at `https://api-v2.appdeploy.ai/app/connection-matters-7iek5k` |
+
+Vercel's production branch is `main`. v1.5.0 was deployed to production from `claude/relaxed-babbage-ksb0r6` on request; once that branch is merged into `main`, every push to `main` deploys production and every other branch push makes a protected preview.
+
 ## Release order (keep both in step)
 
 1. `npm test`, `npm run typecheck`, `npm run build:local` pass locally.
