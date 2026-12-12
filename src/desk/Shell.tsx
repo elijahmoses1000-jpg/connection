@@ -6,7 +6,10 @@ import {
   PresentationChart,
   QrCode,
   Scan,
+  List,
   Megaphone,
+  UserSwitch,
+  X,
   SignOut,
   UsersFour,
   UsersThree,
@@ -17,18 +20,40 @@ import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
 import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar, Logo } from '../ui';
 
-const NAV = [
-  { key: 'desk', label: 'This week', icon: CalendarCheck },
-  { key: 'rotation', label: 'Rotation', icon: ArrowsClockwise },
-  { key: 'lounge', label: 'Lounge assist', icon: Armchair },
-  { key: 'people', label: 'People', icon: UsersThree },
-  { key: 'groups', label: 'Ministries', icon: UsersFour },
-  { key: 'leaders', label: 'Insights', icon: ChartLineUp },
-  { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone },
-  { key: 'events', label: 'QR and events', icon: QrCode },
-  { key: 'scan', label: 'Scan a contact', icon: Scan },
-  { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
+/** Sneat's vertical menu, grouped under section headers. */
+const MENU = [
+  {
+    header: 'Follow-up',
+    items: [
+      { key: 'desk', label: 'This week', icon: CalendarCheck },
+      { key: 'rotation', label: 'Rotation', icon: ArrowsClockwise },
+      { key: 'lounge', label: 'Lounge assist', icon: Armchair },
+    ],
+  },
+  {
+    header: 'People',
+    items: [
+      { key: 'people', label: 'People', icon: UsersThree },
+      { key: 'groups', label: 'Ministries', icon: UsersFour },
+    ],
+  },
+  {
+    header: 'Engagement',
+    items: [
+      { key: 'broadcasts', label: 'Broadcasts', icon: Megaphone },
+      { key: 'events', label: 'QR and events', icon: QrCode },
+      { key: 'scan', label: 'Scan a contact', icon: Scan },
+    ],
+  },
+  {
+    header: 'Leadership',
+    items: [
+      { key: 'leaders', label: 'Insights', icon: ChartLineUp },
+      { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
+    ],
+  },
 ];
+const NAV = MENU.flatMap(m => m.items);
 
 /** Call from any desk page when a request fails: a wrong or missing code sends the volunteer back to sign in. */
 export function deskError(e: unknown): string {
@@ -70,8 +95,8 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main id="main-content" className="gate" tabIndex={-1}>
-      <div className="gate-card enter">
+    <main id="main-content" className="sneat sneat-auth" tabIndex={-1}>
+      <div className="auth-card enter">
         <a className="wordmark" href="#/">
           <Logo />
         </a>
@@ -149,8 +174,8 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
   if (who) {
     const name = volunteerName(who);
     return (
-      <main id="main-content" className="gate" tabIndex={-1}>
-        <div className="gate-card enter">
+      <main id="main-content" className="sneat sneat-auth" tabIndex={-1}>
+        <div className="auth-card enter">
           <h1>{firstTime ? `Set your PIN, ${name.split(' ')[0]}` : `Welcome back, ${name.split(' ')[0]}`}</h1>
           <p className="muted" style={{ marginTop: '0.5rem' }}>
             {firstTime
@@ -186,8 +211,8 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
   }
 
   return (
-    <main id="main-content" className="gate" tabIndex={-1}>
-      <div className="gate-card enter">
+    <main id="main-content" className="sneat sneat-auth" tabIndex={-1}>
+      <div className="auth-card enter">
         <h1>Who is at the desk?</h1>
         <p className="muted" style={{ marginTop: '0.5rem' }}>
           Sign in as yourself. Calls, check-ins and notes are recorded under your name.
@@ -218,6 +243,13 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
 export function DeskShell({ current, children }: { current: string; children: ReactNode }) {
   const [signedIn, setSignedIn] = useState(Boolean(adminToken.get()));
   const [volunteer, setVolunteer] = useState(deskVolunteer.get());
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // The tour renders on <body>, so the body carries the desk theme while the desk is open.
+  useEffect(() => {
+    document.body.classList.add('sneat-body');
+    return () => document.body.classList.remove('sneat-body');
+  }, []);
 
   useEffect(() => {
     const out = () => setSignedIn(false);
@@ -275,47 +307,86 @@ export function DeskShell({ current, children }: { current: string; children: Re
     setVolunteer('');
   };
 
+  const role = VOLUNTEERS.find(v => v.id === volunteer)?.role ?? '';
+  const page = NAV.find(n => n.key === current)?.label ?? (current === 'person' ? 'Person' : 'Desk');
+  const close = () => setMenuOpen(false);
+
   return (
-    <div className="desk">
+    <div className="sneat layout-wrapper" data-menu={menuOpen ? 'open' : 'closed'}>
       <Tour id="desk" steps={DESK_TOUR} />
-      <aside className="side">
-        <div className="spread">
-          <a className="wordmark" href="#/desk">
+      <aside className="layout-menu" aria-label="Welcome desk menu">
+        <div className="app-brand">
+          <a className="wordmark" href="#/desk" onClick={close}>
             <Logo sub="Red Carpet" />
           </a>
-          <div className="me-mobile">
-            <button type="button" className="btn quiet small" onClick={change} title="Change who is at the desk">
-              {name.split(' ')[0]}
-            </button>
-          </div>
-        </div>
-        <nav aria-label="Welcome desk">
-          {NAV.map(n => (
-            <a key={n.key} href={`#/${n.key}`} data-tour={`nav-${n.key}`} aria-current={current === n.key ? 'page' : undefined}>
-              <n.icon size={20} weight={current === n.key ? 'fill' : 'regular'} />
-              {n.label}
-            </a>
-          ))}
-        </nav>
-        <div className="me">
-          <div className="row">
-            <Avatar first={name.replace('Pastor ', '')} last={name.split(' ').pop()} size="sm" />
-            <div>
-              <strong className="small">{name}</strong>
-              <button type="button" className="btn quiet small" onClick={change} style={{ minHeight: 0, padding: 0 }}>
-                Not you?
-              </button>
-            </div>
-          </div>
-          <button type="button" className="btn small" onClick={signOut}>
-            <SignOut size={18} />
-            Sign out
+          <button type="button" className="icon-btn menu-close" onClick={close} aria-label="Close the menu">
+            <X size={20} />
           </button>
         </div>
+        <nav className="menu-inner" aria-label="Welcome desk">
+          {MENU.map(group => (
+            <div key={group.header}>
+              <p className="menu-header">{group.header}</p>
+              {group.items.map(n => (
+                <a
+                  key={n.key}
+                  className="menu-link"
+                  href={`#/${n.key}`}
+                  data-tour={`nav-${n.key}`}
+                  aria-current={current === n.key ? 'page' : undefined}
+                  onClick={close}
+                >
+                  <n.icon size={20} weight={current === n.key ? 'fill' : 'regular'} />
+                  <span>{n.label}</span>
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <p className="menu-foot">Sundays 10:00am, Wednesdays 6:30pm. The WaterBrook Church, Ikoyi.</p>
       </aside>
-      <main id="main-content" className="main enter" tabIndex={-1}>
-        {children}
-      </main>
+      <div className="layout-overlay" onClick={close} aria-hidden="true" />
+
+      <div className="layout-page">
+        <header className="layout-navbar">
+          <button type="button" className="icon-btn menu-toggle" onClick={() => setMenuOpen(true)} aria-label="Open the menu">
+            <List size={22} />
+          </button>
+          <p className="navbar-title">
+            <span>Desk / </span>
+            {page}
+          </p>
+          <details className="user-menu">
+            <summary aria-label={`Signed in as ${name}`}>
+              <span className="who-line">
+                <strong>{name}</strong>
+                <small>{role}</small>
+              </span>
+              <Avatar first={name.replace('Pastor ', '')} last={name.split(' ').pop()} size="sm" />
+            </summary>
+            <div className="dropdown-menu">
+              <div className="dropdown-head">
+                <strong className="small" style={{ color: 'var(--ink)' }}>
+                  {name}
+                </strong>
+                <p className="tiny muted">{role}</p>
+              </div>
+              <button type="button" className="dropdown-item" onClick={change}>
+                <UserSwitch size={18} />
+                Not you? Switch person
+              </button>
+              <button type="button" className="dropdown-item" onClick={signOut}>
+                <SignOut size={18} />
+                Sign out
+              </button>
+            </div>
+          </details>
+        </header>
+        <main id="main-content" className="content-wrapper enter" tabIndex={-1}>
+          {children}
+        </main>
+        <footer className="content-footer">Connection Matters for The WaterBrook Church. Fictional sample data only.</footer>
+      </div>
     </div>
   );
 }

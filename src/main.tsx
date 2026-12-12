@@ -7,6 +7,8 @@ import { flushOutbox } from './outbox';
 import './styles.css';
 import './styles-desk.css';
 import './styles-member.css';
+import '@fontsource-variable/public-sans/wght.css';
+import './styles-sneat.css';
 
 const container = document.getElementById('root');
 

@@ -141,3 +141,10 @@ Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI 
 - Byte sync: every file sent was rebuilt from the deploy inputs and compared with the repository. 17 files, 0 differences.
 - Live: `GET /api/push/latest` 200 with no notice; staff sign-in, AI status and claim all 401 without the access code (a forged volunteer name gets nowhere); member notices 401 without a member token and 200 (empty) for the sample member.
 - Not verified live (needs the owner): staff PIN sign-in, claims, touchpoints, check-ins and broadcasts behind the access code; OpenAI calls (the `OPENAI_API_KEY` form was created and not yet filled); a push arriving on a phone.
+
+## v1.3.0 Sneat admin (12 December 2026)
+
+- The owner confirmed TWB holds a Sneat Pro licence. The church-team desk now uses Sneat v3.0.0's design: Public Sans, primary #696cff, its vertical menu with section headers (Follow-up, People, Engagement, Leadership), detached navbar with breadcrumb title and avatar menu, cards, stat cards, uppercase table heads, label badges, form controls and the basic auth card for sign-in and PIN. Light and dark themes use Sneat's own values. Sneat's compiled CSS (about 800 KB of Bootstrap) was not shipped: its values and structure were ported into `src/styles-sneat.css` (16 KB), scoped to the desk.
+- `npm test`: 83 passed. Typecheck clean. Build OK.
+- Browser check at 1366x768 (light and dark) and 375x812: access code, person and PIN screens, then the Broadcasts page with fake, empty responses in the test tab only (the access code is the owner's). Menu, navbar, stat cards, table and the slide-in phone menu worked; no console errors; no sideways scroll on the phone. Fixed during the check: tour button colour outside the desk wrapper, tile line order, brand wrapping.
+- Deployed as one call (intent v1.3.0); 4 files, byte-identical to the repository.
