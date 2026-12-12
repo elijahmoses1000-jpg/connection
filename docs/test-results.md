@@ -148,3 +148,13 @@ Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI 
 - `npm test`: 83 passed. Typecheck clean. Build OK.
 - Browser check at 1366x768 (light and dark) and 375x812: access code, person and PIN screens, then the Broadcasts page with fake, empty responses in the test tab only (the access code is the owner's). Menu, navbar, stat cards, table and the slide-in phone menu worked; no console errors; no sideways scroll on the phone. Fixed during the check: tour button colour outside the desk wrapper, tile line order, brand wrapping.
 - Deployed as one call (intent v1.3.0); 4 files, byte-identical to the repository.
+
+## v1.4.0 whole app in Sneat, records, children, events, retention, hardening (12 December 2026)
+
+- Sneat now covers the whole app: `<body class="sneat">` carries Sneat's tokens; the homepage follows Sneat's front pages (floating navbar, feature cards with tinted icons, primary buttons) and the member app Sneat's layout (white menu, card shadows, primary highlights). Theme colour #696cff in the page and manifest.
+- New: possible-duplicate review and merge (lead/pastor; more careful consent wins; merged record kept as a trail), editing a visitor (the log names fields, not values), a person's data export and permanent deletion (lead/pastor; typed-name confirmation; hashed tombstone), children with guardian consent (care notes lead/pastor only), leadership CSV export (no phones, emails or notes; formula-safe), weekly event series (up to 12), event cancellation, member "I'm going" sign-ups (one per member per event), first-timer retention cohorts, and per-address rate limits on the card, member sign-up/sign-in and staff PIN routes.
+- `npm test`: 88 passed (new: duplicate pairing, merge consent, weekly dates, retention counting only recorded visits, CSV formula safety). Typecheck clean. Build OK.
+- Local check: homepage at 1366x768 and member app at 1366x768 and 375x812, no sideways scroll, Public Sans throughout.
+- Deployed in three staged calls (intent v1.4.0); 14 files, byte-identical to the repository. AppDeploy QA: no frontend, network or backend errors.
+- Live: member events 200 (none planned yet), unknown event sign-up 404, duplicates/retention/delete 401 without the access code, 12 quick wrong sign-ins ended in 429 "Too many tries". One request in that burst got a 503 from AppDeploy's platform ("runtime capacity temporarily unavailable", retry after 1 second), not from the app.
+- Not verified live (needs the access code): merge, edit, export, delete, children, series creation, cancel and the retention numbers.

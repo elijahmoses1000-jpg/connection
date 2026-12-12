@@ -28,6 +28,7 @@ import {
 } from '../ui';
 import { deskError } from './Shell';
 import { TouchPanel } from './Touch';
+import { PersonRecords } from './PersonRecords';
 import type { Touchpoint } from '../ui';
 import type { CycleWindow } from '../../shared/people';
 
@@ -898,6 +899,7 @@ export function PersonPage() {
             <p className="notice info small">There is a private note for the pastoral team. Only the lead and the pastor can read it.</p>
           )}
           <AttendancePanel d={d} reload={reload} />
+          <PersonRecords person={p} reload={reload} />
           <TouchPanel
             person={p}
             touchpoints={d.touchpoints}

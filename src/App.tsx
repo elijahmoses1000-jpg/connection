@@ -11,6 +11,7 @@ import { DeskShell } from './desk/Shell';
 import { WeekPage } from './desk/Week';
 import { LeadersPage } from './desk/Leaders';
 import { BroadcastsPage } from './desk/Broadcasts';
+import { RecordsPage, RetentionPage } from './desk/Records';
 import { MemberHome } from './member/Home';
 import { MemberHub } from './member/Hub';
 import { MemberHubs } from './member/Hubs';
@@ -52,6 +53,8 @@ const DESK: Record<string, () => ReactElement> = {
   demo: () => <DemoPage />,
   leaders: () => <LeadersPage />,
   broadcasts: () => <BroadcastsPage />,
+  records: () => <RecordsPage />,
+  retention: () => <RetentionPage />,
 };
 
 function route(path: string) {

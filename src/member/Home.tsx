@@ -5,6 +5,7 @@ import { ShareSheet, type ShareContent } from './Share';
 import { Skeleton } from '../ui';
 import { memberError } from './Shell';
 import { mapi, t } from './session';
+import { UpcomingEvents } from './Events';
 
 interface Notice {
   id: string;
@@ -250,6 +251,7 @@ export function MemberHome() {
               </ul>
             </section>
           )}
+          <UpcomingEvents />
           <section className="m-card service" aria-labelledby="next-title">
             <CalendarCheck size={22} aria-hidden="true" />
             <div>

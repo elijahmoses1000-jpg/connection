@@ -10,6 +10,8 @@ interface EventRow {
   name: string;
   startsAt: string;
   qrExpiresAt: string;
+  cancelled?: boolean;
+  going?: number;
 }
 
 export function EventsPage() {
@@ -18,6 +20,7 @@ export function EventsPage() {
   const [qr, setQr] = useState<{ url: string; eventName: string; expiresAt: string } | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const current = events.find(e => e.id === selected);
 
   const load = useCallback(() => {
     api<{ events: EventRow[] }>('/api/admin/events/list', { admin: true })
@@ -60,6 +63,7 @@ export function EventsPage() {
           name: String(data.get('name') ?? ''),
           startsAt: startsAt.toISOString(),
           qrExpiresAt: new Date(startsAt.getTime() + days * 86400000).toISOString(),
+          weeks: Number(data.get('weeks') || 1),
         },
       });
       form.reset();
@@ -105,11 +109,29 @@ export function EventsPage() {
             <select value={selected} onChange={e => setSelected(e.target.value)}>
               {events.map(ev => (
                 <option key={ev.id} value={ev.id}>
-                  {ev.name}
+                  {ev.name}, {new Date(ev.startsAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}
+                  {ev.cancelled ? ' (cancelled)' : ev.going ? `, ${ev.going} going` : ''}
                 </option>
               ))}
             </select>
           </label>
+          {current && !current.cancelled && current.id !== 'sun-2026-12-13-2nd' && (
+            <button
+              type="button"
+              className="btn small danger"
+              onClick={async () => {
+                if (!window.confirm(`Cancel ${current.name} on ${new Date(current.startsAt).toLocaleDateString('en-NG')}? Members who said they are going will see it as cancelled.`)) return;
+                try {
+                  await api(`/api/admin/events/${encodeURIComponent(current.id)}/cancel`, { admin: true });
+                  load();
+                } catch (err) {
+                  setError(deskError(err));
+                }
+              }}
+            >
+              Cancel this event
+            </button>
+          )}
           {qr && (
             <>
               <p className="muted small">Works until {longDate(qr.expiresAt)}.</p>
@@ -139,6 +161,15 @@ export function EventsPage() {
               <label className="field">
                 <span>QR works for (days)</span>
                 <input type="number" name="days" inputMode="numeric" min={1} max={90} defaultValue={7} />
+              </label>
+              <label className="field">
+                <span>Repeat</span>
+                <select name="weeks" defaultValue="1">
+                  <option value="1">Once</option>
+                  <option value="4">Weekly, 4 weeks</option>
+                  <option value="8">Weekly, 8 weeks</option>
+                  <option value="12">Weekly, 12 weeks</option>
+                </select>
               </label>
             </div>
             <div>

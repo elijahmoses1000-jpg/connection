@@ -797,3 +797,387 @@ body.sneat-body .tour-ring {
     0 0 0 2px #696cff,
     0 0 0 9999px rgb(10 10 12 / 0.35);
 }
+
+/* ======================================================================
+ * v1.4: the whole app in Sneat. <body class="sneat"> carries the tokens above; the rules below give the public
+ * site (Sneat's front pages) and the member app (Sneat's vertical layout on laptops) their Sneat forms.
+ * ====================================================================== */
+
+/* Headlines: Public Sans, Sneat's heavy display weight, instead of the v1.1 serif */
+.sneat .display,
+.sneat .m-hello h1,
+.sneat .m-hub-head h1,
+.sneat .join h1,
+.sneat .cta-band h2,
+.sneat .gate-aside blockquote,
+.sneat .step h1,
+.sneat .thanks h1 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.sneat .display {
+  font-size: clamp(2.25rem, 1.4rem + 3.2vw, 3.5rem);
+  line-height: 1.12;
+}
+
+.sneat .m-hello h1 {
+  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+  line-height: 1.2;
+}
+
+.sneat .m-hub-head h1,
+.sneat .join h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.sneat .cta-band h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+}
+
+.sneat .gate-aside blockquote {
+  font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.sneat .step h1 {
+  font-size: clamp(1.625rem, 6vw, 2rem);
+}
+
+.sneat .thanks h1 {
+  font-size: clamp(1.875rem, 8vw, 2.5rem);
+}
+
+.sneat .section-head h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.sneat .dose-affirm,
+.sneat .preview-card .affirm,
+.sneat .m-card.word blockquote {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.sneat .eyebrow {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Ink buttons become Sneat primary; the label button style stays for secondary actions */
+.sneat .btn.ink {
+  border-color: transparent;
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0.125rem 0.25rem 0 rgb(105 108 255 / 0.4);
+}
+
+.sneat .btn.ink:hover {
+  opacity: 1;
+  background: var(--accent-hover);
+}
+
+/* ---------- Public site: Sneat front pages ---------- */
+
+.sneat .site-nav {
+  top: 0.75rem;
+  width: var(--page);
+  margin: 0.75rem auto 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+.sneat .site-nav .inner {
+  width: 100%;
+  padding: 0 1.25rem;
+}
+
+.sneat .nav-links a {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.sneat .nav-links a:hover {
+  color: var(--accent);
+  background: transparent;
+}
+
+.sneat .hero {
+  position: relative;
+}
+
+.sneat .hero .badge {
+  border: 0;
+  color: var(--ink-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sneat .hero .badge span {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sneat .hero .lede {
+  color: var(--ink-2);
+}
+
+.sneat .preview {
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.sneat .preview-card {
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--bg);
+}
+
+.sneat .preview-card .affirm {
+  border-left-color: var(--accent);
+}
+
+.sneat .section,
+.sneat .honest {
+  border-top: 0;
+}
+
+/* Feature grid: Sneat feature cards with a tinted icon square, not a hairline grid */
+.sneat .feature-grid {
+  gap: 1.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+.sneat .feature {
+  border-radius: 0.375rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sneat .feature svg {
+  box-sizing: content-box;
+  padding: 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sneat .timeline4 li {
+  padding: 1.25rem;
+  border-top: 0;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sneat .timeline4 li:first-child {
+  box-shadow: var(--shadow), inset 0 3px 0 var(--accent);
+}
+
+.sneat .trust div {
+  border: 0;
+  box-shadow: var(--shadow);
+}
+
+.sneat .honest dl {
+  border: 0;
+  border-radius: 0.375rem;
+  box-shadow: var(--shadow);
+}
+
+.sneat .honest dl > div + div {
+  border-top-color: var(--line);
+}
+
+.sneat .cta-band {
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--accent-soft);
+}
+
+.sneat .site-footer,
+.sneat .footer {
+  border-top-color: var(--line);
+}
+
+.sneat .status-dot.ok::before {
+  background: var(--success);
+}
+
+/* Communities, invite, privacy and the first-timer card */
+.sneat .services > div,
+.sneat .group,
+.sneat .communities > * {
+  border-color: var(--line);
+}
+
+.sneat .services > div {
+  border: 0;
+  box-shadow: var(--shadow);
+}
+
+.sneat .visitor {
+  min-height: 100dvh;
+}
+
+.sneat .check {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.sneat .check input,
+.sneat .match input {
+  accent-color: var(--accent);
+}
+
+/* ---------- Member app: Sneat's vertical layout on laptops, its bottom bar on phones ---------- */
+
+.sneat .member-side {
+  border-right: 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sneat .member-side nav a {
+  margin: 0.125rem 0;
+  border-radius: 0.375rem;
+  color: var(--ink);
+}
+
+.sneat .member-side nav a:hover {
+  background: var(--surface-2);
+}
+
+.sneat .member-side nav a[aria-current='page'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.sneat .member-top {
+  margin: 0.75rem 0.75rem 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+.sneat .m-card,
+.sneat .m-hub,
+.sneat .m-hub-row,
+.sneat .m-feed li,
+.sneat .carex {
+  border: 0;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sneat .m-card.dose {
+  box-shadow: var(--shadow), inset 0 3px 0 var(--accent);
+}
+
+.sneat .m-hub:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.sneat .streak {
+  border: 0;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sneat .streak b {
+  color: var(--accent);
+}
+
+.sneat .m-journey [data-state='done'] .dot,
+.sneat .m-journey [data-state='now'] .dot {
+  border-color: var(--accent);
+}
+
+.sneat .m-journey [data-state='done'] .dot {
+  background: var(--accent);
+}
+
+.sneat .bubble.user {
+  background: var(--accent);
+}
+
+.sneat .tabbar {
+  border-top: 0;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: 0 -0.125rem 0.375rem 0 rgb(34 48 62 / 0.08);
+}
+
+.sneat .tabbar a[aria-current='page'] {
+  color: var(--accent);
+}
+
+.sneat .m-map {
+  border: 0;
+  box-shadow: var(--shadow);
+}
+
+/* Sign up and sign in: Sneat's cover layout (illustration side, form side) */
+.sneat .member-gate {
+  background: var(--bg);
+}
+
+.sneat .gate-aside {
+  border-right: 0;
+  background: var(--accent-soft);
+}
+
+.sneat .gate-aside li svg {
+  color: var(--accent);
+}
+
+.sneat .gate-main {
+  background: var(--surface);
+}
+
+.sneat .segmented {
+  border: 0;
+  background: var(--bg);
+}
+
+.sneat .segmented button[aria-selected='true'] {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 0.125rem 0.25rem 0 rgb(105 108 255 / 0.4);
+}
+
+/* Share sheet and member tour sit on <body>, which now carries .sneat */
+.sneat .sheet,
+.sneat .tour-card {
+  border: 0;
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.sneat .tour-card .btn.primary {
+  color: #fff;
+  background: var(--accent);
+}
+
+.sneat .tour-ring {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 9999px rgb(10 10 12 / 0.35);
+}

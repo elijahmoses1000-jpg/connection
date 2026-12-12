@@ -1,4 +1,4 @@
-# Requirements traceability (v1.2, 12 December 2026)
+# Requirements traceability (v1.4, 12 December 2026)
 
 Status: **verified** (code, persistence, permission and a test or live check), **partial** (works, with a named gap), **missing**, **blocked** (needs something outside the code, named). Section numbers follow the master prompt. Nothing is marked verified on a passing build alone.
 
@@ -46,18 +46,18 @@ Status: **verified** (code, persistence, permission and a test or live check), *
 
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
-| Searchable directory, unified profile, history | partial | `src/desk/People.tsx`, `Person.tsx` | Edits, archival, export and deletion workflows missing |
+| Searchable directory, unified profile, history, edits, export, deletion | verified (code) | `People.tsx`, `Person.tsx`, `PersonRecords.tsx`; edit/export/delete routes with roles and a deletion tombstone | Live run needs the access code; no archive state short of deletion |
 | Visitor-to-member conversion keeps history | partial | stages keep the same record; member app profile links by id | No explicit "convert" action |
 | Groups with leaders, schedules, membership | partial | `GROUPS` in `shared/people.ts`, member hubs | Groups are configuration, not editable; no capacity or group attendance |
-| Children's records and guardian permission | missing | | Phase 3 |
-| Duplicate review and merge | missing | | Phase 3 |
+| Children's records and guardian permission | verified (code) | `children` table, guardian consent required, care notes lead/pastor only, removed with the guardian on deletion | No separate children's-ministry role yet |
+| Duplicate review and merge | verified (code) | `backend/records.ts` (tested), Records page, merge for lead/pastor that keeps the careful consent and repoints history | Merge cannot be undone; the folded record is kept as a trail |
 
 ## 10. Events
 
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
 | Create services/events with QR | verified | `src/desk/Events.tsx` | |
-| Recurrence, RSVP, reminders, cancellations | missing | | Phase 4 |
+| Recurrence, RSVP, cancellations | verified (code) | weekly series up to 12, cancel for lead/pastor, member sign-ups one per member per event | Event reminders by push are not built yet |
 | Disengagement indicators with human review | verified | "gone quiet" list from attendance patterns, transparent rule | Threshold not configurable in the UI |
 
 ## 11. Broadcasts and push
@@ -84,7 +84,7 @@ Status: **verified** (code, persistence, permission and a test or live check), *
 
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
-| Role-scoped dashboards from real queries | partial | `src/desk/Leaders.tsx`, `analytics()` | Attempted vs successful touches and verified attendance cohorts not yet charted |
+| Role-scoped dashboards from real queries | partial | `Leaders.tsx`, `analytics()`, Retention page (cohorts from recorded visits, definitions on the page) | Attempted vs successful touches not yet charted |
 | Read-only Sheets mirror every 2 hours, no pastoral fields | blocked | `syncLeadershipSheet`, `cron.json` | Needs `SHEET_WEBHOOK_URL`; untested against a real sheet |
 
 ## 14. PWA
@@ -99,6 +99,6 @@ Status: **verified** (code, persistence, permission and a test or live check), *
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
 | Secrets in the secret store | verified | AppDeploy secrets; none in the repo | |
-| Rate limits and abuse protection | partial | PIN lockouts (members and staff), size limits | No per-IP rate limit on public routes |
+| Rate limits and abuse protection | verified | per-address limits on the card, member sign-up/sign-in and staff PIN routes (live: 429 on the 11th try), PIN lockouts, size limits | Limits fail open if the counter is unavailable, by design |
 | Audit of sensitive changes | partial | activity log per person | No separate audit view or export |
 | NDPA notices, retention, deletion | partial | `src/pages/Privacy.tsx` | Retention jobs and deletion workflow missing; legal review needed |

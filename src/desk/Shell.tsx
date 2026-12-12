@@ -6,7 +6,9 @@ import {
   PresentationChart,
   QrCode,
   Scan,
+  Files,
   List,
+  TrendUp,
   Megaphone,
   UserSwitch,
   X,
@@ -35,6 +37,7 @@ const MENU = [
     items: [
       { key: 'people', label: 'People', icon: UsersThree },
       { key: 'groups', label: 'Ministries', icon: UsersFour },
+      { key: 'records', label: 'Records', icon: Files },
     ],
   },
   {
@@ -49,6 +52,7 @@ const MENU = [
     header: 'Leadership',
     items: [
       { key: 'leaders', label: 'Insights', icon: ChartLineUp },
+      { key: 'retention', label: 'Retention', icon: TrendUp },
       { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
     ],
   },

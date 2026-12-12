@@ -1,6 +1,7 @@
 // Connection Matters backend on AppDeploy.
 // Every recommendation and message is stored as a proposal; only a signed-in volunteer can approve it.
-import { db, isAppDatabaseError, json, router, secrets, storage, type RouterContext } from '@appdeploy/sdk';
+import { db, increment, isAppDatabaseError, json, router, secrets, storage, type RouterContext } from '@appdeploy/sdk';
+import { findDuplicates, mergeFields, retentionCohorts, toCsv, weeklyDates } from './records';
 import { aiStatus, aiTest, generate, makeImage } from './llm';
 import { audienceOf, parseBroadcastDraft } from './broadcast-rules';
 import { canManage, inQuietHours, recordKey, seesPastoral, signStaff, staffRole, verifyStaff, type StaffRole } from './staff';
@@ -101,6 +102,8 @@ interface EventRec {
   startsAt: string;
   qrExpiresAt: string;
   createdAt: string;
+  seriesId?: string | null;
+  cancelled?: boolean;
 }
 
 interface Consents {
@@ -147,6 +150,8 @@ interface VisitorRec {
   crmError: string | null;
   consents: Consents;
   visits: string[];
+  /** v1.4: set when this record was merged into another; it stays for the trail and is hidden everywhere. */
+  mergedInto?: string | null;
   lastSeenAt: string;
   createdAt: string;
 }
@@ -553,7 +558,7 @@ async function allEvents(): Promise<EventRec[]> {
   const stored = await listAll<EventRec>('events', 1);
   const byId = new Map<string, EventRec>([[DEMO_EVENT.id, DEMO_EVENT]]);
   for (const e of stored) {
-    byId.set(e.id, { id: e.id, name: e.name, startsAt: e.startsAt, qrExpiresAt: e.qrExpiresAt, createdAt: e.createdAt });
+    byId.set(e.id, { id: e.id, name: e.name, startsAt: e.startsAt, qrExpiresAt: e.qrExpiresAt, createdAt: e.createdAt, seriesId: e.seriesId ?? null, cancelled: Boolean(e.cancelled) });
   }
   return [...byId.values()].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
 }
@@ -685,7 +690,7 @@ async function loadWorld(): Promise<World> {
     demoMembersOn(),
     listAll<{ id: string; personId: string }>('optouts'),
   ]);
-  const people = visitors.map(visitorPerson);
+  const people = visitors.filter(v => !v.mergedInto).map(visitorPerson);
   if (demoMembers) {
     const states = new Map(memberStates.map(s => [s.id, s]));
     for (const m of simulatedMembers()) people.push(memberPerson(m, states.get(m.id)));
@@ -1267,6 +1272,119 @@ async function broadcastJson(b: BroadcastRec) {
   };
 }
 
+// ---------- v1.4: rate limits, children, records, events ----------
+
+/** The caller's address, for rate limits only (hashed, never stored as-is). */
+function clientIp(ctx: RouterContext): string {
+  const e = ctx.event as { requestContext?: { http?: { sourceIp?: string }; identity?: { sourceIp?: string } }; headers?: Record<string, string> } | undefined;
+  const fwd = e?.headers?.['x-forwarded-for'] ?? e?.headers?.['X-Forwarded-For'];
+  return e?.requestContext?.http?.sourceIp ?? e?.requestContext?.identity?.sourceIp ?? fwd?.split(',')[0]?.trim() ?? 'unknown';
+}
+
+/**
+ * At most `max` requests a minute from one address to one route. Counted with an atomic increment; if the
+ * counter cannot be read the request is allowed (a broken counter must never lock a first-timer out on Sunday).
+ */
+function rateLimit(route: string, max: number) {
+  return async (ctx: RouterContext) => {
+    try {
+      const minute = new Date().toISOString().slice(0, 16);
+      const id = await recordKey('rl', `${clientIp(ctx)}|${route}|${minute}`);
+      const [row] = await db.get<{ n: number }>('rate', [id], { consistent: true });
+      if (row && row.n >= max) return json({ error: 'Too many tries in a minute. Please wait a moment and try again.' }, 429);
+      if (row) await db.tx.update('rate', [{ id, record: { n: increment(1) } }], { patch: true });
+      else await db.tx.add('rate', [{ id, n: 1, at: now() }]);
+    } catch {
+      // Allow: see above.
+    }
+  };
+}
+
+interface ChildRec {
+  id: string;
+  guardianId: string;
+  firstName: string;
+  ageBand: '0-2' | '3-5' | '6-9' | '10-12' | '13-17';
+  /** Allergies, medical or pick-up notes. Lead and pastor only; never sent to AI, the CRM or the sheet. */
+  careNote: string | null;
+  consentBy: string;
+  consentAt: string;
+}
+
+const childSchema = z.object({
+  firstName: z.string().trim().min(1, "Add the child's first name.").max(40),
+  ageBand: z.enum(['0-2', '3-5', '6-9', '10-12', '13-17']),
+  careNote: z.string().trim().max(300).optional(),
+  guardianConsent: z.literal(true, 'The parent or guardian has to agree before a child is recorded.'),
+});
+
+const editSchema = z.object({
+  firstName: z.string().trim().min(1, 'Add a first name.').max(60),
+  lastName: z.string().trim().max(60).optional(),
+  phone: z.string().trim().max(30).optional(),
+  email: z.union([z.literal(''), z.string().trim().email('Check the email address.').max(120)]).optional(),
+  area: z.string().trim().max(60).optional(),
+});
+
+interface RsvpRec {
+  id: string;
+  eventId: string;
+  memberId: string;
+  at: string;
+}
+
+/** Moves every record that points at one person to another. Used by merge; each move is logged. */
+async function repoint(fromId: string, toId: string) {
+  const move = async <T extends { id: string }>(table: string, field: keyof T) => {
+    for (const r of (await listAll<T>(table)).filter(x => (x as Record<string, unknown>)[field as string] === fromId)) {
+      await save(table, { ...r, [field]: toId } as Stored<T>);
+    }
+  };
+  await move<TouchpointRec>('touchpoints', 'personId');
+  await move<FollowupRec>('followups', 'personId');
+  await move<ActivityRec>('activity', 'personId');
+  await move<ChildRec>('children', 'guardianId');
+  await move<MemberProfileRec>('member_profiles', 'personId');
+  // Attendance ids are derived from the person, so moved rows get new ids (a duplicate service is dropped).
+  for (const a of (await listAll<AttendanceRec>('attendance')).filter(x => x.personId === fromId)) {
+    const id = await recordKey('att', `${toId}|${a.serviceDate}|${a.kind}`);
+    await db.tx.add('attendance', [{ ...a, key: undefined, id, personId: toId }]);
+    await db.tx.delete('attendance', [a.key]);
+  }
+  const optId = await recordKey('opt', fromId);
+  const opts = await listAll<{ id: string; personId: string }>('optouts');
+  if (opts.some(o => o.personId === fromId)) {
+    await db.tx.add('optouts', [{ id: await recordKey('opt', toId), personId: toId, by: 'merge', at: now() }]);
+    await db.tx.delete('optouts', [optId]);
+  }
+}
+
+/** Every record about one person, for a data request (NDPA access right). */
+async function personData(id: string) {
+  const [visitors, touchpoints, attendance, followups, activity, children, profiles] = await Promise.all([
+    listAll<VisitorRec>('visitors'),
+    listAll<TouchpointRec>('touchpoints'),
+    listAll<AttendanceRec>('attendance'),
+    listAll<FollowupRec>('followups'),
+    listAll<ActivityRec>('activity'),
+    listAll<ChildRec>('children'),
+    listAll<MemberProfileRec>('member_profiles'),
+  ]);
+  const strip = <T extends { key?: string }>(r: T) => {
+    const { key: _key, ...rest } = r;
+    return rest;
+  };
+  return {
+    visitor: visitors.filter(v => v.id === id).map(strip)[0] ?? null,
+    touchpoints: touchpoints.filter(t => t.personId === id).map(strip),
+    attendance: attendance.filter(a => a.personId === id).map(strip),
+    followups: followups.filter(f => f.personId === id).map(strip),
+    activity: activity.filter(a => a.personId === id).map(strip),
+    children: children.filter(c => c.guardianId === id).map(strip),
+    memberProfiles: profiles.filter(m => m.personId === id).map(m => ({ id: m.id, firstName: m.firstName, area: m.area, hubs: m.hubs, language: m.language })),
+  };
+}
+
 const aiCall = async (system: string, prompt: string) => {
   // Only a first name, area, life stage, group and a redacted note ever reach the model.
   const res = await generate({ task: 'suggest', system, prompt, maxTokens: 2000, temperature: 0.4 });
@@ -1651,6 +1769,7 @@ export const handler = router({
   ],
 
   'POST /api/connect': [
+    rateLimit('connect', 20),
     tooLarge,
     safe('connect', async ctx => {
       const parsed = connectSchema.safeParse(withoutAccess(ctx.body));
@@ -2268,6 +2387,7 @@ export const handler = router({
 
   // First use sets the person's PIN; after that it checks it. Five wrong PINs lock that person for 15 minutes.
   'POST /api/admin/staff/signin': [
+    rateLimit('staff-signin', 10),
     requireAdmin,
     tooLarge,
     safe('staff-signin', async ctx => {
@@ -2474,6 +2594,260 @@ export const handler = router({
   ],
 
 
+  // ---------- Records (v1.4): duplicates, editing, export, deletion, children ----------
+
+  'POST /api/admin/duplicates': [
+    requireAdmin,
+    safe('duplicates', async () => {
+      const w = await loadWorld();
+      const active = w.visitors.filter(v => !v.mergedInto);
+      const byId = new Map(active.map(v => [v.id, v]));
+      const card = (v: VisitorRec) => ({
+        id: v.id,
+        name: [v.firstName, v.lastName].filter(Boolean).join(' '),
+        phone: v.phoneE164 ? `${v.phoneE164.slice(0, 7)}...${v.phoneE164.slice(-3)}` : null,
+        email: v.email,
+        area: v.area,
+        firstVisit: v.createdAt,
+        visits: v.visits.length,
+      });
+      const pairs = findDuplicates(active).map(d => ({ a: card(byId.get(d.a)!), b: card(byId.get(d.b)!), reasons: d.reasons }));
+      return json({ pairs });
+    }),
+  ],
+
+  // Merge: the lead or the pastor keeps one record and folds the other into it. The folded record is kept, marked
+  // as merged, so the step can be traced; everything that pointed at it now points at the kept one.
+  'POST /api/admin/duplicates/merge': [
+    requireAdmin,
+    safe('merge', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can merge records.' }, 403);
+      const { keepId, mergeId } = (ctx.body ?? {}) as { keepId?: unknown; mergeId?: unknown };
+      if (typeof keepId !== 'string' || typeof mergeId !== 'string' || keepId === mergeId) return json({ error: 'Choose two different records.' }, 400);
+      const visitors = await listAll<VisitorRec>('visitors');
+      const keep = visitors.find(v => v.id === keepId && !v.mergedInto);
+      const drop = visitors.find(v => v.id === mergeId && !v.mergedInto);
+      if (!keep || !drop) return json({ error: 'One of those records was not found, or was already merged.' }, 404);
+      await save('visitors', mergeFields(keep, drop));
+      await save('visitors', { ...drop, mergedInto: keep.id });
+      await repoint(drop.id, keep.id);
+      await log(keep.id, `Merged a duplicate record into this one (${drop.firstName}, first seen ${drop.createdAt.slice(0, 10)}).`, by);
+      return json({ ok: true, keptId: keep.id });
+    }),
+  ],
+
+  'POST /api/admin/person/:id/edit': [
+    requireAdmin,
+    tooLarge,
+    safe('edit', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const parsed = editSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.' }, 400);
+      const v = (await listAll<VisitorRec>('visitors')).find(x => x.id === ctx.params.id && !x.mergedInto);
+      if (!v) return json({ error: 'Only real visitor records can be edited (sample members are fixed).' }, 404);
+      const d = parsed.data;
+      const phoneE164 = d.phone ? normalizePhone(d.phone) : null;
+      if (d.phone && !phoneE164) return json({ error: 'Check the phone number.' }, 400);
+      const next = {
+        ...v,
+        firstName: d.firstName,
+        lastName: d.lastName || null,
+        phoneE164,
+        email: d.email || null,
+        area: d.area || null,
+      };
+      const changed = (['firstName', 'lastName', 'phoneE164', 'email', 'area'] as const).filter(k => (v[k] ?? null) !== (next[k] ?? null));
+      if (!changed.length) return json({ ok: true, changed: [] });
+      await save('visitors', next);
+      // The log names the fields, never the old or new values.
+      const label: Record<string, string> = { firstName: 'first name', lastName: 'last name', phoneE164: 'phone', email: 'email', area: 'area' };
+      await log(v.id, `Details corrected: ${changed.map(k => label[k]).join(', ')}.`, by);
+      return json({ ok: true, changed });
+    }),
+  ],
+
+  'POST /api/admin/person/:id/export': [
+    requireAdmin,
+    safe('export', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can export a person\'s data.' }, 403);
+      const data = await personData(ctx.params.id);
+      if (!data.visitor) return json({ error: 'That visitor was not found.' }, 404);
+      await log(ctx.params.id, 'Their data was exported, at their request.', by);
+      return json({ exportedAt: now(), church: 'The WaterBrook Church', ...data });
+    }),
+  ],
+
+  // Permanent deletion at the person's request. Everything about them goes; a hashed tombstone records that a
+  // deletion happened, by whom and when, with nothing that identifies the person.
+  'POST /api/admin/person/:id/delete': [
+    requireAdmin,
+    safe('delete', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can delete a record.' }, 403);
+      const id = ctx.params.id;
+      const visitors = await listAll<VisitorRec>('visitors');
+      const v = visitors.find(x => x.id === id);
+      if (!v) return json({ error: 'Only real visitor records can be deleted (sample members are fixed).' }, 404);
+      const confirm = String((ctx.body as { confirm?: unknown } | null)?.confirm ?? '').trim().toLowerCase();
+      if (confirm !== v.firstName.trim().toLowerCase()) return json({ error: `Type ${v.firstName} to confirm.` }, 400);
+      const gone = async <T extends { id: string }>(table: string, match: (r: Stored<T>) => boolean) => {
+        const keys = (await listAll<T>(table)).filter(match).map(r => r.key);
+        for (let i = 0; i < keys.length; i += 400) await db.delete(table, keys.slice(i, i + 400));
+        return keys.length;
+      };
+      const profiles = (await listAll<MemberProfileRec>('member_profiles')).filter(m => m.personId === id).map(m => m.id);
+      const counts = {
+        touchpoints: await gone<TouchpointRec>('touchpoints', r => r.personId === id),
+        attendance: await gone<AttendanceRec>('attendance', r => r.personId === id),
+        followups: await gone<FollowupRec>('followups', r => r.personId === id),
+        suggestions: await gone<SuggestionRec>('suggestions', r => r.personId === id),
+        activity: await gone<ActivityRec>('activity', r => r.personId === id),
+        children: await gone<ChildRec>('children', r => r.guardianId === id),
+        optouts: await gone<{ id: string; personId: string }>('optouts', r => r.personId === id),
+        pushSubs: await gone<PushSubRec>('push_subs', r => profiles.includes(r.memberId)),
+        memberProfiles: await gone<MemberProfileRec>('member_profiles', r => r.personId === id),
+        visitor: await gone<VisitorRec>('visitors', r => r.id === id || r.mergedInto === id),
+      };
+      await db.tx.add('deletions', [{ id: await recordKey('del', id), by, at: now(), counts }]);
+      return json({ ok: true, counts });
+    }),
+  ],
+
+  // Leadership export: no phone numbers, emails, notes or prayer requests.
+  'POST /api/admin/people/export': [
+    requireAdmin,
+    safe('people-export', async ctx => {
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can export the list.' }, 403);
+      const w = await loadWorld();
+      const rows = w.people.map(p => ({
+        id: p.id,
+        first_name: p.firstName,
+        area: p.area ?? '',
+        kind: p.kind,
+        stage: p.stage,
+        group: p.groupId ? groupName(p.groupId) : '',
+        can_contact: p.consentContact && !p.optedOut,
+        first_seen: p.createdAt.slice(0, 10),
+        last_seen: p.lastSeenAt.slice(0, 10),
+      }));
+      return json({ filename: `twb-people-${lagosToday()}.csv`, csv: toCsv(rows) });
+    }),
+  ],
+
+  'POST /api/admin/person/:id/children': [
+    requireAdmin,
+    tooLarge,
+    safe('children', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const body = (ctx.body ?? {}) as { action?: unknown; childId?: unknown };
+      const guardianId = ctx.params.id;
+      const w = await loadWorld();
+      if (!w.people.some(p => p.id === guardianId)) return json({ error: 'That person was not found.' }, 404);
+      const notesOk = seesPastoral(roleOf(ctx));
+      if (body.action === 'add') {
+        const parsed = childSchema.safeParse(withoutAccess({ ...(ctx.body as object), action: undefined }));
+        if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.' }, 400);
+        const d = parsed.data;
+        await insert<ChildRec>('children', {
+          id: crypto.randomUUID(),
+          guardianId,
+          firstName: d.firstName,
+          ageBand: d.ageBand,
+          careNote: d.careNote || null,
+          consentBy: by,
+          consentAt: now(),
+        });
+        await log(guardianId, `Added a child (${d.ageBand}) with the guardian's consent.`, by);
+      } else if (body.action === 'remove') {
+        if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can remove a child record.' }, 403);
+        const c = (await listAll<ChildRec>('children')).find(x => x.id === body.childId && x.guardianId === guardianId);
+        if (c) {
+          await db.delete('children', [c.key]);
+          await log(guardianId, 'Removed a child record.', by);
+        }
+      }
+      const kids = (await listAll<ChildRec>('children'))
+        .filter(c => c.guardianId === guardianId)
+        .map(c => ({ id: c.id, firstName: c.firstName, ageBand: c.ageBand, careNote: notesOk ? c.careNote : null, hasNote: Boolean(c.careNote), consentBy: volunteerName(c.consentBy), consentAt: c.consentAt }));
+      return json({ children: kids, notesVisible: notesOk });
+    }),
+  ],
+
+  // ---------- Retention (v1.4) ----------
+
+  'POST /api/admin/retention': [
+    requireAdmin,
+    safe('retention', async () => {
+      const [visitors, attendance] = await Promise.all([listAll<VisitorRec>('visitors'), listAll<AttendanceRec>('attendance')]);
+      const people = visitors
+        .filter(v => !v.mergedInto && v.source !== 'sample')
+        .map(v => ({ id: v.id, createdAt: v.createdAt, visits: v.visits, stage: normalizeStage(v.stage) }));
+      return json({ cohorts: retentionCohorts(people, attendance, 8, lagosToday()) });
+    }),
+  ],
+
+  // ---------- Event series, cancellation and member sign-ups (v1.4) ----------
+
+  'POST /api/admin/events/:id/cancel': [
+    requireAdmin,
+    safe('event-cancel', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can cancel an event.' }, 403);
+      const e = (await listAll<EventRec>('events')).find(x => x.id === ctx.params.id);
+      if (!e) return json({ error: 'That event was not found (the demo service cannot be cancelled).' }, 404);
+      await save('events', { ...e, cancelled: true });
+      return json({ ok: true });
+    }),
+  ],
+
+  'POST /api/member/events': [
+    safe(
+      'member-events',
+      requireMember(async (_ctx, m) => {
+        const since = new Date(Date.now() - 3 * 3600_000).toISOString();
+        const [events, rsvps] = await Promise.all([allEvents(), listAll<RsvpRec>('rsvps')]);
+        const upcoming = events
+          .filter(e => e.startsAt > since && e.id !== DEMO_EVENT.id)
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+          .slice(0, 8)
+          .map(e => ({
+            id: e.id,
+            name: e.name,
+            startsAt: e.startsAt,
+            cancelled: Boolean(e.cancelled),
+            going: rsvps.filter(r => r.eventId === e.id).length,
+            me: rsvps.some(r => r.eventId === e.id && r.memberId === m.id),
+          }));
+        return json({ events: upcoming });
+      })
+    ),
+  ],
+
+  // One sign-up per member per event (the id is derived from both), so a double tap never counts twice.
+  'POST /api/member/events/:id/rsvp': [
+    safe(
+      'member-rsvp',
+      requireMember(async (ctx, m) => {
+        const e = (await allEvents()).find(x => x.id === ctx.params.id);
+        if (!e || e.id === DEMO_EVENT.id) return json({ error: 'That event was not found.' }, 404);
+        if (e.cancelled) return json({ error: 'This event was cancelled.' }, 409);
+        const id = await recordKey('rsvp', `${e.id}|${m.id}`);
+        const going = (ctx.body as { going?: unknown } | null)?.going !== false;
+        if (going) await db.tx.add('rsvps', [{ id, eventId: e.id, memberId: m.id, at: now() }]);
+        else await db.tx.delete('rsvps', [id]);
+        return json({ ok: true, going });
+      })
+    ),
+  ],
+
   // Read-only leadership sheet: the same push the 2-hourly cron makes, on demand.
   'POST /api/admin/sheet-sync': [requireAdmin, safe('sheet-sync', async () => json(await syncLeadershipSheet()))],
 
@@ -2493,6 +2867,7 @@ export const handler = router({
 
   // Sign up in the app: also registers them as a first-timer for the Red Carpet desk, so nobody is missed.
   'POST /api/member/signup': [
+    rateLimit('signup', 10),
     tooLarge,
     safe('member-signup', async ctx => {
       const parsed = signupSchema.safeParse(ctx.body);
@@ -2538,6 +2913,7 @@ export const handler = router({
   ],
 
   'POST /api/member/signin': [
+    rateLimit('signin', 10),
     safe('member-signin', async ctx => {
       const parsed = signinSchema.safeParse(ctx.body);
       if (!parsed.success) return json({ error: SIGNIN_FAIL }, 401);
@@ -2925,7 +3301,11 @@ export const handler = router({
 
   'POST /api/admin/events/list': [
     requireAdmin,
-    safe('events-list', async () => json({ events: (await allEvents()).slice(0, 50) })),
+    safe('events-list', async () => {
+      const rsvps = await listAll<RsvpRec>('rsvps');
+      const events = (await allEvents()).slice(0, 50).map(e => ({ ...e, going: rsvps.filter(r => r.eventId === e.id).length }));
+      return json({ events });
+    }),
   ],
 
   'POST /api/admin/events': [
@@ -2943,15 +3323,25 @@ export const handler = router({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
           .slice(0, 40) || 'event';
-      const id = `${slug}-${crypto.randomUUID().slice(0, 6)}`;
-      await insert<EventRec>('events', {
-        id,
-        name,
-        startsAt: new Date(startsAt).toISOString(),
-        qrExpiresAt: new Date(qrExpiresAt).toISOString(),
-        createdAt: now(),
-      });
-      return json({ id }, 201);
+      // v1.4: a weekly series makes one event (and one QR) per week, up to 12, linked by a series id.
+      const weeks = Math.max(1, Math.min(12, Number((ctx.body as { weeks?: unknown } | null)?.weeks) || 1));
+      const seriesId = weeks > 1 ? crypto.randomUUID() : null;
+      const qrSpan = new Date(qrExpiresAt).getTime() - new Date(startsAt).getTime();
+      let firstId = '';
+      for (const start of weeklyDates(new Date(startsAt).toISOString(), weeks)) {
+        const id = `${slug}-${crypto.randomUUID().slice(0, 6)}`;
+        firstId ||= id;
+        await insert<EventRec>('events', {
+          id,
+          name,
+          startsAt: start,
+          qrExpiresAt: new Date(new Date(start).getTime() + qrSpan).toISOString(),
+          createdAt: now(),
+          seriesId,
+          cancelled: false,
+        });
+      }
+      return json({ id: firstId, created: weeks }, 201);
     }),
   ],
 
@@ -3007,7 +3397,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'member_profiles', 'posts', 'usage']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'children', 'rsvps', 'member_profiles', 'posts', 'usage']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);
