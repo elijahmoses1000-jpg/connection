@@ -1,0 +1,918 @@
+/*
+ * Connection Matters. Design rules are in docs/design.md.
+ * One typeface (Atkinson Hyperlegible Next), one memorable object (the name badge),
+ * everything else quiet. Sun yellow is used only for the badge, the printed QR stand
+ * and the current-page marker.
+ */
+
+:root {
+  color-scheme: light;
+  --ink: #0f2f33;
+  --muted: #4a5f5d;
+  --lagoon: #0b5d66;
+  --lagoon-deep: #08454c;
+  --lagoon-wash: #e6f0ef;
+  --sun: #ffd447;
+  --paper: #f4f7f6;
+  --surface: #ffffff;
+  --edge: #5e7775;
+  --rule: #d3dedc;
+  --error: #a3241a;
+  --error-wash: #fbeae8;
+  --amber: #6e4300;
+  --amber-wash: #fff3cc;
+  --radius-control: 6px;
+  --radius-object: 14px;
+  --measure: 34rem;
+
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    400 1.0625rem/1.55 'Atkinson Hyperlegible Next Variable',
+    'Noto Sans',
+    system-ui,
+    sans-serif;
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgb(11 93 102 / 0.15);
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+p {
+  max-width: 62ch;
+  margin: 0.75rem 0 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--lagoon);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--lagoon-deep);
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--lagoon);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 10;
+  inset: 0.75rem auto auto 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-control);
+  color: var(--lagoon);
+  background: var(--surface);
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Form controls ---------- */
+
+form {
+  display: grid;
+  gap: 1.25rem;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.65rem 0.8rem;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background-color: var(--surface);
+  font: inherit;
+  font-weight: 400;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #5e7775;
+}
+
+[aria-invalid='true'] {
+  border-color: var(--error);
+  border-width: 2px;
+}
+
+.field-error {
+  color: var(--error);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.notice {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-control);
+  font-weight: 700;
+}
+
+.notice.error {
+  color: var(--error);
+  background: var(--error-wash);
+}
+
+.notice.done {
+  color: var(--lagoon-deep);
+  background: var(--lagoon-wash);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.25rem;
+}
+
+.field-group > .hint {
+  margin: 0.4rem 0 0;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-block: 0.85rem;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.choices label:last-of-type {
+  border-bottom: 0;
+}
+
+.choices input {
+  width: 1.5rem;
+  min-height: 0;
+  height: 1.5rem;
+  margin: 0.05rem 0 0;
+  flex: none;
+  accent-color: var(--lagoon);
+}
+
+.choices .req {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Buttons ---------- */
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0.6rem 1.25rem;
+  border: 2px solid var(--lagoon);
+  border-radius: var(--radius-control);
+  color: var(--lagoon);
+  background: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+button:hover,
+.button:hover {
+  color: var(--lagoon-deep);
+  background: var(--lagoon-wash);
+  text-decoration: none;
+}
+
+.primary,
+.button.primary {
+  color: #fff;
+  background: var(--lagoon);
+}
+
+.primary:hover,
+.button.primary:hover {
+  color: #fff;
+  border-color: var(--lagoon-deep);
+  background: var(--lagoon-deep);
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+button.text {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--lagoon);
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+button.text:hover {
+  color: var(--lagoon-deep);
+  background: none;
+  text-decoration-thickness: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* ---------- Visitor: the name badge ---------- */
+
+.visitor {
+  box-sizing: border-box;
+  width: min(var(--measure), 100%);
+  margin-inline: auto;
+  padding: max(0.75rem, env(safe-area-inset-top))
+    max(0.75rem, env(safe-area-inset-right)) 3rem
+    max(0.75rem, env(safe-area-inset-left));
+}
+
+.badge {
+  overflow: hidden;
+  border-radius: var(--radius-object);
+  background: var(--sun);
+  padding-bottom: 0.75rem;
+}
+
+.badge-band {
+  padding: 1.25rem 1.25rem 0.9rem;
+}
+
+.badge-hello {
+  font-size: clamp(3.5rem, 19vw, 5rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+}
+
+.badge-where {
+  margin: 0.6rem 0 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.badge-when {
+  margin: 0.1rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.badge-label {
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.badge-strip {
+  padding: 0.75rem 1.25rem 1rem;
+  background: var(--surface);
+}
+
+.badge-strip input {
+  min-height: 3.75rem;
+  padding: 0.25rem 0.1rem;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.badge-strip input[aria-invalid='true'] {
+  border-bottom: 3px solid var(--error);
+}
+
+.badge-strip .written {
+  margin: 0;
+  min-height: 3.75rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 3.75rem;
+  overflow-wrap: anywhere;
+}
+
+.visitor .intro {
+  margin: 0;
+}
+
+.visitor h2.intro {
+  margin-top: 1.5rem;
+}
+
+.visitor form > .primary {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+
+.visitor .after {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+/* ---------- Volunteer desk ---------- */
+
+.deskbar {
+  color: #fff;
+  background: var(--ink);
+}
+
+.deskbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  width: min(76rem, calc(100% - 2rem));
+  min-height: 3.5rem;
+  margin-inline: auto;
+}
+
+.deskbar .brand {
+  margin: 0;
+  font-weight: 800;
+}
+
+.deskbar .brand span {
+  margin-left: 0.5rem;
+  color: #b9cbc9;
+  font-weight: 400;
+}
+
+.deskbar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-right: auto;
+}
+
+.deskbar a,
+.deskbar button.text {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.deskbar a {
+  padding-block: 0.9rem 0.75rem;
+  border-bottom: 3px solid transparent;
+}
+
+.deskbar a[aria-current='page'] {
+  border-bottom-color: var(--sun);
+}
+
+.deskbar a:hover,
+.deskbar button.text:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.deskbar :focus-visible {
+  outline-color: var(--sun);
+}
+
+.desk {
+  width: min(76rem, calc(100% - 2rem));
+  margin: 2rem auto 4rem;
+}
+
+.desk.narrow {
+  width: min(var(--measure), calc(100% - 2rem));
+}
+
+.desk > .notice {
+  margin-bottom: 1.5rem;
+}
+
+.lede {
+  color: var(--muted);
+}
+
+/* Visitors page: list first, QR stand beside it */
+.desk-grid {
+  display: grid;
+  gap: 3rem;
+}
+
+@media (min-width: 64rem) {
+  .desk-grid {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+}
+
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 1.25rem;
+  border-top: 2px solid var(--ink);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9688rem;
+}
+
+th,
+td {
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+td .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+td.num,
+th.num {
+  text-align: right;
+  padding-right: 1.25rem;
+}
+
+.contact .phone {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.contact .email {
+  overflow-wrap: anywhere;
+}
+
+.state {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.state.attention {
+  color: var(--amber);
+}
+
+.state.good {
+  color: var(--lagoon);
+}
+
+.state.bad {
+  color: var(--error);
+}
+
+.state.quiet {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.empty {
+  margin-top: 1.25rem;
+  padding: 1.25rem 0;
+  border-top: 2px solid var(--ink);
+}
+
+/* The printable QR stand, styled like the visitor's badge */
+.stand-tools {
+  display: grid;
+  gap: 1rem;
+}
+
+.stand {
+  overflow: hidden;
+  border-radius: var(--radius-object);
+  background: var(--sun);
+  padding-bottom: 0.6rem;
+}
+
+.stand-band {
+  padding: 1rem 1.1rem 0.8rem;
+}
+
+.stand-band p {
+  margin: 0;
+}
+
+.stand-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.stand-body {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+
+.stand-body svg {
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
+}
+
+.stand-body p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+details summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+details[open] summary {
+  margin-bottom: 1rem;
+}
+
+/* Review page */
+.review-grid {
+  display: grid;
+  gap: 2.5rem;
+}
+
+@media (min-width: 64rem) {
+  .review-grid {
+    grid-template-columns: 22rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .profile {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  font-weight: 700;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1.25rem;
+  margin: 1.25rem 0 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.their-words {
+  margin: 0.6rem 0 0;
+  padding: 0.1rem 0 0.1rem 1rem;
+  border-left: 4px solid var(--lagoon);
+  font-size: 1.25rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile h2 {
+  margin-top: 2rem;
+  font-size: 1.0625rem;
+}
+
+.decision {
+  padding-top: 0.25rem;
+}
+
+.decision > * + * {
+  margin-top: 1.5rem;
+}
+
+.source {
+  margin-top: 0.4rem;
+  color: var(--muted);
+}
+
+.decision section > .matches,
+.decision section > form,
+.decision section > .checks {
+  margin-top: 1.75rem;
+}
+
+.checks {
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-control);
+  color: #3d2a00;
+  background: var(--amber-wash);
+}
+
+.checks ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.checks li + li {
+  margin-top: 0.35rem;
+}
+
+.checks .sensitive {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.matches {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.matches legend {
+  margin-bottom: 0.75rem;
+  font-size: 1.0625rem;
+}
+
+label.match {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+label.match:has(input:checked) {
+  border: 2px solid var(--lagoon);
+  background: var(--lagoon-wash);
+}
+
+label.match input {
+  width: 1.3rem;
+  min-height: 0;
+  height: 1.3rem;
+  margin: 0.15rem 0 0;
+  flex: none;
+  accent-color: var(--lagoon);
+}
+
+label.match .meets {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+label.match ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.other-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.other-group select {
+  width: auto;
+  min-width: 15rem;
+}
+
+.final-message {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1.5px solid var(--rule);
+  white-space: pre-wrap;
+}
+
+/* Scan page */
+.reader {
+  display: none;
+  max-width: 24rem;
+  margin-block: 1rem;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+}
+
+.reader.on {
+  display: block;
+}
+
+.scan-tools {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+/* Home */
+.home .actions {
+  margin-top: 1.75rem;
+}
+
+.system {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Print: only the QR stand ---------- */
+
+@media print {
+  :root,
+  body {
+    background: #fff;
+  }
+
+  .deskbar,
+  .list,
+  .stand-tools > :not(.stand),
+  .no-print {
+    display: none !important;
+  }
+
+  .desk,
+  .desk-grid {
+    display: block;
+    width: auto;
+    margin: 0;
+  }
+
+  .stand {
+    width: 13cm;
+    margin: 1cm auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .stand-body svg {
+    max-width: none;
+    width: 10cm;
+  }
+}
+
+.lede + form,
+.lede + .scan-tools {
+  margin-top: 1.5rem;
+}
+
+.stand-tools .actions {
+  margin-top: 0;
+}
+
+.scan-tools h2 + form {
+  margin-top: 1rem;
+}
+
+.desk form > button {
+  justify-self: start;
+  min-width: 10rem;
+}
+
+.final-message {
+  margin-top: 0.75rem;
+}
+
+/* Privacy page and home footer */
+.prose h2 {
+  margin-top: 1.75rem;
+}
+
+.prose ul {
+  padding-left: 1.2rem;
+}
+
+.prose li + li {
+  margin-top: 0.4rem;
+}
+
+.footer-links {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+}

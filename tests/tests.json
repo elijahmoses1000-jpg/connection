@@ -1,0 +1,94 @@
+[
+  {
+    "name": "Visitor sends the welcome card from the demo QR link",
+    "sanity": true,
+    "viewport": "mobile",
+    "covers": [
+      "demo QR link (GET /api/demo/connect-link)",
+      "signed event check (GET /api/events/:id)",
+      "visitor connect card (POST /api/connect)",
+      "consent checkbox",
+      "thank-you name badge"
+    ],
+    "description": "Verifies a first-time visitor can open the card from the QR link, fill it in with consent and get the thank-you badge.",
+    "steps": [
+      "Open the home page",
+      "Click Try the visitor card",
+      "Type Chidi in the my first name is field",
+      "Type 0803 000 0001 in the Phone or WhatsApp field",
+      "Tick Keep my details so the welcome team can get to know me",
+      "Click Send my details"
+    ],
+    "expected": "A thank-you heading reading Thank you, Chidi. We are glad you came. is visible, with the name Chidi written on the name badge."
+  },
+  {
+    "name": "Visitor card blocks sending without a name or consent",
+    "viewport": "mobile",
+    "covers": [
+      "required first name",
+      "required store consent",
+      "client and server form validation"
+    ],
+    "description": "Verifies the card refuses to send until the first name, a contact and the keep-my-details agreement are given.",
+    "steps": [
+      "Open the home page",
+      "Click Try the visitor card",
+      "Click Send my details without filling anything in"
+    ],
+    "expected": "Error messages ask for a first name and for a phone number or email, and the thank-you heading is not shown."
+  },
+  {
+    "name": "A forged QR link is refused",
+    "viewport": "desktop",
+    "covers": ["QR token verification", "invalid link message"],
+    "description": "Verifies a visitor card link with a wrong signature does not open the form.",
+    "steps": [
+      "Open the app address with #/connect?e=sun-2026-12-13-2nd&t=123.forgedsignatureforgedsignature added to the end"
+    ],
+    "expected": "The message This QR code is not valid. Please ask a welcome volunteer for help. is visible and no Send my details button is shown."
+  },
+  {
+    "name": "Welcome desk refuses a wrong access code",
+    "viewport": "desktop",
+    "covers": [
+      "volunteer sign-in gate (POST /api/admin/check)",
+      "protected volunteer routes"
+    ],
+    "description": "Verifies the volunteer desk stays closed without the right access code.",
+    "steps": [
+      "Open the home page",
+      "Click Open the welcome desk",
+      "Type wrong-code-123 in the Access code field",
+      "Click Sign in"
+    ],
+    "expected": "An error message is shown under Sign in to the welcome desk, and the Visitors list is not shown."
+  },
+  {
+    "name": "A server error while sending the card is shown to the visitor",
+    "viewport": "desktop",
+    "covers": [
+      "backend error handling on POST /api/connect",
+      "user-visible error state"
+    ],
+    "description": "Verifies a failed send shows an error instead of a false thank-you.",
+    "qa_faults": [
+      {
+        "method": "POST",
+        "path": "/api/connect",
+        "status": 500,
+        "body_json": {
+          "error": "Something went wrong on our side. Please try again."
+        }
+      }
+    ],
+    "steps": [
+      "Open the home page",
+      "Click Try the visitor card",
+      "Type Amaka in the my first name is field",
+      "Type amaka@example.com in the Email field",
+      "Tick Keep my details so the welcome team can get to know me",
+      "Click Send my details"
+    ],
+    "expected": "An error message saying something went wrong is visible and the thank-you heading is not shown."
+  }
+]

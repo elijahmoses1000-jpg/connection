@@ -1,0 +1,1002 @@
+[
+  {
+    "n": 1,
+    "repo": "honojs/hono",
+    "tier": "Core",
+    "what": "Small, fast web framework built on Web Standards. Runs on Cloudflare Workers.",
+    "fit": "Already the starter's API layer. Hosts /api/connect, push subscription, CRM sync and AI endpoints on the same origin as the PWA.",
+    "install": "in starter (`npm i hono`)",
+    "reachable": true,
+    "inThisApp": "Replaced by the AppDeploy router (backend/index.ts); same routes and rules."
+  },
+  {
+    "n": 2,
+    "repo": "facebook/react",
+    "tier": "Core",
+    "what": "UI library for building interfaces from components.",
+    "fit": "The starter's front end. Renders the connect card, the volunteer review queue and the 'needs attention this week' board.",
+    "install": "in starter",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 3,
+    "repo": "vitejs/vite",
+    "tier": "Core",
+    "what": "Front-end build tool and dev server.",
+    "fit": "The starter's bundler. vite-plugin-pwa hooks into it to emit the web manifest and service worker.",
+    "install": "in starter",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 4,
+    "repo": "cloudflare/workers-sdk",
+    "tier": "Core",
+    "what": "Wrangler CLI, local Workers runtime, D1 migrations, secrets and deploys.",
+    "fit": "Deploys Worker plus assets, runs the D1 migrations for visitors, consents and push subscriptions, schedules the weekly Cron Trigger and stores VAPID, CRM and AI keys as secrets.",
+    "install": "in starter (`wrangler`)",
+    "reachable": true,
+    "inThisApp": "Replaced by AppDeploy hosting; the Cloudflare version is kept in git history (v0.5.0)."
+  },
+  {
+    "n": 5,
+    "repo": "vitest-dev/vitest",
+    "tier": "Core",
+    "what": "Vite-native test runner.",
+    "fit": "The starter already runs Workers Vitest tests against isolated D1. Extend them to /api/connect validation, the vCard builder and the CRM field mapping.",
+    "install": "in starter",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 6,
+    "repo": "microsoft/TypeScript",
+    "tier": "Core",
+    "what": "Typed superset of JavaScript.",
+    "fit": "Shared types (Visitor, Match, FollowUp, PushSubscription) between the PWA and the Worker.",
+    "install": "in starter",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 7,
+    "repo": "colinhacks/zod",
+    "tier": "Core",
+    "what": "TypeScript-first schema validation.",
+    "fit": "One schema validates the connect form in the browser and again in the Worker. Also validates the AI's structured output (group match and reasons) before anyone sees it.",
+    "install": "`npm i zod`",
+    "reachable": true,
+    "inThisApp": "installed: zod"
+  },
+  {
+    "n": 8,
+    "repo": "honojs/middleware",
+    "tier": "Core",
+    "what": "Official third-party middleware for Hono, including the Zod validator.",
+    "fit": "Server-side validation of every write route, which the starter's acceptance criteria ask for.",
+    "install": "`npm i @hono/zod-validator`",
+    "reachable": true,
+    "inThisApp": "Not needed: Zod validates every write route directly."
+  },
+  {
+    "n": 9,
+    "repo": "drizzle-team/drizzle-orm",
+    "tier": "Add",
+    "what": "TypeScript ORM with Cloudflare D1 support; drizzle-kit generates SQL migrations.",
+    "fit": "Typed queries for visitors, groups and follow-ups. drizzle-kit writes ordered SQL files, which keeps the starter's 'schema changes as ordered SQL migrations' rule.",
+    "install": "`npm i drizzle-orm` and `npm i -D drizzle-kit`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 10,
+    "repo": "TanStack/query",
+    "tier": "Add",
+    "what": "Server-state fetching, caching and retries for React.",
+    "fit": "Keeps volunteer dashboards fresh and retries failed calls on weak church Wi-Fi.",
+    "install": "`npm i @tanstack/react-query`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 11,
+    "repo": "TanStack/router",
+    "tier": "Add",
+    "what": "Type-safe client-side router.",
+    "fit": "Routes /connect, /scan, /queue, /attention and /admin/events. The Worker's SPA fallback already serves these paths.",
+    "install": "`npm i @tanstack/react-router`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 12,
+    "repo": "vite-pwa/vite-plugin-pwa",
+    "tier": "Core",
+    "what": "Zero-config PWA for Vite: manifest, service worker, update prompt.",
+    "fit": "Turns the starter into an installable PWA. Use the injectManifest strategy so your own service worker can handle push and notificationclick.",
+    "install": "`npm i -D vite-plugin-pwa`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 13,
+    "repo": "GoogleChrome/workbox",
+    "tier": "Core",
+    "what": "Service-worker libraries: precaching, runtime caching, background sync.",
+    "fit": "Offline app shell for the venue. A BackgroundSync queue replays connect-card submissions when the signal returns (Chromium only; retry on next open elsewhere).",
+    "install": "`npm i workbox-window` (the rest comes with vite-plugin-pwa)",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 14,
+    "repo": "jakearchibald/idb",
+    "tier": "Core",
+    "what": "Tiny promise wrapper around IndexedDB.",
+    "fit": "Stores pending connect cards and the volunteer's draft queue on the device until they reach the Worker.",
+    "install": "`npm i idb`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 15,
+    "repo": "dexie/Dexie.js",
+    "tier": "Option",
+    "what": "Fuller IndexedDB wrapper with live queries.",
+    "fit": "Use instead of idb if volunteers need offline search across the 500-member demo set.",
+    "install": "`npm i dexie`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 16,
+    "repo": "pwa-builder/PWABuilder",
+    "tier": "Option",
+    "what": "Audits a PWA and packages it for Google Play, Microsoft Store and iOS.",
+    "fit": "After the hackathon, ship the same PWA to the Play Store as a Trusted Web Activity. Use the pwabuilder.com web tool; the npm CLI has not been updated since 2024.",
+    "install": "web tool at pwabuilder.com",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 17,
+    "repo": "elegantapp/pwa-asset-generator",
+    "tier": "Add",
+    "what": "Generates manifest icons and iOS splash screens from one logo.",
+    "fit": "Produces the icons and splash images for 'Add to Home Screen', which iOS needs before it allows web push.",
+    "install": "`npx pwa-asset-generator logo.svg public/icons`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 18,
+    "repo": "block65/webcrypto-web-push",
+    "tier": "Core",
+    "what": "Web Push (VAPID signing and payload encryption) using only WebCrypto.",
+    "fit": "Sends push messages from the Cloudflare Worker, where Node-specific crypto libraries may not run.",
+    "install": "`npm i @block65/webcrypto-web-push`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 19,
+    "repo": "web-push-libs/web-push",
+    "tier": "Core",
+    "what": "Reference Node.js Web Push library and CLI.",
+    "fit": "Generates the VAPID key pair (`npx web-push generate-vapid-keys`) and sends test pushes from a laptop.",
+    "install": "`npm i -D web-push`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 20,
+    "repo": "novuhq/novu",
+    "tier": "Option",
+    "what": "Notification infrastructure: workflows, in-app inbox, email, SMS, push, digests.",
+    "fit": "For when notifications go beyond web push: SMS or WhatsApp providers, a volunteer inbox, digests.",
+    "install": "self-host with Docker; SDK `npm i @novu/api`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 21,
+    "repo": "binwiederhier/ntfy",
+    "tier": "Option",
+    "what": "Simple HTTP pub/sub push notifications to phone or desktop.",
+    "fit": "Zero-setup alerts to the welcome-team lead ('3 new first-timers at 2nd service') during the demo.",
+    "install": "`docker run -p 80:80 binwiederhier/ntfy serve`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 22,
+    "repo": "firebase/firebase-js-sdk",
+    "tier": "Option",
+    "what": "Firebase JavaScript SDK, including Cloud Messaging.",
+    "fit": "Fallback channel if the PWA is later wrapped as a native app. The SDK is open source but FCM is a Google service, so disclose it.",
+    "install": "`npm i firebase`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 23,
+    "repo": "zpao/qrcode.react",
+    "tier": "Core",
+    "what": "React component that renders QR codes as SVG or canvas.",
+    "fit": "The admin screen renders the signed event QR for print, slides or the projector.",
+    "install": "`npm i qrcode.react`",
+    "reachable": true,
+    "inThisApp": "installed: qrcode.react"
+  },
+  {
+    "n": 24,
+    "repo": "soldair/node-qrcode",
+    "tier": "Add",
+    "what": "QR generator for Node and browser: PNG, SVG, data URL, terminal.",
+    "fit": "Batch-generates printable QR files for flyers, seat cards and banners, server-side if needed.",
+    "install": "`npm i qrcode`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 25,
+    "repo": "kozakdenys/qr-code-styling",
+    "tier": "Option",
+    "what": "Styled QR codes with logo, colours and dot shapes.",
+    "fit": "Branded TWB QR for banners. Keep error-correction level H when you add a logo.",
+    "install": "`npm i qr-code-styling`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 26,
+    "repo": "mebjas/html5-qrcode",
+    "tier": "Add",
+    "what": "Camera QR and barcode scanner for the browser.",
+    "fit": "The /scan page where a volunteer reads a visitor's own vCard QR (flow B).",
+    "install": "`npm i html5-qrcode`",
+    "reachable": true,
+    "inThisApp": "installed: html5-qrcode"
+  },
+  {
+    "n": 27,
+    "repo": "yudielcurbelo/react-qr-scanner",
+    "tier": "Option",
+    "what": "React scanner component using the native BarcodeDetector with a fallback.",
+    "fit": "React-friendly alternative to html5-qrcode for /scan.",
+    "install": "`npm i @yudiel/react-qr-scanner`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 28,
+    "repo": "zxing-js/library",
+    "tier": "Option",
+    "what": "TypeScript port of the ZXing barcode library.",
+    "fit": "Decodes a QR from an uploaded photo, such as a business card.",
+    "install": "`npm i @zxing/library`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 29,
+    "repo": "Sec-ant/zxing-wasm",
+    "tier": "Option",
+    "what": "ZXing-C++ compiled to WebAssembly; reads and writes codes.",
+    "fit": "Faster, more robust decoding of dense vCard QRs in poor light.",
+    "install": "`npm i zxing-wasm`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 30,
+    "repo": "enesser/vCards-js",
+    "tier": "Add",
+    "what": "Builds vCard (.vcf) strings.",
+    "fit": "Builds the visitor's vCard that goes to the CRM and the church's vCard the visitor saves to their phone. vCard 3.0 is also short enough to hand-roll if the library gives trouble on Workers.",
+    "install": "`npm i vcards-js`",
+    "reachable": true,
+    "inThisApp": "Hand-rolled vCard 3.0 builder in shared/connect.ts instead, as build.md allows."
+  },
+  {
+    "n": 31,
+    "repo": "twentyhq/twenty",
+    "tier": "Core",
+    "what": "Modern open-source CRM with custom objects, REST and GraphQL APIs, webhooks and workflows.",
+    "fit": "Recommended target CRM. The Worker upserts each consented visitor as a Person with source, first-visit date and consent flags; Twenty webhooks send changes back.",
+    "install": "self-host with Docker Compose (see repo docs)",
+    "reachable": true,
+    "inThisApp": "Used through its REST API from backend/crm.ts when CRM_BASE_URL and CRM_API_KEY are set."
+  },
+  {
+    "n": 32,
+    "repo": "ChurchCRM/CRM",
+    "tier": "Add",
+    "what": "Church management: people, families, groups, Sunday school, event check-in.",
+    "fit": "Church-native alternative. Maps straight onto families, groups and attendance. PHP and MySQL.",
+    "install": "Docker or PHP hosting (see repo docs)",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 33,
+    "repo": "SparkDevNetwork/Rock",
+    "tier": "Option",
+    "what": "Rock RMS: church relationship management with connection requests, groups and workflows.",
+    "fit": "Closest match to connection-ministry processes. Heavier (.NET, SQL Server, Windows/IIS) and under the Rock Community License, so check the terms.",
+    "install": "Windows/IIS installer (see rockrms.com)",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 34,
+    "repo": "civicrm/civicrm-core",
+    "tier": "Option",
+    "what": "Nonprofit CRM: contacts, events, memberships, mailings, case management.",
+    "fit": "Strong on events and follow-up 'cases'. Runs inside WordPress, Drupal, Backdrop or Standalone.",
+    "install": "via WordPress/Drupal or CiviCRM Standalone",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 35,
+    "repo": "monicahq/monica",
+    "tier": "Option",
+    "what": "Personal relationship manager: notes, reminders, life events.",
+    "fit": "A model for being known, not just seen. Suits a small-group leader's view of their people.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 36,
+    "repo": "espocrm/espocrm",
+    "tier": "Option",
+    "what": "Lightweight CRM with REST API, workflows and an entity manager.",
+    "fit": "PHP alternative to Twenty with a good API and role permissions.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 37,
+    "repo": "krayin/laravel-crm",
+    "tier": "Option",
+    "what": "Laravel CRM with a leads pipeline, web forms and email parsing.",
+    "fit": "Treats first-timers as a pipeline (new, contacted, coffee, group) on a Kanban board.",
+    "install": "`composer create-project krayin/laravel-crm`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 38,
+    "repo": "frappe/crm",
+    "tier": "Option",
+    "what": "Frappe CRM: leads, notes, tasks, calls, WhatsApp and Twilio integrations.",
+    "fit": "Task assignment for follow-ups, with call and WhatsApp hooks built in.",
+    "install": "`bench get-app crm`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 39,
+    "repo": "marmelab/atomic-crm",
+    "tier": "Option",
+    "what": "CRM built with react-admin and Supabase.",
+    "fit": "A React codebase to fork if you would rather own the CRM UI in the same stack.",
+    "install": "clone and follow the README",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 40,
+    "repo": "chatwoot/chatwoot",
+    "tier": "Option",
+    "what": "Omnichannel shared inbox: web chat, email, WhatsApp and more.",
+    "fit": "Volunteers reply to visitors from a shared inbox instead of personal phones, so conversations survive volunteer turnover.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 41,
+    "repo": "mautic/mautic",
+    "tier": "Option",
+    "what": "Marketing automation: segments, campaigns, email journeys.",
+    "fit": "Automates the first-30-days journey (day 1 welcome, day 7 coffee invite, day 21 group nudge), with content approved by a person.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 42,
+    "repo": "n8n-io/n8n",
+    "tier": "Add",
+    "what": "Workflow automation with hundreds of integrations and AI nodes.",
+    "fit": "No-code bridge from a Worker webhook to Twenty, ChurchCRM or Google Sheets, so non-developers can change routing. Fair-code (Sustainable Use License), not OSI open source.",
+    "install": "`npx n8n` or Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 43,
+    "repo": "activepieces/activepieces",
+    "tier": "Option",
+    "what": "Open-source (MIT core) automation builder with MCP support.",
+    "fit": "OSI-licensed alternative to n8n for the same QR-to-CRM bridge.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 44,
+    "repo": "inngest/inngest",
+    "tier": "Option",
+    "what": "Durable step functions with retries, waits and schedules.",
+    "fit": "Reliable multi-step follow-up: sync to CRM, draft with AI, wait for approval, remind if nobody follows up in 48 hours.",
+    "install": "`npm i inngest`; dev server `npx inngest-cli@latest dev`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 45,
+    "repo": "triggerdotdev/trigger.dev",
+    "tier": "Option",
+    "what": "Background jobs and AI tasks in TypeScript with retries and observability.",
+    "fit": "Long-running batch jobs such as re-matching all 500 demo members.",
+    "install": "`npx trigger.dev@latest init`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 46,
+    "repo": "nocodb/nocodb",
+    "tier": "Option",
+    "what": "Spreadsheet interface over SQL databases.",
+    "fit": "Gives welcome volunteers a familiar grid of visitors without you building admin screens.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 47,
+    "repo": "supabase/supabase",
+    "tier": "Option",
+    "what": "Postgres platform: auth, storage, realtime, pgvector.",
+    "fit": "For when you outgrow D1 or want realtime volunteer boards and vector search in one place.",
+    "install": "`npx supabase init`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 48,
+    "repo": "pocketbase/pocketbase",
+    "tier": "Option",
+    "what": "Single-binary backend: SQLite, auth, realtime, admin UI.",
+    "fit": "Self-hosted backend for a church with no cloud budget.",
+    "install": "download the binary from Releases",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 49,
+    "repo": "formbricks/formbricks",
+    "tier": "Option",
+    "what": "Open-source surveys and forms.",
+    "fit": "Post-visit 'how was your first Sunday?' pulse and a 30-day belonging survey to measure impact.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 50,
+    "repo": "vercel/ai",
+    "tier": "Core",
+    "what": "Provider-agnostic AI SDK for TypeScript: text, structured output, tool calls.",
+    "fit": "generateObject with a Zod schema returns group matches with reasons, and welcome drafts, from inside the Worker. Swap model providers without a rewrite.",
+    "install": "`npm i ai`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 51,
+    "repo": "anthropics/anthropic-sdk-typescript",
+    "tier": "Add",
+    "what": "Official TypeScript SDK for the Claude API.",
+    "fit": "Direct model access for match reasoning and warm message drafting. The key lives in a Worker secret.",
+    "install": "`npm i @anthropic-ai/sdk`",
+    "reachable": true,
+    "inThisApp": "Replaced by AppDeploy ai.generate (backend/ai.ts), so no API key is held by the app."
+  },
+  {
+    "n": 52,
+    "repo": "cloudflare/agents",
+    "tier": "Add",
+    "what": "Agents SDK for stateful agents on Workers and Durable Objects, with scheduling.",
+    "fit": "A follow-up agent per visitor that schedules check-ins and pauses for human approval, on the same platform as the starter.",
+    "install": "`npm i agents`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 53,
+    "repo": "mastra-ai/mastra",
+    "tier": "Option",
+    "what": "TypeScript agent framework: workflows, memory, evals, RAG.",
+    "fit": "Models match, draft and approve as an explicit workflow with evals built in.",
+    "install": "`npm create mastra@latest`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 54,
+    "repo": "langchain-ai/langchainjs",
+    "tier": "Option",
+    "what": "LLM application framework for JavaScript.",
+    "fit": "Retrieval over group descriptions and summaries of a visitor's own words.",
+    "install": "`npm i langchain`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 55,
+    "repo": "modelcontextprotocol/typescript-sdk",
+    "tier": "Option",
+    "what": "Build Model Context Protocol servers and clients.",
+    "fit": "Exposes read-only tools (list groups, who needs attention) so an AI assistant can query the system safely.",
+    "install": "`npm i @modelcontextprotocol/sdk`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 56,
+    "repo": "ollama/ollama",
+    "tier": "Option",
+    "what": "Run open models locally.",
+    "fit": "Privacy-first mode: matching and drafting on a church laptop, so visitor text never leaves the building. Also good for offline demos.",
+    "install": "installer from ollama.com",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 57,
+    "repo": "huggingface/transformers.js",
+    "tier": "Option",
+    "what": "Run Transformer models in the browser or Node.",
+    "fit": "Computes embeddings of 'what are you hoping to find?' on the device, without sending the text to a third party.",
+    "install": "`npm i @huggingface/transformers`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 58,
+    "repo": "promptfoo/promptfoo",
+    "tier": "Core",
+    "what": "Test and red-team LLM prompts with assertions.",
+    "fit": "Proves 'show three sample visitors and explain each match'. Regression tests check that drafts never invent facts, misquote scripture or leak care notes.",
+    "install": "`npx promptfoo@latest init`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 59,
+    "repo": "langfuse/langfuse",
+    "tier": "Add",
+    "what": "LLM observability: traces, prompt versions, evals, human scores.",
+    "fit": "Logs every AI suggestion with the volunteer's approve, edit or reject decision. That log is your evidence for 'how you checked it is right'.",
+    "install": "Docker; SDK `npm i langfuse`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 60,
+    "repo": "microsoft/presidio",
+    "tier": "Add",
+    "what": "Detects and anonymises PII in text.",
+    "fit": "Strips names, phone numbers and addresses before text reaches an LLM or a log, enforcing the 'care notes stay private' guardrail.",
+    "install": "`pip install presidio-analyzer presidio-anonymizer`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 61,
+    "repo": "krisk/Fuse",
+    "tier": "Core",
+    "what": "Lightweight fuzzy search in JavaScript.",
+    "fit": "Catches duplicates when the same visitor scans twice or a volunteer re-enters them, before a second CRM record is created.",
+    "install": "`npm i fuse.js`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 62,
+    "repo": "meilisearch/meilisearch",
+    "tier": "Add",
+    "what": "Typo-tolerant search engine.",
+    "fit": "Volunteers find 'Chidi from Lekki' instantly despite spelling variants of names.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 63,
+    "repo": "pgvector/pgvector",
+    "tier": "Option",
+    "what": "Vector similarity search inside Postgres.",
+    "fit": "Stores member and group embeddings for semantic matching once you move to Postgres or Supabase. Cloudflare Vectorize is the equivalent next to D1.",
+    "install": "`CREATE EXTENSION vector;` on Postgres",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 64,
+    "repo": "qdrant/qdrant",
+    "tier": "Option",
+    "what": "Vector database with payload filtering.",
+    "fit": "Semantic matching with hard filters such as area, life stage and meeting day.",
+    "install": "`docker run -p 6333:6333 qdrant/qdrant`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 65,
+    "repo": "ueberdosis/tiptap",
+    "tier": "Add",
+    "what": "Headless rich-text editor framework.",
+    "fit": "Volunteers edit the AI's welcome draft before sending. This is the human-review guardrail made visible.",
+    "install": "`npm i @tiptap/react @tiptap/pm @tiptap/starter-kit`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 66,
+    "repo": "resend/react-email",
+    "tier": "Add",
+    "what": "Build emails with React components.",
+    "fit": "Welcome and coffee-chat emails built from the same components as the PWA.",
+    "install": "`npm i react-email` (the old `@react-email/components` package is deprecated)",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 67,
+    "repo": "knadh/listmonk",
+    "tier": "Option",
+    "what": "Self-hosted newsletter and mailing-list manager.",
+    "fit": "An opt-in newcomers' newsletter without paid email tools.",
+    "install": "Docker or single binary",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 68,
+    "repo": "Leaflet/Leaflet",
+    "tier": "Option",
+    "what": "Mobile-friendly interactive maps.",
+    "fit": "Shows clusters of members near Ikoyi, Lekki or Yaba for rides, meals and support.",
+    "install": "`npm i leaflet`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 69,
+    "repo": "PaulLeCam/react-leaflet",
+    "tier": "Option",
+    "what": "React components for Leaflet.",
+    "fit": "Drop-in map component for the React PWA.",
+    "install": "`npm i react-leaflet`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 70,
+    "repo": "maplibre/maplibre-gl-js",
+    "tier": "Option",
+    "what": "WebGL vector maps.",
+    "fit": "Smoother vector maps as the map grows; works with open tiles and no paid token.",
+    "install": "`npm i maplibre-gl`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 71,
+    "repo": "uber/h3-js",
+    "tier": "Add",
+    "what": "Hexagonal geospatial index.",
+    "fit": "Privacy-preserving neighbourhoods: store an H3 cell instead of a home address, then match people in the same or adjacent cells.",
+    "install": "`npm i h3-js`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 72,
+    "repo": "calcom/cal.com",
+    "tier": "Add",
+    "what": "Open scheduling infrastructure.",
+    "fit": "The welcome message links to a coffee-chat booking with a host, embedded in the PWA.",
+    "install": "self-host, or embed with `npm i @calcom/embed-react`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 73,
+    "repo": "HiEventsDev/hi.events",
+    "tier": "Option",
+    "what": "Event management and ticketing with QR check-in.",
+    "fit": "Registration for a newcomers' lunch or discovery class, with check-in and attendee export to the CRM.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 74,
+    "repo": "pretix/pretix",
+    "tier": "Option",
+    "what": "Mature ticketing system with check-in apps.",
+    "fit": "Large events such as conferences and retreats, with offline check-in.",
+    "install": "Docker or pip",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 75,
+    "repo": "tailwindlabs/tailwindcss",
+    "tier": "Add",
+    "what": "Utility-first CSS framework.",
+    "fit": "Fast, consistent mobile-first UI.",
+    "install": "`npm i -D tailwindcss @tailwindcss/vite`",
+    "reachable": true,
+    "inThisApp": "installed: tailwindcss"
+  },
+  {
+    "n": 76,
+    "repo": "shadcn-ui/ui",
+    "tier": "Add",
+    "what": "Accessible React components you copy into your codebase.",
+    "fit": "Cards, dialogs, forms and data tables for the volunteer dashboard. You own the code.",
+    "install": "`npx shadcn@latest init`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 77,
+    "repo": "radix-ui/primitives",
+    "tier": "Option",
+    "what": "Unstyled, accessible UI primitives.",
+    "fit": "Keyboard and screen-reader support, which the starter's acceptance criteria require. shadcn/ui is built on these.",
+    "install": "`npm i radix-ui`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 78,
+    "repo": "react-hook-form/react-hook-form",
+    "tier": "Add",
+    "what": "Fast form state and validation for React.",
+    "fit": "The 30-second connect form, using the Zod resolver; light enough for low-end Android phones.",
+    "install": "`npm i react-hook-form @hookform/resolvers`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 79,
+    "repo": "TanStack/table",
+    "tier": "Add",
+    "what": "Headless table and datagrid logic.",
+    "fit": "Sortable, filterable 'needs attention this week' list across 500 members.",
+    "install": "`npm i @tanstack/react-table`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 80,
+    "repo": "recharts/recharts",
+    "tier": "Add",
+    "what": "Charting library for React.",
+    "fit": "Shows the team's week getting easier: time to first contact, follow-ups done, visitors returning.",
+    "install": "`npm i recharts`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 81,
+    "repo": "lucide-icons/lucide",
+    "tier": "Option",
+    "what": "Consistent open-source icon set.",
+    "fit": "Icons for the connect card, queue and dashboard.",
+    "install": "`npm i lucide-react`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 82,
+    "repo": "i18next/react-i18next",
+    "tier": "Option",
+    "what": "Internationalisation for React.",
+    "fit": "Welcome text in English plus Yoruba, Igbo, Hausa or Pidgin.",
+    "install": "`npm i react-i18next i18next`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 83,
+    "repo": "better-auth/better-auth",
+    "tier": "Add",
+    "what": "TypeScript auth framework: email OTP, passkeys, roles.",
+    "fit": "Volunteer and staff sign-in with roles (welcome volunteer, group leader, pastor). Visitors need no account. Check the adapter docs for D1.",
+    "install": "`npm i better-auth`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 84,
+    "repo": "faker-js/faker",
+    "tier": "Core",
+    "what": "Generates realistic fake data.",
+    "fit": "Creates the 500 fictional members for 'Push further' with Nigerian locales (`en_NG`, `yo_NG`), meeting the 'fictional data only' rule.",
+    "install": "`npm i -D @faker-js/faker`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 85,
+    "repo": "PostHog/posthog",
+    "tier": "Option",
+    "what": "Product analytics: funnels, feature flags, session replay.",
+    "fit": "Funnel from scan to submit to push opt-in to follow-up. Turn session replay off on forms with personal data.",
+    "install": "`npm i posthog-js`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 86,
+    "repo": "umami-software/umami",
+    "tier": "Option",
+    "what": "Privacy-focused, cookie-free web analytics.",
+    "fit": "A lighter way to count QR scans per service.",
+    "install": "Docker",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 87,
+    "repo": "getsentry/sentry-javascript",
+    "tier": "Option",
+    "what": "Error-monitoring SDKs, including Cloudflare Workers and React.",
+    "fit": "Catches failed CRM syncs and push errors in production. Scrub PII before sending.",
+    "install": "`npm i @sentry/cloudflare @sentry/react`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 88,
+    "repo": "microsoft/playwright",
+    "tier": "Core",
+    "what": "End-to-end browser testing and automation.",
+    "fit": "Automates the Sunday journey (register, match, draft, assign, attention list) on mobile viewports, including permission prompts.",
+    "install": "`npm i -D @playwright/test`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 89,
+    "repo": "dequelabs/axe-core",
+    "tier": "Add",
+    "what": "Accessibility testing engine.",
+    "fit": "Automated accessibility checks inside the Playwright suite.",
+    "install": "`npm i -D @axe-core/playwright`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 90,
+    "repo": "GoogleChrome/lighthouse",
+    "tier": "Add",
+    "what": "Audits performance, accessibility, best practices and SEO.",
+    "fit": "Evidence for the UX score. Lighthouse 12 dropped the PWA category, so check installability in Chrome DevTools > Application.",
+    "install": "`npx lighthouse <url>`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 91,
+    "repo": "testing-library/react-testing-library",
+    "tier": "Add",
+    "what": "Tests React components the way users use them.",
+    "fit": "Tests the connect form and its consent checkboxes.",
+    "install": "`npm i -D @testing-library/react`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 92,
+    "repo": "mswjs/msw",
+    "tier": "Add",
+    "what": "API mocking for browser and Node.",
+    "fit": "Simulates CRM and AI outages in tests and demos, and makes clear what is simulated.",
+    "install": "`npm i -D msw`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 93,
+    "repo": "github/spec-kit",
+    "tier": "Add",
+    "what": "Spec-driven development toolkit for AI coding agents (specify, plan, tasks, implement).",
+    "fit": "Drives stages 1 and 2 of the starter's Agentic SDLC: problem, then requirements.",
+    "install": "`uvx --from git+https://github.com/github/spec-kit.git specify init <name>`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 94,
+    "repo": "All-Hands-AI/OpenHands",
+    "tier": "Option",
+    "what": "Open-source AI software-engineering agent.",
+    "fit": "Stage 3: implement in small, reviewable changes while following AGENTS.md.",
+    "install": "Docker or CLI (see repo docs)",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 95,
+    "repo": "Aider-AI/aider",
+    "tier": "Option",
+    "what": "AI pair programming in the terminal; commits each change to git.",
+    "fit": "Small, recoverable commits, matching 'implement incrementally'.",
+    "install": "`python -m pip install aider-install && aider-install`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 96,
+    "repo": "biomejs/biome",
+    "tier": "Add",
+    "what": "Fast formatter and linter in one tool.",
+    "fit": "Keeps agent-written and human-written code consistent.",
+    "install": "`npm i -D @biomejs/biome`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 97,
+    "repo": "nektos/act",
+    "tier": "Option",
+    "what": "Runs GitHub Actions locally.",
+    "fit": "Tests the credential-free install, test and build CI that the starter README recommends, before you push.",
+    "install": "`brew install act` or the Releases page",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 98,
+    "repo": "renovatebot/renovate",
+    "tier": "Option",
+    "what": "Automated dependency-update pull requests.",
+    "fit": "The starter pins exact versions; Renovate keeps them current through reviewed PRs.",
+    "install": "GitHub App or `npx renovate`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 99,
+    "repo": "semgrep/semgrep",
+    "tier": "Add",
+    "what": "Fast static analysis for security bugs.",
+    "fit": "Catches injection, volunteer routes missing auth checks, and PII written to logs.",
+    "install": "`pip install semgrep`",
+    "reachable": true,
+    "inThisApp": "Not installed: optional or a later step (see tier)."
+  },
+  {
+    "n": 100,
+    "repo": "gitleaks/gitleaks",
+    "tier": "Core",
+    "what": "Scans git history for secrets.",
+    "fit": "Keeps the VAPID private key and the CRM and AI keys out of git, as AGENTS.md requires.",
+    "install": "`brew install gitleaks` or Docker",
+    "reachable": true,
+    "inThisApp": "Run before every push (see docs/test-results.md)."
+  }
+]

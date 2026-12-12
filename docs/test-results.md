@@ -1,0 +1,90 @@
+# Test results
+
+## C-G2 validation — 9 December 2026
+
+Validated the C-G2 implementation on macOS arm64 with Node 24.23.0, npm 11.20.0, Wrangler 4.172.1 and Cloudflare Vite plugin 1.72.1. The plugin is pinned to the Wrangler-compatible 1.x line.
+
+- `npm install` succeeded. In a separate clean copy, `npm ci`, all four Workers Vitest tests and the production-profile build passed. Tests applied the migration to isolated D1, read the seed, verified an updated row, and checked JSON 404 and unavailable responses.
+- `npm run db:migrate:local` applied the migration on a new local database. A second execution reported no pending migrations.
+- Chromium exercised `npm run dev` and `npm run preview` at 375 px and 1440 px. Both served the React shell and rendered the database message returned by the same-origin Hono API. The browser reached the main region with the keyboard skip link, and the mobile layout had no horizontal overflow.
+- A local CLI update appeared in both browser contexts after restarting development and when previewing the build. The seed value was restored after validation. Direct API navigation returned JSON 404 where expected, and a simulated API failure rendered the error status in the shell.
+- `npm run build` generated Wrangler binding types, passed strict TypeScript and bundled the Worker and assets. A local dry run passed. In the clean copy, `npm run deploy -- --dry-run` packaged the intended production Worker and synthetic D1 UUID. The checked-in placeholders blocked both the production deploy script and the remote migration script before either invoked Wrangler.
+- `npm audit --audit-level=low` reported zero known vulnerabilities. npm reported a transitive deprecation and install-script advisories. The local runtime checks passed.
+- Remote D1 provisioning and migration, public HTTPS deployment, two physical devices over the public URL and other operating systems remain unverified.
+
+## Connection Matters planning — 12 December 2026
+
+Documentation only. Added `build.md`, `build.pdf` and `proposed-schema.sql`, and updated the product specification, architecture and acceptance criteria. No code, migration or dependency changed, so the C-G2 results above still describe the running app. CM-1 to CM-14 are not yet implemented or validated.
+
+## QR connect flow — 12 December 2026
+
+Environment: Linux x86_64 container, Node 24.22.3 (one patch below the pinned 24.23.0; npm warned about `engines`), npm 11.19.1, Wrangler 4.172.1, Chromium through Playwright.
+
+Implemented CM-1 to CM-7 (QR connect, dedupe, token checks, CRM sync, volunteer scan). Added migration `0003_connection.sql`, dependencies `zod` 4.6.7, `qrcode.react` 4.2.0 and `html5-qrcode` 2.3.9.
+
+- `npm test`: 37 of 37 passed in three files. The original 4 starter tests still pass. `test/shared.test.ts` covers phone normalisation, validation, vCard building and escaping, and vCard 4.0 and MECARD parsing. `test/connect.test.ts` covers signed QR tokens (valid, tampered, other event, other key, expired), storing visitor, consents, attendance and vCard, merging a repeat scan without overwriting, the identical public reply for new and returning visitors, 400, 403 and 413 rejections, volunteer scans with verbal consent, the church vCard, admin access checks, QR issuance and event creation. It also covers Twenty sync against a mocked API: skipped with no CRM, create, update an existing person, failure, then a successful retry. The free-text answer never reached the vCard or the CRM request.
+- `npm run build`: types, strict TypeScript and the Vite and Worker bundle passed. `npm audit`: 0 vulnerabilities.
+- `npm run db:migrate:local` applied 0003 on the existing local database.
+- Browser check on `npm run dev` (desktop 1280 px for the volunteer, Pixel 7 emulation for the visitor): wrong access code refused; QR shown for the seeded event; visitor opened the QR link, empty submit showed three field errors that cleared as each field was fixed, submit showed the thank-you screen; church vCard downloaded; no horizontal overflow on mobile; tampered link refused; volunteer pasted a MECARD on `/scan`, the form prefilled and saved; both visitors listed on `/admin` with "No CRM set up". No page errors.
+
+Not verified: the printed QR decoded by a real phone camera; the live camera scanner on `/scan` (no camera in the container, the paste path was used); the Contact Picker button (Chrome on Android only); sync against a running Twenty instance, whose field names follow Twenty's documented Person object but were only tested against a mock; remote D1 and public deployment.
+
+## AI suggestions and BiblioX features — 12 December 2026
+
+Environment as above. Added migration `0004_suggestions.sql`, the dependency `@anthropic-ai/sdk` 1.20.0, `worker/ai.ts`, `shared/moderation.ts`, the `/review` page, `public/sw.js`, the manifest and icons.
+
+- `npm test`: 54 of 54 passed in five files. `test/suggest.test.ts` covers the three sample visitors (`test/fixtures/sample-visitors.json`), each with a reason for its match. It also covers redaction of numbers, emails and links; output checks; and the exact Claude request against a mocked API: model, structured-output schema, `effort: medium`, refusal fallbacks, and no last name, phone or email sent. It covers fallback to rules after an API error and after a refusal, the sensitive flag, approval by a named volunteer before any WhatsApp link appears, no link without contact consent, reject then suggest again, and the access-code check. `test/moderation.test.ts` covers evasions, no false positives on words such as "Hancock" and "Scunthorpe", a harm note kept away from Claude and marked sensitive, and refusal to approve an offensive message.
+- `npm run build`: passed. `npm run db:migrate:local` applied 0004.
+- Browser check on `npm run dev`: signed in, opened a visitor, asked for a suggestion, chose a group and approved it as "Bisi". The WhatsApp link appeared and the visitor list showed "Approved". No page errors.
+- Browser check on `vite preview` (production build): the service worker registered; the cache held only `/`, the manifest, the icon and hashed assets, with nothing under `/api/`. No page errors.
+
+Not verified: a live Claude call. No API key was used, and each call is billed, so the request shape was tested against a mock. Also not verified: installing the PWA on a real phone. The word list is English only and will miss things, so volunteers still read every note.
+
+## Handoff package — 12 December 2026
+
+Documentation only: added `HANDOFF.md`, `CLAUDE.md`, `docs/speech-languages.md` (review of two AfriSpeech repositories; nothing installed) and `docs/source/` (the scripts that generate `build.md` and `build.pdf`). `.gitignore` now keeps `.dev.vars.example` in Git. The code is unchanged and the results above still apply.
+
+## Interface redesign and handoff files — 12 December 2026
+
+Redesigned every screen to the rules in `docs/design.md`. Added the self-hosted font `@fontsource-variable/atkinson-hyperlegible-next` 5.3.1 (OFL). Removed the visitor's "reminders" checkbox until push exists. Added `scripts/e2e/journey.cjs`, `scripts/check-repos.sh`, `docs/brief/`, `docs/screenshots/` and `.claude/skills/`.
+
+- `npm test`: 54 of 54 passed. `npm run build`: passed.
+- `npm run e2e` against `npm run dev`, desktop 1280 px and Pixel 7, after clearing local test visitors: all 10 checks passed.
+  - a wrong access code is refused;
+  - the QR stand shows a signed link;
+  - an empty card shows what to fix, and focus moves to the first field;
+  - the thank-you badge appears;
+  - nothing scrolls sideways on the phone;
+  - a group is suggested with reasons;
+  - the WhatsApp link appears only after approval;
+  - a pasted MECARD fills the scan form;
+  - no page errors.
+- Print preview: only the QR stand prints.
+- Contrast: every text and control pairing in the palette meets WCAG AA. The placeholder grey was darkened to pass.
+- `bash scripts/check-repos.sh`: 100 of 100 repositories reachable.
+
+Not verified: a screen reader pass (VoiceOver or NVDA), a real phone, and the camera scanner.
+
+## Record future changes
+
+Record the revision, environment, commands, observations and outstanding checks. Use synthetic data in all demonstration evidence.
+
+## v0.6.0 on AppDeploy (12 December 2026)
+
+Checks actually run for the move from Cloudflare to AppDeploy:
+
+| Check | Result |
+|---|---|
+| `npm test` (Vitest: three sample visitors, AI answer parsing and fallback, prompt redaction, CRM mapping, QR tokens, word filter) | 37 passed |
+| `npm run typecheck` | No errors |
+| `npm run build:local` | Built |
+| AppDeploy deploy of `connection-matters-7iek5k` | Ready, no frontend or backend errors in the QA snapshot |
+| Live `GET /api/demo-status` | "The database is connected and ready." |
+| Live demo QR link, then `GET /api/events/:id` with its token | Event returned |
+| Live `GET /api/events/:id` with a forged token | 403, "This QR code is not valid…" |
+| Live `POST /api/connect` with a fictional visitor (Chidi, Lekki) | 201, `received` |
+| Live `POST /api/connect` with no name and no consent | 400 with both field errors |
+| Live `POST /api/admin/check` before `ADMIN_TOKEN` is set | 503, "The welcome desk is not set up yet…" |
+| `npm run check:repos` | 100 of 100 repositories reachable |
+
+Not yet run live: the volunteer desk (needs `ADMIN_TOKEN`), a real AI answer, a phone camera scan, a Twenty CRM.

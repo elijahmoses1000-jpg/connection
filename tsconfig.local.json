@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src",
+    "shared",
+    "backend",
+    "test",
+    "types"
+  ],
+  "exclude": [
+    "backend/realtime.ts",
+    "backend/realtime-subscribers.ts"
+  ]
+}

@@ -1,0 +1,71 @@
+# Handoff: Connection Matters
+
+Status on 12 December 2026, version 0.6.0 (moved from Cloudflare to AppDeploy; same features and rules as 0.5.0). Written so a new Claude Code session, or a new teammate, can carry on without the earlier conversation.
+
+## The project
+
+The TWB AI Hackathon 2026, Challenge 02, "Connection Matters", at The WaterBrook Church, Ikoyi, from 11 to 13 December 2026. Demo day is Sunday 13 December. The goal is that no first-time visitor stays a stranger. They scan a QR code and share their contact. A volunteer gets a suggested group and a welcome message, approves it, and follows up.
+
+Rules from the brief, which the code keeps:
+
+- A person reviews every recommendation and message before it is sent.
+- Show three sample visitors and explain each match (`test/fixtures/sample-visitors.json`).
+- Pastoral and care notes stay human and private.
+- Use fictional or consented data only. Say plainly what is real and what is simulated.
+
+## What is built and tested
+
+Live at https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`). Source on GitHub as `connection`; both hold the same files. 37 unit tests and the typecheck pass. Evidence is in `docs/test-results.md`.
+
+| Area | Where | Notes |
+|---|---|---|
+| QR connect card | `#/connect`, `POST /api/connect`, `shared/connect.ts`, `backend/qr-token.ts` | Signed, expiring QR links; consent first; Nigerian numbers to E.164; vCard 3.0; repeat visitors merged without overwriting. The home page links to the demo service's card so judges can try it |
+| Volunteer screens | `#/admin`, `#/scan`, `#/review` | Shared access code (`ADMIN_TOKEN` secret), checked on sign-in and on every request; event QR; visitor list; scan a visitor's vCard or MECARD QR |
+| CRM | `backend/crm.ts` | Twenty REST upsert, https only, 6-second timeout. Shows "No CRM set up" when no CRM is set |
+| AI suggestions | `backend/logic.ts`, `backend/index.ts` | AppDeploy `ai.generate`; labelled-line answer with an END marker so a cut-off answer is caught; only first name, area, life stage and redacted note are sent; rule-based fallback; named volunteer approves; WhatsApp link only after approval and contact consent |
+| Word filter (from BiblioX) | `shared/moderation.ts` | A note that may describe harm stays away from AI and is marked sensitive; offensive approved messages are refused |
+| Privacy page | `#/privacy` | Plain-language starting draft, linked from the card. Not legal advice; the church contact for requests is still to confirm |
+| Installable app | `public/sw.js`, `public/manifest.webmanifest` | Caches the app shell only, never the API |
+
+## Not built yet
+
+Listed in priority order; IDs are from `docs/acceptance-criteria.md`.
+
+1. **CM-4 offline outbox.** Keep a connect card in IndexedDB when there is no signal, and send it later.
+2. **CM-10 and CM-11 push notifications.** When built, add the "send me reminders" consent back to the visitor card (it was removed so nobody consents to something that does not exist). Needs VAPID keys, a subscribe route, and `push` and `notificationclick` handlers in `public/sw.js`. The design is in `docs/build.md`, section 4.
+3. **Follow-ups and CM-12 "needs attention" list**, with a weekly Cron Trigger.
+4. **CM-14** Gitleaks and Semgrep in CI.
+5. Rate limiting on `/api/connect`, and per-volunteer sign-in in place of the shared code.
+6. Optional: Yoruba, Hausa and Igbo audio for the welcome card. See `docs/speech-languages.md`.
+
+## Not verified
+
+- **The welcome desk on the live app until `ADMIN_TOKEN` is set** in AppDeploy. The desk flow (suggest, approve, WhatsApp link) is covered by unit tests of the same logic, not yet by a live run.
+- **A live AI answer.** The parser and fallback are tested with mocked answers.
+- **A real phone.** No real phone camera scan, no Contact Picker (Chrome on Android only), and no PWA install on a phone.
+- **A live Twenty CRM.** Tests use the field mapping only.
+
+## Decisions already made
+
+- **AppDeploy hosting** (v0.6.0) in place of the starter's Cloudflare Worker and D1, at the user's request. Routes and rules are unchanged; the Cloudflare version is v0.5.0 in the handoff zip.
+- **Twenty is the CRM.**
+- **WhatsApp:** the volunteer sends the message through a `wa.me` link; there is no automatic sending.
+- **Data sent to the AI:** only the first name, area, life stage and the redacted note.
+- **BiblioX:** only the word filter and the PWA shell were reused. Its AI counsellor, Bible reading, hubs, sprints and translations were left out on purpose (see `docs/architecture.md`).
+- **AfriSpeech:** `africa-tts` is a later option as pre-recorded audio. `afrispeech-selector` is reference only (see `docs/speech-languages.md`).
+
+## Files worth knowing
+
+- `docs/build.md` and `docs/build.pdf` hold the full plan and the 100 open-source repositories. To regenerate both after editing `docs/source/repos.py` or `build.py`, run `bash docs/source/render.sh`. It needs Python 3, pandoc and Playwright.
+- `docs/proposed-schema.sql` is the full data design. The migrations implement part of it.
+- `docs/brief/Connection_TWB_Hackathon.pdf` is the original hackathon brief.
+- `docs/design.md` holds the interface rules. `.claude/skills/` holds two design skills that Claude Code loads automatically.
+- `scripts/check-repos.mjs` (`npm run check:repos`) checks that the 100 repositories in build.md still exist and writes `docs/repositories.json`: each one with its tier, install command and how this app uses it.
+
+## Setting up in a new account
+
+1. Clone `connection` and open it in Claude Code. It reads `CLAUDE.md` automatically.
+2. Run `npm install`, `npm test` and `npm run typecheck`.
+3. To deploy elsewhere on AppDeploy, create an app from the react-vite template with these files, then set `ADMIN_TOKEN` (and optionally `QR_SIGNING_KEY`, `CRM_BASE_URL`, `CRM_API_KEY`) as secrets.
+
+No secrets, API keys or personal details are in this repository.
