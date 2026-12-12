@@ -203,7 +203,7 @@ export function ConnectPage() {
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.status === 0) {
-        queueCard(payload);
+        void queueCard(payload);
         setDone({ name: v.firstName.trim(), offline: true });
       } else {
         setErrors(apiErr.fields);

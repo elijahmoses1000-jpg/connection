@@ -28,6 +28,7 @@ import {
 } from '../ui';
 import { deskError } from './Shell';
 import { TouchPanel } from './Touch';
+import { PersonGroups } from './PersonGroups';
 import { PersonRecords } from './PersonRecords';
 import type { Touchpoint } from '../ui';
 import type { CycleWindow } from '../../shared/people';
@@ -67,7 +68,12 @@ interface Detail {
     feedback: string | null;
     pastoralHidden?: boolean;
     optedOut?: boolean;
+    memberSince?: string | null;
+    possibleMatch?: { id: string; name: string } | null;
   };
+  groups: { id: string; name: string }[];
+  groupHistory: { groupId: string; groupName: string; joinedAt: string; leftAt: string | null }[];
+  role: string | null;
   touchpoints: Touchpoint[];
   attendance?: { id: string; serviceDate: string; kind: 'midweek' | 'sunday'; method: 'desk_checkin' | 'event_qr'; by: string | null }[];
   openWindow: CycleWindow;
@@ -712,6 +718,14 @@ export function PersonPage() {
         </div>
       </header>
 
+      {p.possibleMatch && (
+        <p className="notice warn" role="status" style={{ marginBottom: '1rem' }}>
+          This record shares a phone number or email with{' '}
+          <a href={`#/person?id=${encodeURIComponent(p.possibleMatch.id)}`}>{p.possibleMatch.name}</a> under a different first name. It was not merged.
+          Check both, then merge on the <a href="#/records">Records</a> page if they are one person.
+        </p>
+      )}
+
       <div className="journey" role="group" aria-label="Where they are in the first 30 days">
         {STAGES.map((s, i) => (
           <button
@@ -817,7 +831,7 @@ export function PersonPage() {
               {p.kind === 'visitor' && (
                 <>
                   <dt>Membership</dt>
-                  <dd>{p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
+                  <dd>{p.memberSince ? `Member since ${p.memberSince}` : p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
                   <dt>Registered</dt>
                   <dd>{p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
                 </>
@@ -863,6 +877,7 @@ export function PersonPage() {
               </p>
             )}
           </section>
+          <PersonGroups d={d} reload={reload} />
         </div>
 
         <div className="stack" style={{ '--gap': '1.25rem' } as CSSProperties}>

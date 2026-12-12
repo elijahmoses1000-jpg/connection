@@ -10,9 +10,12 @@ interface GroupRow {
   official: boolean;
   area: string | null;
   meets: string;
-  leader: string;
+  leader: string | null;
   description: string;
   members: number;
+  capacity: number | null;
+  spaces: number | null;
+  open: boolean;
   quiet: number;
   joining: number;
 }
@@ -24,6 +27,8 @@ const KIND = {
   prayer: 'Prayer',
   neighbourhood: 'Neighbourhood circle',
 };
+
+export const KIND_LABEL = KIND;
 
 export function GroupsPage() {
   const [groups, setGroups] = useState<GroupRow[] | null>(null);
@@ -58,7 +63,9 @@ export function GroupsPage() {
           {groups.map(g => (
             <article className="group" key={g.id}>
               <div className="spread">
-                <h2>{g.name}</h2>
+                <h2>
+                  <a href={`#/group?id=${encodeURIComponent(g.id)}`}>{g.name}</a>
+                </h2>
                 <span className={g.official ? 'pill accent' : 'pill warn'}>
                   {KIND[g.kind]}
                   {g.official ? '' : ', proposed'}
@@ -80,7 +87,16 @@ export function GroupsPage() {
                     <strong>{g.quiet}</strong> gone quiet
                   </span>
                 )}
+                {g.capacity !== null && (
+                  <span>
+                    <strong>{g.spaces}</strong> of {g.capacity} places free
+                  </span>
+                )}
+                {!g.open && <span className="pill warn">Not taking members</span>}
               </p>
+              <a className="btn small" href={`#/group?id=${encodeURIComponent(g.id)}`}>
+                Roster and attendance
+              </a>
             </article>
           ))}
         </div>

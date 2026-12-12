@@ -1,5 +1,21 @@
 # Handoff: Connection Matters
 
+## v1.6.0 (12 December 2026): roles, groups as records, membership, settings, 3D map
+
+- **Team and settings** (`#/team`): five roles (lead, pastor, Red Carpet specialist, group leader, leadership viewer). The lead assigns them; the server reads them on every request (`backend/team.ts`, `team_roles`). Viewers can read the desk but every write is refused. The lead cannot change their own role and one lead always remains. Desk settings: touches per wave (default 3), weeks away before "gone quiet" (3), months before a record is offered for review (18).
+- **Groups as records** (`#/group?id=`): leader, meeting time, capacity, open or closed; several groups per person with join, leave and move history; group meetings with who came (`backend/groups.ts`). Coming to a group meeting moves a newcomer to Integrated; being added to a roster does not.
+- **Membership**: the lead or pastor records "member since" on the same record (`PersonGroups.tsx`); nothing is lost.
+- **Identity review**: same phone or email with a different first name makes a new record flagged for review instead of merging (`backend/identity.ts`).
+- **Retention review** on Records, and a weekly `housekeeping` cron for spent rate counters and old claim leases. Nothing about a person is deleted automatically.
+- **Desk reminders**: team members can turn on reminders on their phone (Team page). Monday and Saturday mornings, if people wait in the rotation, they get "N people to call today". Never a name.
+- **Background Sync**: offline welcome cards now wait in IndexedDB and the service worker sends them when the phone is back online (Chrome, Edge); other browsers send on next open as before. Cache v5.
+- **3D neighbourhood map** (three.js, `src/three/CityMap.tsx`) on the command centre (counts) and the public Communities page (names only).
+- **CI** (`.github/workflows/ci.yml`): typecheck, tests, both builds, Gitleaks, Semgrep.
+
+Not verified in v1.6: role changes, group attendance and reminders against the live database with real PINs; Background Sync and reminders on a physical phone; the first GitHub Actions run. Known: `npm audit` reports `image-size` (via `pptxgenjs`, used only to build report files in the browser); the only fix downgrades pptxgenjs, so it is left and noted.
+
+Decisions: no Next.js or Vue rewrite (the master prompt says keep working infrastructure; AppDeploy builds React + Vite). See `docs/IMPLEMENTATION_PLAN.md` section 7.
+
 ## v1.5.0 (12 December 2026): command centre, audit trail, Vercel
 
 - **Command centre** (`#/crm`, Leadership menu): the follow-up measured from live records. Time to first contact (median), first touch within 36 hours, people not contacted after 72 hours, attempted against successful touches, dated-cycle completion against the 3-touch target, a card-to-community flow (registered, contacted, spoke, promised, came back, integrated), waves by people not calls, outcomes, channels, the team, neighbourhoods, a 12-week trend, a 30-day, 90-day or all-time range, CSV export, and every definition on the page. A promise on a call is never counted as a visit. Logic: `backend/crm-metrics.ts` (pure, tested in `test/crm-metrics.test.ts`); route `POST /api/admin/crm-metrics`; page `src/desk/Crm.tsx`; styles `src/styles-crm.css`.

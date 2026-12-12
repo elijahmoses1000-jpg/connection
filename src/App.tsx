@@ -1,3 +1,5 @@
+import { TeamPage } from './desk/Team';
+import { GroupPage } from './desk/Group';
 import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react';
 import { currentRoute } from './api';
 import { DemoPage } from './desk/Demo';
@@ -59,6 +61,8 @@ const DESK: Record<string, () => ReactElement> = {
   retention: () => <RetentionPage />,
   crm: () => <CrmPage />,
   audit: () => <AuditPage />,
+  team: () => <TeamPage />,
+  group: () => <GroupPage />,
 };
 
 function route(path: string) {
@@ -69,7 +73,7 @@ function route(path: string) {
   if (MEMBER[path]) return <MemberShell current={path}>{MEMBER[path]()}</MemberShell>;
   const key = path === 'admin' ? 'desk' : path;
   const page = DESK[key];
-  if (page) return <DeskShell current={key === 'person' ? 'people' : key}>{page()}</DeskShell>;
+  if (page) return <DeskShell current={key === 'person' ? 'people' : key === 'group' ? 'groups' : key}>{page()}</DeskShell>;
   return <HomePage />;
 }
 

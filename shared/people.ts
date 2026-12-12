@@ -339,12 +339,13 @@ export interface Pattern {
 }
 
 /** Someone who came regularly and then stopped. A person would only spot this by reading every register. */
-export function attendancePattern(attended: boolean[]): Pattern {
+/** `quietAfter`: weeks away before someone counts as gone quiet (a desk setting since v1.6, default 3). */
+export function attendancePattern(attended: boolean[], quietAfter = 3): Pattern {
   let missed = 0;
   for (let i = attended.length - 1; i >= 0 && !attended[i]; i--) missed++;
   const window = attended.slice(Math.max(0, attended.length - missed - 8), attended.length - missed);
   const before = window.filter(Boolean).length;
-  const quiet = missed >= 3 && before >= 5;
+  const quiet = missed >= quietAfter && before >= 5;
   return {
     quiet,
     missed,

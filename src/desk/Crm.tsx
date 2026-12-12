@@ -1,9 +1,12 @@
 import { DownloadSimple } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { api, downloadCsv } from '../api';
 import { Skeleton } from '../ui';
 import { Bars } from './Leaders';
 import { deskError } from './Shell';
+
+// three.js loads only when the command centre opens, so the rest of the desk stays light.
+const CityMap = lazy(() => import('../three/CityMap'));
 
 type Range = '30d' | '90d' | 'all';
 
@@ -149,6 +152,7 @@ function TouchTrend({ trend }: { trend: Metrics['trend'] }) {
 export function CrmPage() {
   const [range, setRange] = useState<Range>('90d');
   const [m, setM] = useState<Metrics | null>(null);
+  const mapAreas = useMemo(() => (m ? m.areas.map(a => ({ area: a.area, count: a.count })) : []), [m]);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -359,6 +363,20 @@ export function CrmPage() {
               rows={m.areas.map(a => [`${a.area} (${a.reached} spoke)`, a.count])}
             />
           </div>
+
+          <section className="panel" aria-labelledby="map-title" style={{ marginTop: '1.25rem' }}>
+            <div className="spread">
+              <h2 id="map-title">Where first-timers come from</h2>
+              <span className="small muted">Drag to turn it</span>
+            </div>
+            <p className="small muted">
+              Each pillar is a neighbourhood: taller means more first-timers in the range, and the light runs home to the church.
+              A diagram from neighbourhood centres, not a street map. The same numbers are in the Neighbourhoods chart.
+            </p>
+            <Suspense fallback={<div className="city-map city-map-fallback">Loading the map</div>}>
+              <CityMap areas={mapAreas} label={`Map of first-timers by neighbourhood: ${m.areas.map(a => `${a.area} ${a.count}`).join(', ')}`} />
+            </Suspense>
+          </section>
 
           <section className="panel definitions" aria-labelledby="defs-title" style={{ marginTop: '1.25rem' }}>
             <h2 id="defs-title">How these are counted</h2>
