@@ -12,6 +12,8 @@
 - **3D neighbourhood map** (three.js, `src/three/CityMap.tsx`) on the command centre (counts) and the public Communities page (names only).
 - **CI** (`.github/workflows/ci.yml`): typecheck, tests, both builds, Gitleaks, Semgrep.
 
+Deployed: AppDeploy snapshots 1797114848468 (backend) and 1797115105437 (frontend), both ready with no QA errors; Vercel production `dpl_2F5VYtUQoQ4HTT3tXvGq6X8Qqzfk` from branch commit 6b5ecf9 (https://connection-sepia.vercel.app; `/api/push/latest` and the v5 service worker checked through it). The branch is not merged into main yet. A source ZIP can be rebuilt with `git archive --format=zip --prefix=connection-matters-v1.6.0/ -o exports/connection-matters-v1.6.0.zip HEAD` (exports/ is ignored).
+
 Not verified in v1.6: role changes, group attendance and reminders against the live database with real PINs; Background Sync and reminders on a physical phone; the first GitHub Actions run. Known: `npm audit` reports `image-size` (via `pptxgenjs`, used only to build report files in the browser); the only fix downgrades pptxgenjs, so it is left and noted.
 
 Decisions: no Next.js or Vue rewrite (the master prompt says keep working infrastructure; AppDeploy builds React + Vite). See `docs/IMPLEMENTATION_PLAN.md` section 7.
