@@ -106,7 +106,7 @@ export function ConnectPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ name: string; offline: boolean } | null>(null);
+  const [done, setDone] = useState<{ name: string; offline: boolean; member?: { id: string; token: string } } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const picker = contactPicker();
 
@@ -197,8 +197,8 @@ export function ConnectPage() {
     };
     setBusy(true);
     try {
-      const result = await api<{ firstName: string }>('/api/connect', { method: 'POST', body: payload });
-      setDone({ name: result.firstName, offline: false });
+      const result = await api<{ firstName: string; member?: { id: string; token: string } }>('/api/connect', { method: 'POST', body: payload });
+      setDone({ name: result.firstName, offline: false, member: result.member });
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.status === 0) {
@@ -264,6 +264,21 @@ export function ConnectPage() {
             <p className="notice info" role="status" style={{ marginTop: '1.25rem' }}>
               <CloudArrowUp size={18} />
               Your card is saved on this phone. It will send by itself as soon as you are back online.
+            </p>
+          )}
+          {done.member && (
+            <a
+              className="btn primary big block"
+              style={{ marginTop: '1.5rem' }}
+              href={`#/app?m=${encodeURIComponent(done.member.id)}&k=${encodeURIComponent(done.member.token)}`}
+            >
+              Open your TWB app
+            </a>
+          )}
+          {done.member && (
+            <p className="small muted" style={{ marginTop: '0.5rem' }}>
+              Find hubs for what you love, ask CareX anything, and see who from TWB lives near you. Bookmark it or add it to
+              your home screen.
             </p>
           )}
           <h2 style={{ marginTop: '2rem' }}>What happens next</h2>

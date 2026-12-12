@@ -1,10 +1,13 @@
-import { ArrowRight, CalendarCheck, HandHeart, Handshake, Phone, UsersThree } from '@phosphor-icons/react';
+import { ArrowRight, CalendarCheck, ChartLineUp, HandHeart, Handshake, Phone, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { api, connectUrl } from '../api';
 
 const HONEST: [string, string, string][] = [
   ['QR welcome card, storage, vCard', 'Real', 'Visitors scan, fill in the card and are saved to the database with their consent.'],
   ['Group suggestions and messages', 'Real AI', 'AppDeploy AI reads their own words. A named volunteer approves every message.'],
+  ['Member app, hubs and CareX', 'Real', 'Each first-timer gets their own app link: hubs for what they love, CareX to answer questions, a pastor on request.'],
+  ['Neighbourhood map', 'Real', 'Counts and opted-in first names per neighbourhood. Exact locations never leave the phone.'],
+  ['Insights and growth report', 'Real', 'Analytics for leaders, and a report drafted from counts only, as PowerPoint, Word or PDF.'],
   ['Rotation waves and touchpoints', 'Real', 'Mon-Tue and Sat-Sun waves, 3 touchpoints each, 15-minute claim locks and handoff notes.'],
   ['Red Carpet lounge assist', 'Real', 'Specialists register guests in the lounge and send a WhatsApp welcome from their own phone.'],
   ['Follow-ups and the weekly list', 'Real', 'Assigned, tracked and closed by volunteers on the welcome desk.'],
@@ -51,17 +54,29 @@ export function HomePage() {
               First-timers at The WaterBrook Church say hello with a QR code. The Red Carpet team gets a calm weekly
               list of who to call, and AI help that a person always checks.
             </p>
-            <div className="row">
-              <a className="btn primary big" href="#/desk">
-                Open the welcome desk
-                <ArrowRight size={18} weight="bold" />
+            <div className="doors">
+              <a className="door members" href="#/app">
+                <UsersThree size={28} weight="duotone" color="var(--accent)" />
+                <strong>I'm part of TWB</strong>
+                <span className="muted">Your hubs, CareX, today's word and who lives near you.</span>
+                <span className="small">
+                  Open the member app <ArrowRight size={14} weight="bold" />
+                </span>
               </a>
-              {demoLink && (
-                <a className="btn big" href={demoLink}>
-                  Try the visitor card
-                </a>
-              )}
+              <a className="door" href="#/desk">
+                <ChartLineUp size={28} weight="duotone" color="var(--accent)" />
+                <strong>Church team</strong>
+                <span className="muted">Red Carpet desk, rotation, lounge assist, insights and the growth report.</span>
+                <span className="small">
+                  Open the desk <ArrowRight size={14} weight="bold" />
+                </span>
+              </a>
             </div>
+            {demoLink && (
+              <a className="btn big" href={demoLink}>
+                Try the first-timer card
+              </a>
+            )}
           </div>
 
           <div className="journey-card">

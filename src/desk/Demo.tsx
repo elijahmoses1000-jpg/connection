@@ -1,4 +1,5 @@
 import { Check, UsersThree } from '@phosphor-icons/react';
+import { startTour } from '../Tour';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { api, connectUrl } from '../api';
 import { Skeleton, type PersonRow } from '../ui';
@@ -140,6 +141,14 @@ export function DemoPage() {
         <div>
           <h1>Sunday demo</h1>
           <p>The five things the brief asks to show, in order, on fictional data.</p>
+        </div>
+        <div className="row">
+          <button type="button" className="btn quiet" onClick={() => startTour('desk')}>
+            Take the tour
+          </button>
+          <a className="btn" href="#/app">
+            Open the member app
+          </a>
         </div>
       </header>
       {error && (

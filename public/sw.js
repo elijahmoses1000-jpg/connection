@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
  * Caches only the app shell so the volunteer screens open on a weak signal.
  * Nothing under /api/ is ever cached: visitor details stay on the server. */
-const VERSION = 'connection-v1';
+const VERSION = 'connection-v2';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {
@@ -66,6 +66,37 @@ self.addEventListener('fetch', event => {
         })
         .catch(() => hit || Response.error());
       return hit || network;
+    })
+  );
+});
+
+/* Push (v1.0): the server sends an empty push, so nothing personal passes through the push service.
+ * The notification text is fixed here, and a tap opens the member app. */
+self.addEventListener('push', event => {
+  event.waitUntil(
+    self.registration.showNotification('Your Daily Dose is ready', {
+      body: 'A short word for you today, from your TWB family. You are made for more.',
+      icon: '/icon.svg',
+      badge: '/icon.svg',
+      tag: 'daily-dose',
+      renotify: false,
+      data: { url: '/#/app' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/#/app';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const client of list) {
+        if ('focus' in client) {
+          client.navigate(url).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
     })
   );
 });

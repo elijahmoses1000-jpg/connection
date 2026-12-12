@@ -1,18 +1,22 @@
 {
-  "name": "Connection Matters",
-  "short_name": "Connect",
-  "description": "Welcome first-time visitors and help volunteers follow up.",
-  "start_url": "/#/desk",
+  "name": "TWB Connect",
+  "short_name": "TWB",
+  "description": "Your place at The WaterBrook Church: a Daily Dose, hubs, CareX and the people near you. The Red Carpet desk for the welcome team.",
+  "id": "/",
+  "start_url": "/#/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f6f4",
+  "orientation": "any",
+  "background_color": "#fbf7f0",
   "theme_color": "#1d5a46",
+  "categories": ["lifestyle", "social"],
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "This week", "url": "/#/desk" },
-    { "name": "Scan a contact", "url": "/#/scan" }
+    { "name": "Daily Dose", "url": "/#/app" },
+    { "name": "Hubs", "url": "/#/app/hubs" },
+    { "name": "Red Carpet desk", "url": "/#/desk" }
   ]
 }

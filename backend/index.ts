@@ -26,7 +26,12 @@ import {
   type TouchOutcome,
 } from '../shared/people';
 import { syncVisitor, type CrmConfig } from './crm';
-import { checkinFor, suggestFor, type Match } from './logic';
+import { checkinFor, suggestFor, ruleSuggestion, type Match } from './logic';
+import { askCarex, checkPost, dailyDose, draftReport, fetchVerse, type Dose, type HubInfo, type ReportDraft } from './carex';
+import { AREA_CENTRES, LANGUAGES, MOODS, languageName, verseFor, weekStreak } from '../shared/member';
+import { LOCK_AFTER, LOCK_MS, PIN_RULE, checkPin, hashPin, phoneHash } from './auth';
+import { generateVapid, isPushEndpoint, sendPush, type VapidKeys } from './push';
+import { normalizePhone } from '../shared/connect';
 import { cryptoApi as crypto, safeEqual, signQrToken, verifyQrToken } from './qr-token';
 
 const CHURCH = 'The WaterBrook Church';
@@ -201,6 +206,75 @@ interface ClaimRec {
   id: string; // the person id
   by: string;
   expiresAt: string;
+}
+
+/**
+ * A member app profile. Its own id, not the visitor record's, so a link never opens someone else's details:
+ * it holds only what was typed on the card that created it. personId links it to the desk record privately.
+ */
+interface MemberProfileRec {
+  id: string;
+  personId: string | null;
+  firstName: string;
+  area: string | null;
+  gender: string | null;
+  maritalStatus: string | null;
+  profession: string | null;
+  interests: string[];
+  hubs: string[];
+  language: string;
+  mapVisible: boolean;
+  weeks: string[]; // Mondays of weeks the app was opened
+  pastorAskedAt: string | null;
+  demo: boolean;
+  createdAt: string;
+  /** Keyed hash of the phone number, for sign-in. The number itself is not kept here. */
+  phoneHash?: string | null;
+  pinHash?: string | null;
+  failedPins?: number;
+  lockedUntil?: string | null;
+  inviteCode?: string;
+  invitedBy?: string | null;
+}
+
+interface PushSubRec {
+  id: string; // hash of the endpoint
+  memberId: string;
+  endpoint: string;
+  createdAt: string;
+}
+
+interface PostRec {
+  id: string;
+  hubId: string;
+  memberId: string;
+  firstName: string;
+  text: string;
+  status: 'published' | 'held';
+  category: string;
+  createdAt: string;
+}
+
+/** Counts only: what was used, never what was said. Feeds the leaders' analytics. */
+interface UsageRec {
+  id: string;
+  kind:
+    | 'app_open'
+    | 'carex'
+    | 'post'
+    | 'hub_join'
+    | 'map_on'
+    | 'pastor_ask'
+    | 'report'
+    | 'signup'
+    | 'signin'
+    | 'dose'
+    | 'share'
+    | 'invite_open'
+    | 'push_on'
+    | 'push_sent';
+  hubId: string | null;
+  day: string;
 }
 
 interface ActivityRec {
@@ -1007,6 +1081,351 @@ const aiCall = async (system: string, prompt: string) => {
 
 // ---------- Routes ----------
 
+// ---------- Member app (v0.9) ----------
+
+const MEMBER_LINK_DAYS = 365;
+const APP_URL = 'https://connection-matters-7iek5k.v2.appdeploy.ai/';
+
+async function memberToken(memberId: string): Promise<string> {
+  return signQrToken(await qrKey(), `member:${memberId}`, new Date(Date.now() + MEMBER_LINK_DAYS * 86400000));
+}
+
+async function newMemberProfile(
+  data: Pick<ConnectData, 'firstName' | 'area' | 'gender' | 'maritalStatus' | 'profession' | 'interests'> & {
+    phoneE164?: string | null;
+  },
+  personId: string | null,
+  demo = false,
+  extra: { pinHash?: string; invitedBy?: string | null } = {}
+): Promise<{ id: string; token: string }> {
+  const rec: MemberProfileRec = {
+    phoneHash: data.phoneE164 ? await phoneHash(await qrKey(), data.phoneE164) : null,
+    pinHash: extra.pinHash ?? null,
+    failedPins: 0,
+    lockedUntil: null,
+    inviteCode: crypto.randomUUID().replace(/-/g, '').slice(0, 8),
+    invitedBy: extra.invitedBy ?? null,
+    id: crypto.randomUUID(),
+    personId,
+    firstName: data.firstName,
+    area: data.area ?? null,
+    gender: data.gender ?? null,
+    maritalStatus: data.maritalStatus ?? null,
+    profession: data.profession ?? null,
+    interests: (data.interests ?? []).filter(id => GROUPS.some(g => g.id === id)),
+    hubs: ['red-carpet'],
+    language: 'en',
+    mapVisible: false,
+    weeks: [],
+    pastorAskedAt: null,
+    demo,
+    createdAt: now(),
+  };
+  await insert('member_profiles', rec);
+  return { id: rec.id, token: await memberToken(rec.id) };
+}
+
+/** Checks the member link from the body: { memberId, token }. */
+async function memberFrom(ctx: RouterContext): Promise<Stored<MemberProfileRec> | null> {
+  const body = (ctx.body ?? {}) as { memberId?: unknown; token?: unknown };
+  if (typeof body.memberId !== 'string' || typeof body.token !== 'string' || body.memberId.length > 64) return null;
+  const check = await verifyQrToken(await qrKey(), `member:${body.memberId}`, body.token);
+  if (check !== 'valid') return null;
+  const all = await listAll<MemberProfileRec>('member_profiles');
+  return all.find(m => m.id === body.memberId) ?? null;
+}
+
+function requireMember(handler: (ctx: RouterContext, m: Stored<MemberProfileRec>) => Promise<ReturnType<typeof json>>) {
+  return async (ctx: RouterContext) => {
+    const m = await memberFrom(ctx);
+    if (!m) return json({ error: 'This link has expired or is not valid. Ask the Red Carpet team for a new one.' }, 401);
+    return handler(ctx, m);
+  };
+}
+
+async function usage(kind: UsageRec['kind'], hubId: string | null = null) {
+  try {
+    await insert<UsageRec>('usage', { id: crypto.randomUUID(), kind, hubId, day: lagosToday() });
+  } catch {
+    // Counting never blocks the member.
+  }
+}
+
+const hubInfo = (g: (typeof GROUPS)[number]): HubInfo => ({
+  id: g.id,
+  name: g.name,
+  kind: g.kind,
+  meets: g.meets,
+  description: g.description,
+  official: g.official,
+});
+
+/** The next service from now, in Lagos time: Sunday 10:00 or Wednesday 18:30. */
+function nextService(): { name: string; at: string } {
+  const lagos = new Date(Date.now() + 3600000); // UTC+1
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(lagos);
+    d.setUTCDate(d.getUTCDate() + i);
+    const day = d.getUTCDay();
+    const slot = day === 0 ? { h: 10, m: 0, name: 'Sunday Celebration Service' } : day === 3 ? { h: 18, m: 30, name: 'Midweek Prayer Service' } : null;
+    if (!slot) continue;
+    const at = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), slot.h - 1, slot.m));
+    if (at.getTime() > Date.now()) return { name: slot.name, at: at.toISOString() };
+  }
+  return { name: 'Sunday Celebration Service', at: now() };
+}
+
+async function todaysVerse(): Promise<{ reference: string; text: string } | null> {
+  const reference = verseFor(lagosToday());
+  const cache = await listAll<{ id: string; text: string; reference: string }>('verses', 1);
+  const hit = cache.find(v => v.id === reference);
+  if (hit) return { reference: hit.reference, text: hit.text };
+  const fresh = await fetchVerse(reference);
+  if (fresh) {
+    try {
+      await insert('verses', { id: reference, ...fresh });
+    } catch {
+      // Cached next time.
+    }
+  }
+  return fresh;
+}
+
+const memberJson = (m: MemberProfileRec) => ({
+  id: m.id,
+  hasPin: Boolean(m.pinHash),
+  inviteCode: m.inviteCode ?? m.id.slice(0, 8),
+  firstName: m.firstName,
+  area: m.area,
+  hubs: m.hubs,
+  language: m.language,
+  mapVisible: m.mapVisible,
+  demo: m.demo,
+});
+
+const memberPrefsSchema = z.object({
+  language: z.enum(LANGUAGES.map(l => l.id) as [string, ...string[]]).optional(),
+  mapVisible: z.boolean().optional(),
+  area: z.string().max(60).optional(),
+});
+
+const carexSchema = z.object({
+  hubId: z.string().max(60),
+  message: z.string().trim().min(1).max(1000),
+  history: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(2000) }))
+    .max(20)
+    .default([]),
+});
+
+const pinSchema = z.string().regex(PIN_RULE, 'Choose a PIN of 4 to 6 numbers.');
+
+const signupSchema = z.object({
+  firstName: z.string().trim().min(1, 'Please tell us your first name.').max(60),
+  phone: z.string().trim().min(7, 'Add your phone or WhatsApp number.').max(30),
+  area: z.string().max(60).optional(),
+  pin: pinSchema,
+  consentStore: z.literal(true, 'Please agree that we keep your details, so you can sign in.'),
+  consentContact: z.boolean().default(false),
+  ref: z.string().max(16).optional(),
+});
+
+const signinSchema = z.object({ phone: z.string().trim().min(7).max(30), pin: z.string().max(6) });
+
+const SIGNIN_FAIL = 'That phone number and PIN do not match. Check them, or ask the Red Carpet team to help.';
+
+async function profileByPhone(e164: string): Promise<Stored<MemberProfileRec> | null> {
+  const hash = await phoneHash(await qrKey(), e164);
+  const all = await listAll<MemberProfileRec>('member_profiles');
+  return all.filter(m => m.phoneHash === hash && !m.demo).sort((a, b) => Number(Boolean(b.pinHash)) - Number(Boolean(a.pinHash)))[0] ?? null;
+}
+
+// ---------- Push (no payload) ----------
+
+async function vapidKeys(): Promise<VapidKeys> {
+  const rows = await listAll<Setting>('settings', 1);
+  const pick = () => rows.filter(r => r.id === 'vapid').sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  const found = pick();
+  if (found) return JSON.parse(found.value) as VapidKeys;
+  const keys = await generateVapid();
+  await insert<Setting>('settings', { id: 'vapid', value: JSON.stringify(keys), createdAt: now() });
+  const again = (await listAll<Setting>('settings', 1)).filter(r => r.id === 'vapid').sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return JSON.parse(again.value) as VapidKeys;
+}
+
+async function endpointId(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(digest).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function pushAll(onlyMember?: string): Promise<{ sent: number; removed: number }> {
+  const keys = await vapidKeys();
+  const subs = (await listAll<PushSubRec>('push_subs', 8)).filter(s => !onlyMember || s.memberId === onlyMember);
+  let sent = 0;
+  const gone: string[] = [];
+  for (const s of subs) {
+    const r = await sendPush(s.endpoint, keys, APP_URL);
+    if (r === 'sent') sent++;
+    if (r === 'gone') gone.push(s.key);
+  }
+  if (gone.length) await db.delete('push_subs', gone);
+  if (sent) await usage('push_sent');
+  return { sent, removed: gone.length };
+}
+
+const doseSchema = z.object({ mood: z.enum(MOODS).nullable().optional() });
+
+const postSchema = z.object({ text: z.string().trim().min(2, 'Write a little more.').max(600) });
+
+// ---------- Leaders: analytics ----------
+
+function weekStart(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+async function analytics() {
+  const [w, profiles, posts, use] = await Promise.all([
+    loadWorld(),
+    listAll<MemberProfileRec>('member_profiles'),
+    listAll<PostRec>('posts'),
+    listAll<UsageRec>('usage', 8),
+  ]);
+  const visitors = w.visitors;
+  const today = lagosToday();
+  const weeks: string[] = [];
+  for (let i = 11; i >= 0; i--) weeks.push(weekStart(addDays(today, -7 * i)));
+  const count = <T,>(xs: T[], f: (x: T) => string | null | undefined) => {
+    const out: Record<string, number> = {};
+    for (const x of xs) {
+      const k = f(x) || 'Not given';
+      out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
+  };
+  const firstTimersByWeek = weeks.map(wk => ({ week: wk, count: visitors.filter(v => weekStart(v.createdAt) === wk).length }));
+  const stages = STAGES.map(s => ({
+    id: s.id,
+    label: s.label,
+    visitors: w.people.filter(p => p.kind === 'visitor' && p.stage === s.id).length,
+    members: w.people.filter(p => p.kind === 'member' && p.stage === s.id).length,
+  }));
+  const reached = (wave: CycleWindow) =>
+    visitors.filter(v => w.touchpoints.some(t => t.personId === v.id && t.cycleWindow === wave)).length;
+  const fullWave = (wave: CycleWindow) =>
+    visitors.filter(v => w.touchpoints.filter(t => t.personId === v.id && t.cycleWindow === wave).length >= 3).length;
+  const second = w.people.filter(p => p.kind === 'visitor' && ['second_visit_completed', 'integrated'].includes(p.stage)).length;
+  const integrated = w.people.filter(p => p.kind === 'visitor' && p.stage === 'integrated').length;
+  const members = w.people.filter(p => p.kind === 'member');
+  const quiet = members.filter(p => p.attended && attendancePattern(p.attended).quiet).length;
+  const hubCounts = GROUPS.map(g => ({
+    id: g.id,
+    name: g.name,
+    official: g.official,
+    members: profiles.filter(m => m.hubs.includes(g.id)).length + members.filter(p => p.groupId === g.id).length,
+    posts: posts.filter(p => p.hubId === g.id && p.status === 'published').length,
+    carex: use.filter(u => u.kind === 'carex' && u.hubId === g.id).length,
+  })).sort((a, b) => b.members - a.members);
+  const usageByKind = count(use, u => u.kind);
+  const activeWeek = new Set(use.filter(u => u.day >= addDays(today, -6)).map(u => u.kind + u.hubId)).size;
+  const load = openLoad(w.followups);
+  return {
+    today,
+    simulatedMembers: w.demoMembers ? members.length : 0,
+    totals: {
+      firstTimers: visitors.length,
+      lounge: visitors.filter(v => v.captureMode === 'lounge_assisted').length,
+      selfQr: visitors.filter(v => v.captureMode !== 'lounge_assisted').length,
+      wantsMembership: visitors.filter(v => v.wantsMembership).length,
+      monTueReached: reached('mon_tue_pre_midweek'),
+      monTueFull: fullWave('mon_tue_pre_midweek'),
+      satSunReached: reached('sat_sun_pre_sunday'),
+      secondVisit: second,
+      integrated,
+      touchpoints: w.touchpoints.length,
+      followupsOpen: w.followups.filter(f => f.status === 'open').length,
+      followupsDone: w.followups.filter(f => f.status === 'done').length,
+      quietMembers: quiet,
+      appMembers: profiles.filter(m => !m.demo).length,
+      mapVisible: profiles.filter(m => m.mapVisible).length,
+      posts: posts.filter(p => p.status === 'published').length,
+      postsHeld: posts.filter(p => p.status === 'held').length,
+      carexChats: usageByKind.carex ?? 0,
+      pastorAsks: usageByKind.pastor_ask ?? 0,
+      signups: usageByKind.signup ?? 0,
+      doses: usageByKind.dose ?? 0,
+      shares: usageByKind.share ?? 0,
+      inviteOpens: usageByKind.invite_open ?? 0,
+      invitedMembers: profiles.filter(m => m.invitedBy).length,
+      pushOn: usageByKind.push_on ?? 0,
+      activeThisWeek: activeWeek,
+    },
+    firstTimersByWeek,
+    stages,
+    heardFrom: count(visitors, v => v.heardFrom),
+    areas: count([...visitors.map(v => v.area), ...members.map(m => m.area)], a => a),
+    visiting: count(visitors, v => v.visiting),
+    hubs: hubCounts,
+    teamLoad: VOLUNTEERS.map(v => ({ id: v.id, name: v.name, open: load[v.id] ?? 0 })),
+  };
+}
+
+type Analytics = Awaited<ReturnType<typeof analytics>>;
+
+function reportFacts(a: Analytics): Record<string, string | number> {
+  const t = a.totals;
+  const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : 'n/a');
+  return {
+    'Report date': a.today,
+    'First-timers registered (all time)': t.firstTimers,
+    'Registered in the lounge by Red Carpet': t.lounge,
+    'Registered on their own phone': t.selfQr,
+    'First-timers reached in the Mon-Tue wave': `${t.monTueReached} (${pct(t.monTueReached, t.firstTimers)})`,
+    'Given all 3 Mon-Tue touchpoints': t.monTueFull,
+    'Reached in the Sat-Sun wave': t.satSunReached,
+    'Came back for a second Sunday or more': `${t.secondVisit} (${pct(t.secondVisit, t.firstTimers)})`,
+    'Integrated into a ministry or community': `${t.integrated} (${pct(t.integrated, t.firstTimers)})`,
+    'Would like to become members': t.wantsMembership,
+    'Follow-ups open / done': `${t.followupsOpen} / ${t.followupsDone}`,
+    'Simulated demo members loaded': a.simulatedMembers,
+    'Simulated members gone quiet': t.quietMembers,
+    'Member app profiles': t.appMembers,
+    'Hub posts published / held for safety': `${t.posts} / ${t.postsHeld}`,
+    'CareX conversations': t.carexChats,
+    'Asked for a pastor from the app': t.pastorAsks,
+    'Daily Doses opened': t.doses,
+    'Shares from the app / invite links opened': `${t.shares} / ${t.inviteOpens}`,
+    'Members who joined from an invite': t.invitedMembers,
+    'Top hubs by members': a.hubs.slice(0, 3).map(h => `${h.name} (${h.members})`).join(', '),
+    'How first-timers heard about TWB': Object.entries(a.heardFrom).map(([k, v]) => `${k} ${v}`).join(', '),
+  };
+}
+
+function ruleReport(a: Analytics): ReportDraft {
+  const t = a.totals;
+  const rate = t.firstTimers ? Math.round((100 * t.secondVisit) / t.firstTimers) : 0;
+  return {
+    headline: `${t.firstTimers} first-timers welcomed; ${rate}% have come back for a second Sunday or more.`,
+    summary: `Red Carpet registered ${t.lounge} guests in the lounge and ${t.selfQr} registered on their own phone. ${t.monTueReached} were reached in the Mon-Tue wave and ${t.integrated} have joined a ministry or community.`,
+    wins: [
+      `${t.touchpoints} follow-up touchpoints logged with handoff notes.`,
+      `${t.wantsMembership} first-timers said they would like to become members.`,
+      `${t.appMembers} people are using the member app, with ${t.posts} hub posts.`,
+    ],
+    risks: [
+      `${Math.max(0, t.firstTimers - t.monTueReached)} first-timers have not yet been reached in the Mon-Tue wave.`,
+      `${t.followupsOpen} follow-ups are still open.`,
+    ],
+    actions: [
+      'Give every first-timer from Sunday their first Mon-Tue touchpoint by Tuesday evening.',
+      'Invite those who would like membership to the next membership class.',
+      'Ask hub leaders to welcome new hub members in person on Sunday.',
+    ],
+    source: 'rules',
+  };
+}
+
 export const handler = router({
   'GET /api/_healthcheck': [async () => json({ message: 'Success' })],
 
@@ -1074,7 +1493,8 @@ export const handler = router({
       if (byVolunteer) {
         return json({ status: created ? 'created' : 'merged', visitorId: record.id }, created ? 201 : 200);
       }
-      return json({ status: 'received', firstName: data.firstName }, 201);
+      const member = await newMemberProfile(data, record.id);
+      return json({ status: 'received', firstName: data.firstName, member }, 201);
     }),
   ],
 
@@ -1498,12 +1918,14 @@ export const handler = router({
           // Saved; the CRM state shows on the desk.
         }
       }
+      // Their own member app link: hubs, CareX and what is next at TWB.
+      const member = await newMemberProfile(card.data, record.id);
+      const appLink = `${APP_URL}#/app?m=${encodeURIComponent(member.id)}&k=${encodeURIComponent(member.token)}`;
       // A fixed, warm welcome the specialist sends from their own WhatsApp. Not AI, and only with consent.
       const welcome =
         `Hi ${d.firstName}, you're welcome to The WaterBrook Church! It was lovely to meet you in the lounge today. ` +
         'We would love to see you at our Wednesday midweek prayer service at 6:30pm, and again on Sunday at 10am. ' +
-        'You can explore our ministries and communities here: ' +
-        'https://connection-matters-7iek5k.v2.appdeploy.ai/#/communities. The Red Carpet Team';
+        `Here is your own TWB app, to find your people and your place: ${appLink} The Red Carpet Team`;
       const whatsappWelcomeUrl =
         d.consentContact && record.phoneE164
           ? `https://wa.me/${record.phoneE164.slice(1)}?text=${encodeURIComponent(welcome)}`
@@ -1514,6 +1936,426 @@ export const handler = router({
 
   // Read-only leadership sheet: the same push the 2-hourly cron makes, on demand.
   'POST /api/admin/sheet-sync': [requireAdmin, safe('sheet-sync', async () => json(await syncLeadershipSheet()))],
+
+  // ---------- Member app (v0.9) ----------
+
+  // A demo member for judges and staff: no visitor record behind it.
+  'POST /api/member/demo': [
+    safe('member-demo', async () => {
+      const member = await newMemberProfile(
+        { firstName: 'Ada', area: 'Yaba', gender: 'Female', maritalStatus: 'Single', profession: 'Professional', interests: ['creatives'] },
+        null,
+        true
+      );
+      return json({ member }, 201);
+    }),
+  ],
+
+  // Sign up in the app: also registers them as a first-timer for the Red Carpet desk, so nobody is missed.
+  'POST /api/member/signup': [
+    tooLarge,
+    safe('member-signup', async ctx => {
+      const parsed = signupSchema.safeParse(ctx.body);
+      if (!parsed.success) {
+        const fields: Record<string, string> = {};
+        for (const issue of parsed.error.issues) fields[issue.path.join('.') || 'form'] ??= issue.message;
+        return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.', fields }, 400);
+      }
+      const d = parsed.data;
+      const e164 = normalizePhone(d.phone);
+      if (!e164) return json({ error: 'That phone number does not look right.', fields: { phone: 'Check the number.' } }, 400);
+      const existing = await profileByPhone(e164);
+      if (existing?.pinHash) {
+        return json({ error: 'You already have an account. Sign in with your phone and PIN.', code: 'exists' }, 409);
+      }
+      const card = connectSchema.safeParse({
+        eventId: DEMO_EVENT.id,
+        source: 'qr_connect',
+        firstName: d.firstName,
+        phone: d.phone,
+        area: d.area || undefined,
+        consents: { store: true, contact: d.consentContact },
+      });
+      if (!card.success) return json({ error: 'Please check your details.' }, 400);
+      const events = await allEvents();
+      const event = events.find(e => e.startsAt.slice(0, 10) === lagosToday()) ?? DEMO_EVENT;
+      const { record } = await saveVisitor(card.data, event, 'qr_connect', 'self');
+      const all = await listAll<MemberProfileRec>('member_profiles');
+      const inviter = d.ref ? all.find(m => (m.inviteCode ?? m.id.slice(0, 8)) === d.ref) : undefined;
+      const pinHash = await hashPin(d.pin);
+      let member: { id: string; token: string };
+      if (existing) {
+        existing.pinHash = pinHash;
+        existing.firstName = d.firstName;
+        await save('member_profiles', existing);
+        member = { id: existing.id, token: await memberToken(existing.id) };
+      } else {
+        member = await newMemberProfile({ ...card.data, phoneE164: e164 }, record.id, false, { pinHash, invitedBy: inviter?.id ?? null });
+      }
+      await usage('signup');
+      return json({ member }, 201);
+    }),
+  ],
+
+  'POST /api/member/signin': [
+    safe('member-signin', async ctx => {
+      const parsed = signinSchema.safeParse(ctx.body);
+      if (!parsed.success) return json({ error: SIGNIN_FAIL }, 401);
+      const e164 = normalizePhone(parsed.data.phone);
+      const m = e164 ? await profileByPhone(e164) : null;
+      if (!m || !m.pinHash) return json({ error: SIGNIN_FAIL }, 401);
+      if (m.lockedUntil && m.lockedUntil > now()) {
+        return json({ error: 'Too many tries. Wait 15 minutes, or ask the Red Carpet team to help you.' }, 429);
+      }
+      if (!(await checkPin(parsed.data.pin, m.pinHash))) {
+        m.failedPins = (m.failedPins ?? 0) + 1;
+        if (m.failedPins >= LOCK_AFTER) {
+          m.failedPins = 0;
+          m.lockedUntil = new Date(Date.now() + LOCK_MS).toISOString();
+        }
+        await save('member_profiles', m);
+        return json({ error: SIGNIN_FAIL }, 401);
+      }
+      m.failedPins = 0;
+      m.lockedUntil = null;
+      await save('member_profiles', m);
+      await usage('signin');
+      return json({ member: { id: m.id, token: await memberToken(m.id) } });
+    }),
+  ],
+
+  // Set or change the PIN, so a link-based member can sign in on another phone.
+  'POST /api/member/pin': [
+    safe(
+      'member-pin',
+      requireMember(async (ctx, m) => {
+        const body = (ctx.body ?? {}) as { pin?: unknown; phone?: unknown };
+        const pin = pinSchema.safeParse(body.pin);
+        if (!pin.success) return json({ error: pin.error.issues[0]?.message }, 400);
+        if (m.demo) return json({ error: 'The sample member cannot set a PIN. Sign up with your own number.' }, 400);
+        if (!m.phoneHash) {
+          const e164 = typeof body.phone === 'string' ? normalizePhone(body.phone) : null;
+          if (!e164) return json({ error: 'Add the phone number you will sign in with.', fields: { phone: 'Check the number.' } }, 400);
+          m.phoneHash = await phoneHash(await qrKey(), e164);
+        }
+        m.pinHash = await hashPin(pin.data);
+        await save('member_profiles', m);
+        return json({ member: memberJson(m) });
+      })
+    ),
+  ],
+
+  'POST /api/member/dose': [
+    safe(
+      'member-dose',
+      requireMember(async (ctx, m) => {
+        const parsed = doseSchema.safeParse(ctx.body ?? {});
+        const mood = parsed.success ? (parsed.data.mood ?? null) : null;
+        const day = lagosToday();
+        const id = `${m.id}:${day}:${mood ?? '-'}`;
+        const cached = (await listAll<Dose & { id: string }>('doses', 8)).find(x => x.id === id);
+        if (cached) return json({ dose: { title: cached.title, word: cached.word, step: cached.step, affirm: cached.affirm, source: cached.source }, verse: await todaysVerse() });
+        const w = await loadWorld();
+        const person = m.personId ? w.people.find(p => p.id === m.personId) : null;
+        const verse = await todaysVerse();
+        const dose = await dailyDose({
+          firstName: m.firstName,
+          stage: STAGES.find(s => s.id === (person?.stage ?? 'welcomed'))?.hint ?? 'New at TWB',
+          hubs: m.hubs.map(h => GROUPS.find(g => g.id === h)?.name ?? h),
+          area: m.area,
+          mood,
+          streak: weekStreak(m.weeks, weekStart(day)),
+          verse,
+          languageName: languageName(m.language),
+        });
+        try {
+          await insert('doses', { id, ...dose });
+        } catch {
+          // Made again next time.
+        }
+        await usage('dose');
+        return json({ dose, verse });
+      })
+    ),
+  ],
+
+  'POST /api/member/share': [
+    safe(
+      'member-share',
+      requireMember(async () => {
+        await usage('share');
+        return json({ ok: true });
+      })
+    ),
+  ],
+
+  // Someone opened an invite link. Counted, nothing else: no details about them or the inviter are shown.
+  'POST /api/invite/open': [
+    safe('invite-open', async ctx => {
+      const ref = (ctx.body as { ref?: unknown } | null)?.ref;
+      if (typeof ref !== 'string' || ref.length > 16) return json({ ok: true });
+      const all = await listAll<MemberProfileRec>('member_profiles');
+      const inviter = all.find(m => (m.inviteCode ?? m.id.slice(0, 8)) === ref);
+      if (inviter) await usage('invite_open');
+      return json({ ok: true, firstName: inviter && !inviter.demo ? inviter.firstName : null });
+    }),
+  ],
+
+  'GET /api/push/key': [safe('push-key', async () => json({ publicKey: (await vapidKeys()).publicKey }))],
+
+  'POST /api/member/push': [
+    safe(
+      'member-push',
+      requireMember(async (ctx, m) => {
+        const body = (ctx.body ?? {}) as { endpoint?: unknown; on?: unknown; test?: unknown };
+        if (typeof body.endpoint !== 'string' || !isPushEndpoint(body.endpoint)) return json({ error: 'That is not a push address this app accepts.' }, 400);
+        const id = await endpointId(body.endpoint);
+        const subs = await listAll<PushSubRec>('push_subs', 8);
+        const mine = subs.filter(s => s.id === id);
+        if (body.on === false) {
+          if (mine.length) await db.delete('push_subs', mine.map(s => s.key));
+          return json({ ok: true, on: false });
+        }
+        if (!mine.length) {
+          await insert<PushSubRec>('push_subs', { id, memberId: m.id, endpoint: body.endpoint, createdAt: now() });
+          await usage('push_on');
+        }
+        if (body.test === true) return json({ ok: true, on: true, ...(await pushAll(m.id)) });
+        return json({ ok: true, on: true });
+      })
+    ),
+  ],
+
+  'POST /api/member/me': [
+    safe(
+      'member-me',
+      requireMember(async (_ctx, m) => {
+        const week = weekStart(lagosToday());
+        if (!m.weeks.includes(week)) {
+          m.weeks = [...m.weeks, week].slice(-60);
+          await save('member_profiles', m);
+        }
+        await usage('app_open');
+        const w = await loadWorld();
+        const person = m.personId ? w.people.find(p => p.id === m.personId) : null;
+        const stage = person?.stage ?? 'welcomed';
+        return json({
+          member: memberJson(m),
+          stage,
+          stages: STAGES.map(s => ({ id: s.id, label: s.label, hint: s.hint })),
+          streak: weekStreak(m.weeks, week),
+          nextService: nextService(),
+          verse: await todaysVerse(),
+          pastorAsked: Boolean(m.pastorAskedAt),
+        });
+      })
+    ),
+  ],
+
+  'POST /api/member/hubs': [
+    safe(
+      'member-hubs',
+      requireMember(async (_ctx, m) => {
+        const [profiles, posts] = await Promise.all([listAll<MemberProfileRec>('member_profiles'), listAll<PostRec>('posts')]);
+        const picks = ruleSuggestion(
+          {
+            firstName: m.firstName,
+            area: m.area,
+            gender: m.gender,
+            maritalStatus: m.maritalStatus,
+            profession: m.profession,
+            interests: m.interests,
+            hopingToFind: null,
+          },
+          GROUPS,
+          'The WaterBrook Church'
+        ).matches;
+        const hubs = GROUPS.map(g => ({
+          ...hubInfo(g),
+          area: g.area,
+          members: profiles.filter(p => p.hubs.includes(g.id)).length,
+          posts: posts.filter(p => p.hubId === g.id && p.status === 'published').length,
+          joined: m.hubs.includes(g.id),
+          why: picks.find(x => x.groupId === g.id)?.reasons[0] ?? null,
+        }));
+        return json({ hubs, picks: picks.map(p => p.groupId) });
+      })
+    ),
+  ],
+
+  'POST /api/member/hub/:id': [
+    safe(
+      'member-hub',
+      requireMember(async (ctx, m) => {
+        const g = GROUPS.find(x => x.id === ctx.params.id);
+        if (!g) return json({ error: 'That hub was not found.' }, 404);
+        const [profiles, posts] = await Promise.all([listAll<MemberProfileRec>('member_profiles'), listAll<PostRec>('posts')]);
+        const feed = posts
+          .filter(p => p.hubId === g.id && (p.status === 'published' || p.memberId === m.id))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 40)
+          .map(p => ({ id: p.id, firstName: p.firstName, text: p.text, status: p.status, mine: p.memberId === m.id, createdAt: p.createdAt }));
+        return json({
+          hub: { ...hubInfo(g), area: g.area, members: profiles.filter(p => p.hubs.includes(g.id)).length },
+          joined: m.hubs.includes(g.id),
+          posts: feed,
+        });
+      })
+    ),
+  ],
+
+  'POST /api/member/hub/:id/join': [
+    safe(
+      'member-join',
+      requireMember(async (ctx, m) => {
+        if (!GROUPS.some(g => g.id === ctx.params.id)) return json({ error: 'That hub was not found.' }, 404);
+        const join = (ctx.body as { join?: boolean } | null)?.join !== false;
+        m.hubs = join ? [...new Set([...m.hubs, ctx.params.id])] : m.hubs.filter(h => h !== ctx.params.id);
+        await save('member_profiles', m);
+        if (join) await usage('hub_join', ctx.params.id);
+        return json({ member: memberJson(m) });
+      })
+    ),
+  ],
+
+  'POST /api/member/hub/:id/post': [
+    tooLarge,
+    safe(
+      'member-post',
+      requireMember(async (ctx, m) => {
+        if (!GROUPS.some(g => g.id === ctx.params.id)) return json({ error: 'That hub was not found.' }, 404);
+        if (!m.hubs.includes(ctx.params.id)) return json({ error: 'Join the hub to post in it.' }, 403);
+        const parsed = postSchema.safeParse(ctx.body);
+        if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check your post.' }, 400);
+        const verdict = await checkPost(parsed.data.text);
+        const rec: PostRec = {
+          id: crypto.randomUUID(),
+          hubId: ctx.params.id,
+          memberId: m.id,
+          firstName: m.firstName,
+          text: parsed.data.text,
+          status: verdict.allowed ? 'published' : 'held',
+          category: verdict.category,
+          createdAt: now(),
+        };
+        await insert('posts', rec);
+        await usage('post', ctx.params.id);
+        return json({ status: rec.status, care: verdict.care, category: verdict.category }, 201);
+      })
+    ),
+  ],
+
+  'POST /api/member/carex': [
+    tooLarge,
+    safe(
+      'carex',
+      requireMember(async (ctx, m) => {
+        const parsed = carexSchema.safeParse(ctx.body);
+        if (!parsed.success) return json({ error: 'Type a message first.' }, 400);
+        const g = GROUPS.find(x => x.id === parsed.data.hubId) ?? GROUPS[0];
+        const out = await askCarex({
+          hub: hubInfo(g),
+          hubs: GROUPS.map(hubInfo),
+          firstName: m.firstName,
+          area: m.area,
+          languageName: languageName(m.language),
+          message: parsed.data.message,
+          history: parsed.data.history,
+        });
+        await usage('carex', g.id);
+        return json(out);
+      })
+    ),
+  ],
+
+  // "Talk to a pastor": creates a pastoral follow-up with no message content, so private words stay private.
+  'POST /api/member/pastor': [
+    safe(
+      'member-pastor',
+      requireMember(async (_ctx, m) => {
+        if (m.pastorAskedAt && Date.now() - new Date(m.pastorAskedAt).getTime() < 24 * 3600000) {
+          return json({ ok: true, already: true });
+        }
+        m.pastorAskedAt = now();
+        await save('member_profiles', m);
+        await usage('pastor_ask');
+        if (m.personId) {
+          const w = await loadWorld();
+          const p = w.people.find(x => x.id === m.personId);
+          if (p) {
+            const rec: FollowupRec = {
+              id: crypto.randomUUID(),
+              personId: p.id,
+              personName: `${p.firstName} ${p.lastName ?? ''}`.trim(),
+              assignee: 'femi',
+              kind: 'pastoral',
+              dueAt: addDays(lagosToday(), 1),
+              note: 'Asked for a pastor in the member app. No details were shared in the app; please call them.',
+              status: 'open',
+              outcome: null,
+              createdBy: 'member-app',
+              createdAt: now(),
+              doneAt: null,
+              doneBy: null,
+            };
+            await insert('followups', rec);
+            await log(p.id, 'Asked for a pastor in the member app', null);
+          }
+        }
+        return json({ ok: true });
+      })
+    ),
+  ],
+
+  'POST /api/member/prefs': [
+    safe(
+      'member-prefs',
+      requireMember(async (ctx, m) => {
+        const parsed = memberPrefsSchema.safeParse(ctx.body);
+        if (!parsed.success) return json({ error: 'Check your settings.' }, 400);
+        const d = parsed.data;
+        if (d.language) m.language = d.language;
+        if (d.area !== undefined && (d.area === '' || d.area in AREA_CENTRES)) m.area = d.area || null;
+        if (d.mapVisible !== undefined) {
+          if (d.mapVisible && !m.mapVisible) await usage('map_on');
+          m.mapVisible = d.mapVisible;
+        }
+        await save('member_profiles', m);
+        return json({ member: memberJson(m) });
+      })
+    ),
+  ],
+
+  // Neighbourhood map: counts per area, and first names of members who chose to show themselves. No locations.
+  'POST /api/member/map': [
+    safe(
+      'member-map',
+      requireMember(async (_ctx, m) => {
+        const [w, profiles] = await Promise.all([loadWorld(), listAll<MemberProfileRec>('member_profiles')]);
+        const areas = Object.keys(AREA_CENTRES).map(area => {
+          const people = w.people.filter(p => p.area === area && !(p.kind === 'visitor' && p.visiting === 'Visiting Lagos')).length;
+          const shown = profiles.filter(p => p.mapVisible && p.area === area && p.id !== m.id).map(p => p.firstName).slice(0, 12);
+          const circle = GROUPS.find(g => g.kind === 'neighbourhood' && g.area === area);
+          return { area, centre: AREA_CENTRES[area], people, shown, circleId: circle?.id ?? null };
+        });
+        return json({ areas, myArea: m.area, mapVisible: m.mapVisible, simulated: w.demoMembers });
+      })
+    ),
+  ],
+
+  // ---------- Leaders (v0.9) ----------
+
+  'POST /api/admin/analytics': [requireAdmin, safe('analytics', async () => json(await analytics()))],
+
+  'POST /api/admin/report': [
+    requireAdmin,
+    safe('report', async () => {
+      const a = await analytics();
+      const draft = await draftReport(reportFacts(a), ruleReport(a));
+      await usage('report');
+      return json({ analytics: a, draft, facts: reportFacts(a) });
+    }),
+  ],
 
   'POST /api/admin/groups': [
     requireAdmin,
@@ -1624,7 +2466,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'member_profiles', 'posts', 'usage']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);
@@ -1682,5 +2524,15 @@ async function syncLeadershipSheet(): Promise<{ status: 'sent' | 'skipped' | 'fa
 
 export const leadershipSheetSync = async () => {
   await syncLeadershipSheet();
+  return { statusCode: 200 };
+};
+
+// Every morning at 7 (cron.json): a quiet nudge that today's Daily Dose is ready. No content in the push itself.
+export const dailyDosePush = async () => {
+  try {
+    await pushAll();
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'daily_dose_push_failed', error: e instanceof Error ? e.message : 'unknown' }));
+  }
   return { statusCode: 200 };
 };

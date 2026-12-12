@@ -111,3 +111,13 @@ Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI 
 - Byte sync: every file sent was rebuilt from the deploy inputs, starting from the v0.7.0 commit, and compared with the repository. 24 files, 0 differences. (A literal byte-order mark was stripped in transit once; the CSV export now builds it with `String.fromCharCode(0xfeff)`.)
 - Live: `/api/admin/rotation` and `/api/admin/lounge` answer 401 to a wrong access code; the demo QR link works; `#/communities` lists the services and ministries; the card shows Step 1 of 4 on a 375px screen.
 - Not verified live: the desk's new screens with the real access code (the user holds it), a live Google Sheet (no `SHEET_WEBHOOK_URL` yet), and the 15-minute claim with two volunteers at once (covered by the route logic, not by an automated test).
+
+## v0.9.0 and v1.0.0 (12 December 2026)
+
+- `npm run typecheck`: clean. `npm test`: 70 passed (new: CareX routing keeps prayer and care away from the AI, phone numbers never published, report and Daily Dose parsers refuse cut-off answers, PIN hashing and salting, keyed phone hashes, a VAPID JWT verified with the public key, push endpoints limited to real push services, neighbourhood lookup, week streaks, language fallback).
+- `npm run build:local`: built. Export libraries (pptxgenjs, docx, jsPDF) and Leaflet load only when used.
+- Deployed in nine staged calls (intents marked v0.9.0 and v1.0.0). AppDeploy validation passed; QA reported no frontend, network or backend errors. Crons registered: `leadership-sheet-sync` (every 2 hours) and `daily-dose-push` (7am Lagos).
+- Byte sync: every file sent was rebuilt from the deploy inputs and compared with the repository. 32 files, 0 differences.
+- Local preview against the live API: sample member sign-in, Daily Dose drawn by the AI, the share picture, the neighbourhood map with OpenStreetMap, and a CareX conversation that used the member's neighbourhood and called the circles "proposed". Found and fixed: newer Chrome returns a Promise from `scrollIntoView`, which crashed the CareX page when returned from an effect; the share sheet now renders on `body` above the tab bar.
+- Live: the invite page and the member sign-up screen load on a 375px screen.
+- Not verified live: a real sign-up and PIN sign-in (it would create an account on the live app; left for the user), a push arriving on a real phone, the Insights page and report files with the real access code, and the translations with native speakers.

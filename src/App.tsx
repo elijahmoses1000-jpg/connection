@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react';
 import { currentRoute } from './api';
 import { DemoPage } from './desk/Demo';
 import { EventsPage } from './desk/Events';
@@ -9,7 +9,31 @@ import { PeoplePage } from './desk/People';
 import { PersonPage } from './desk/Person';
 import { DeskShell } from './desk/Shell';
 import { WeekPage } from './desk/Week';
+import { LeadersPage } from './desk/Leaders';
+import { MemberHome } from './member/Home';
+import { MemberHub } from './member/Hub';
+import { MemberHubs } from './member/Hubs';
+import { MemberMe } from './member/Me';
+import { MemberShell } from './member/Shell';
+import { captureLinkFromHash } from './member/session';
+import { Skeleton } from './ui';
 import { CommunitiesPage } from './pages/Communities';
+import { JoinPage } from './pages/Join';
+
+// The map loads Leaflet only when a member opens it.
+const MemberNear = lazy(() => import('./member/Near'));
+
+const MEMBER: Record<string, () => ReactElement> = {
+  app: () => <MemberHome />,
+  'app/hubs': () => <MemberHubs />,
+  'app/hub': () => <MemberHub />,
+  'app/near': () => (
+    <Suspense fallback={<Skeleton lines={8} />}>
+      <MemberNear />
+    </Suspense>
+  ),
+  'app/me': () => <MemberMe />,
+};
 import { ConnectPage } from './pages/Connect';
 import { HomePage } from './pages/Home';
 import { PrivacyPage } from './pages/Privacy';
@@ -25,12 +49,15 @@ const DESK: Record<string, () => ReactElement> = {
   events: () => <EventsPage />,
   scan: () => <ScanPage />,
   demo: () => <DemoPage />,
+  leaders: () => <LeadersPage />,
 };
 
 function route(path: string) {
   if (path === 'connect') return <ConnectPage />;
   if (path === 'privacy') return <PrivacyPage />;
   if (path === 'communities') return <CommunitiesPage />;
+  if (path === 'join') return <JoinPage />;
+  if (MEMBER[path]) return <MemberShell current={path}>{MEMBER[path]()}</MemberShell>;
   const key = path === 'admin' ? 'desk' : path;
   const page = DESK[key];
   if (page) return <DeskShell current={key === 'person' ? 'people' : key}>{page()}</DeskShell>;
@@ -38,10 +65,15 @@ function route(path: string) {
 }
 
 export function App() {
-  const [current, setCurrent] = useState(() => currentRoute());
+  const [current, setCurrent] = useState(() => {
+    const first = currentRoute();
+    return first.path === 'app' && captureLinkFromHash(first.params) ? currentRoute() : first;
+  });
 
   useEffect(() => {
     const onChange = () => {
+      const next = currentRoute();
+      if (next.path === 'app') captureLinkFromHash(next.params);
       setCurrent(currentRoute());
       window.scrollTo({ top: 0 });
     };

@@ -44,6 +44,7 @@ npm run check:repos      # checks all 100 repositories in docs/build.md still ex
 | `ADMIN_TOKEN` | The welcome desk access code | The desk says it is not set up yet |
 | `QR_SIGNING_KEY` | Signing QR links | A random key is made once and kept in the backend-only `settings` table |
 | `CRM_BASE_URL`, `CRM_API_KEY` | Twenty CRM sync (https only) | CRM shows "No CRM set up" |
+| (none) | Web push: VAPID keys are made once and kept in the backend-only `settings` table | |
 | `SHEET_WEBHOOK_URL` | The read-only leadership Google Sheet, refreshed every 2 hours (a `script.google.com` web app; see `docs/leadership-sheet.md`) | The sync is skipped |
 
 AI suggestions use AppDeploy's built-in AI, so no AI key is held by the app. If the AI fails or its answer is cut off, simple matching rules take over and the volunteer is told.

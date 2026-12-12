@@ -49,3 +49,14 @@ A Flutter journaling app under GPL-3.0, cloned for reference outside this reposi
 | Export | People list as CSV, with the same columns as the leadership sheet and no private notes |
 
 Left out: moods, fonts, themes, sounds, period calendar and voice journals do not fit a church welcome desk.
+
+## BiblioX (the user's own app)
+
+| BiblioX feature | Here |
+|---|---|
+| Hubs | TWB ministries, the prayer community and neighbourhood circles as member hubs |
+| El, the counsellor persona | CareX: the same boundaries (not God, not a clinician, crisis to emergency services and a person), tuned for welcome questions |
+| Two-gate, fail-closed moderation | Hub posts: word filter, then `ai.classify`; unchecked posts stay hidden |
+| Verified Scripture from bible-api.com | Today's verse and the Daily Dose's anchor |
+| Streaks | Week streaks, gentler than daily ones |
+| Translations | Five interface languages; CareX and the Daily Dose reply in the chosen one |

@@ -4,5 +4,11 @@
     "cron": "0 */2 * * *",
     "handler": "leadershipSheetSync",
     "timezone": "Africa/Lagos"
+  },
+  {
+    "name": "daily-dose-push",
+    "cron": "0 7 * * *",
+    "handler": "dailyDosePush",
+    "timezone": "Africa/Lagos"
   }
 ]

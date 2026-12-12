@@ -38,9 +38,18 @@ declare module '@appdeploy/sdk' {
     generate(options: {
       prompt?: string;
       system?: string;
+      messages?: { role: 'user' | 'assistant'; content: string }[];
       maxTokens?: number;
       temperature?: number;
       thinkingMode?: 'NONE' | 'FAST' | 'DEEP';
     }): Promise<{ text: string }>;
+    classify(options: {
+      system?: string;
+      prompt?: string;
+      content: string;
+      labels: string[];
+      maxRetries?: number;
+      temperature?: number;
+    }): Promise<{ label: string }>;
   };
 }

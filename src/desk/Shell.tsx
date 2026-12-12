@@ -1,5 +1,6 @@
 import {
   Armchair,
+  ChartLineUp,
   ArrowsClockwise,
   CalendarCheck,
   HandHeart,
@@ -13,6 +14,7 @@ import {
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { VOLUNTEERS, volunteerName } from '../../shared/people';
 import { ApiError, adminToken, api, deskVolunteer } from '../api';
+import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar } from '../ui';
 
 const NAV = [
@@ -21,6 +23,7 @@ const NAV = [
   { key: 'lounge', label: 'Lounge assist', icon: Armchair },
   { key: 'people', label: 'People', icon: UsersThree },
   { key: 'groups', label: 'Ministries', icon: UsersFour },
+  { key: 'leaders', label: 'Insights', icon: ChartLineUp },
   { key: 'events', label: 'QR and events', icon: QrCode },
   { key: 'scan', label: 'Scan a contact', icon: Scan },
   { key: 'demo', label: 'Sunday demo', icon: PresentationChart },
@@ -183,6 +186,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
 
   return (
     <div className="desk">
+      <Tour id="desk" steps={DESK_TOUR} />
       <aside className="side">
         <div className="spread">
           <a className="wordmark" href="#/desk">
@@ -197,7 +201,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
         </div>
         <nav aria-label="Welcome desk">
           {NAV.map(n => (
-            <a key={n.key} href={`#/${n.key}`} aria-current={current === n.key ? 'page' : undefined}>
+            <a key={n.key} href={`#/${n.key}`} data-tour={`nav-${n.key}`} aria-current={current === n.key ? 'page' : undefined}>
               <n.icon size={20} weight={current === n.key ? 'fill' : 'regular'} />
               {n.label}
             </a>

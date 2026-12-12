@@ -1,4 +1,4 @@
-# Design: Connection Matters (v0.8.0)
+# Design: Connection Matters (v1.0.0)
 
 The rules behind the interface. Read before changing any screen.
 
@@ -46,3 +46,10 @@ Warm and premium, quiet. One accent, generous space, type that reads well, motio
 ## Rules kept from the guides
 
 No em dashes in the interface, no fake numbers or testimonials, no three identical cards, one accent, labels above inputs, visible focus, AA contrast, and every AI suggestion labelled as AI or rules.
+
+## Two apps, one church (v0.9 and v1.0)
+
+- **Members** get a warmer room: cream ground (hospitality, safety) and one sunrise amber (`--sun`) used only for things worth celebrating: a streak, your own neighbourhood, the church pin, the Daily Dose line. The forest accent stays everywhere (growth, calm, trust), so both apps read as the same church. Every text pair was measured: amber on cream 4.99:1, forest on cream 7.55:1, dark-mode amber 10.45:1.
+- **Leaders** keep the cool, quiet desk palette, because their job is reading numbers. Charts are single-series bars in the accent, with a table view and hover values; no dual axes, no rainbow.
+- **Behaviour:** one clear next step per screen; the Daily Dose asks how you feel before it speaks; streaks count weeks, not days, so missing a day never feels like failing; nothing is locked behind sign-up except what needs a name (posts, the map, push). Sharing is one tap, with the picture made on the phone.
+- **Comfort:** three text sizes, stronger contrast and calm mode on the Me page; touch targets at least 44px; tab bar and sheets respect the iPhone safe area.

@@ -1,6 +1,8 @@
 # Handoff: Connection Matters
 
-Status on 12 December 2026, version 0.8.0: aligned with TWB's real first-timer card, ministries and service times, the PRD (`Connection_matters.docx`) and Update 001 (rotational follow-up, Red Carpet Lounge Assist, leadership sheet). See `docs/twb-alignment.md` for what came from which document and what is still a draft to confirm with TWB. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.
+Status on 12 December 2026, version 1.0.0: two access points. **Members** (`#/app`): sign up or sign in with phone and PIN, a personal Daily Dose, interest hubs with CareX, a neighbourhood map, sharing and invites, a 7am push reminder, and a guided tour. **Church team** (`#/desk`): the Red Carpet desk plus **Insights** (`#/leaders`) with analytics and a growth report as PowerPoint, Word or PDF. See "v0.9 and v1.0" below.
+
+Before that, version 0.8.0: aligned with TWB's real first-timer card, ministries and service times, the PRD (`Connection_matters.docx`) and Update 001 (rotational follow-up, Red Carpet Lounge Assist, leadership sheet). See `docs/twb-alignment.md` for what came from which document and what is still a draft to confirm with TWB. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.
 
 ## The project
 
@@ -40,12 +42,29 @@ Push further: **Sunday demo > Load them** adds 500 fictional members with 12 wee
 | Visitor | `src/pages/Connect.tsx`, offline outbox `src/outbox.ts` |
 | Design | `src/styles.css` and `docs/design.md` |
 
+## v0.9 and v1.0: member app, CareX, map, insights, Daily Dose, push
+
+| Feature | Where | Guardrail |
+|---|---|---|
+| Member sign-up and sign-in | `src/member/Gate.tsx`; `/api/member/signup`, `/signin`, `/pin` (`backend/auth.ts`) | Phone kept only as a keyed hash; PIN as salted PBKDF2; 5 wrong PINs lock for 15 minutes. Sign-up also registers a first-timer for the desk. |
+| Member link | First-timer card thank-you screen and the lounge WhatsApp welcome | Each link opens its own profile, never another person's record |
+| Daily Dose | `dailyDose` in `backend/carex.ts`, home card | Uses first name, stage, hubs, area and today's mood (not stored). Never prayer requests or notes. Fixed words per mood if AI fails. |
+| Hubs and CareX | `src/member/Hubs.tsx`, `Hub.tsx`; `askCarex` | Prayer and care messages never reach the AI (`carexRoute`): a fixed caring reply and a "Talk to a pastor" button that creates a pastoral follow-up with no message content. Persona boundaries adapted from BiblioX's El. |
+| Hub posts | `checkPost` | Two gates from BiblioX: word filter, then `ai.classify`, fail-closed. Phone numbers never published. |
+| Neighbourhood map | `src/member/Near.tsx` (Leaflet + OpenStreetMap) | GPS stays on the phone and only finds the nearest neighbourhood. Dots at area centres; first names only for members who opt in. |
+| Insights and growth report | `src/desk/Leaders.tsx`, `reportExport.ts`; `/api/admin/analytics`, `/report` | Counts only. AI drafts the narrative from aggregates; a leader edits it; files are made in the browser. |
+| Sharing and invites | `src/member/Share.tsx`, `#/join` | Picture made on the phone; invite link carries a short code, never a phone number |
+| Push | `backend/push.ts`, `public/sw.js`, `daily-dose-push` cron (7am Lagos) | Empty pushes (no payload); VAPID keys generated once into the `settings` table |
+| Tours | `src/Tour.tsx` | Shown once per device; replay from Me or the Sunday demo page |
+| Inclusive design | Me page | Five languages (drafts to check with native speakers), three text sizes, stronger contrast, calm mode; WCAG AA colour pairs |
+
 ## Not built yet
 
 Listed in priority order; IDs are from `docs/acceptance-criteria.md`.
 
+0. **PNG app icons** for iPhone home screens (iOS ignores SVG icons) and a PIN reset flow the Red Carpet team can run.
 1. **CM-4 offline outbox** is now built in a simple form (the card waits on the phone and sends when back online). A service-worker Background Sync is still to do.
-2. **CM-10 and CM-11 push notifications.** When built, add the "send me reminders" consent back to the visitor card (it was removed so nobody consents to something that does not exist). Needs VAPID keys, a subscribe route, and `push` and `notificationclick` handlers in `public/sw.js`. The design is in `docs/build.md`, section 4.
+2. **CM-10 and CM-11 push notifications** are built for members (v1.0, Daily Dose reminder). Still to do: reminders for volunteers about due follow-ups.
 3. Follow-ups and the "needs attention" list are built. Still to do: a weekly reminder (AppDeploy cron) to the team lead.
 4. **CM-14** Gitleaks and Semgrep in CI.
 5. Rate limiting on `/api/connect`, and per-volunteer sign-in in place of the shared code.
@@ -67,7 +86,8 @@ Listed in priority order; IDs are from `docs/acceptance-criteria.md`.
 - **Home address** on TWB's paper card is asked as a neighbourhood only (PRD privacy rule, NDPA 2023).
 - **Journey stages** follow Update 001: welcomed, Mon-Tue wave, came midweek, Sat-Sun wave, second Sunday, integrated. Older records are mapped by `normalizeStage`.
 - **StoryPad** (GPL-3.0, Flutter) was read for ideas only; no code was copied. Adopted: pinned people, "on this day" visit anniversaries, note templates, a privacy-safe export and an idle lock. See `docs/twb-alignment.md`.
-- **BiblioX:** only the word filter and the PWA shell were reused. Its AI counsellor, Bible reading, hubs, sprints and translations were left out on purpose (see `docs/architecture.md`).
+- **BiblioX:** v0.6 reused the word filter and PWA shell. v0.9 added, at the user's request: hubs, the fail-closed two-gate post check, the El persona boundaries (as CareX), and the verified daily verse from bible-api.com.
+- **Map precision:** neighbourhood level only, chosen by the user on 12 December 2026 over approximate or live locations (PRD and NDPA 2023).
 - **AfriSpeech:** `africa-tts` is a later option as pre-recorded audio. `afrispeech-selector` is reference only (see `docs/speech-languages.md`).
 
 ## Files worth knowing

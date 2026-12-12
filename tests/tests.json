@@ -14,7 +14,7 @@
     "description": "Verifies a first-timer can open the card from the QR link, go through the four steps with consent and reach the welcome screen.",
     "steps": [
       "Open the home page",
-      "Click Try the visitor card",
+      "Click Try the first-timer card",
       "Type Chidi in the First name field",
       "Click Continue",
       "Type 0803 000 0001 in the Phone or WhatsApp field",
@@ -35,7 +35,7 @@
     "description": "Verifies the first step of the card refuses to continue until a first name is given.",
     "steps": [
       "Open the home page",
-      "Click Try the visitor card",
+      "Click Try the first-timer card",
       "Click Continue without typing anything"
     ],
     "expected": "The message Please tell us your first name. is visible and the card still shows Step 1 of 4."
@@ -89,7 +89,7 @@
     ],
     "steps": [
       "Open the home page",
-      "Click Try the visitor card",
+      "Click Try the first-timer card",
       "Type Amaka in the First name field",
       "Click Continue",
       "Type amaka@example.com in the Email (optional) field",
