@@ -2,17 +2,17 @@
   "name": "Connection Matters",
   "short_name": "Connect",
   "description": "Welcome first-time visitors and help volunteers follow up.",
-  "start_url": "/#/admin",
+  "start_url": "/#/desk",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f7f6",
-  "theme_color": "#0f2f33",
+  "background_color": "#f4f6f4",
+  "theme_color": "#1d5a46",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Visitors", "url": "/#/admin" },
+    { "name": "This week", "url": "/#/desk" },
     { "name": "Scan a contact", "url": "/#/scan" }
   ]
 }

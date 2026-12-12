@@ -1,79 +1,44 @@
-# Design: Connection Matters
+# Design: Connection Matters (v0.7.0)
 
-The rules behind the interface. Read before changing any screen. Screenshots of every screen are in [screenshots/](screenshots/).
+The rules behind the interface. Read before changing any screen.
 
 ## Who it is for
 
-- **The visitor**: a first-timer on their phone after service, often in a bright hall or car park, sometimes older, using one thumb. They need a short card they trust.
-- **The volunteer**: at a welcome desk with a laptop or tablet, working through a list. They need density, clear status and no surprises.
+- **The visitor**: a first-timer on their phone after service, often in a bright hall, sometimes older, one thumb. They need a short, calm card they trust. Three steps, one question each.
+- **The volunteer**: at the welcome desk on a laptop or a phone. They need to know who to reach this week, why, and what to say, without reading a register.
 
-## The one memorable thing
+## Feel
 
-The visitor card is a **"Hello, my first name is" name badge**, the sticker churches give first-timers. The first-name field is the badge's write-in strip. The thank-you screen shows the same badge with their name written in. The printed QR stand uses the same yellow band, so the paper stand and the phone screen look like one thing.
+Warm and premium, quiet. One accent, generous space, type that reads well, motion only when something changes. Nothing decorative that is not information.
 
-Everything else stays quiet. Do not add a second showpiece.
+## Tokens (all in `src/styles.css`, light and dark)
 
-## Tokens
+| Name | Light | Dark | Use |
+|---|---|---|---|
+| Ground | `#f4f6f4` | `#0e1412` | Page background (a neutral green-grey, not cream) |
+| Surface | `#ffffff` | `#151d1a` | Panels and inputs |
+| Ink | `#14201b` | `#e7eeea` | Text |
+| Ink 3 | `#56645e` | `#94a29b` | Secondary text (AA on the ground) |
+| Forest (the one accent) | `#1d5a46` | `#86c9aa` | Primary buttons, links, focus, selected chips, progress |
+| Warn | `#7f4600` on `#fdf0dc` | | Over-48-hours, simulated labels, AI checks |
+| Danger | `#a1281c` on `#fbe8e5` | | Errors and late follow-ups only |
 
-All tokens are in `src/styles.css`, under `:root`.
+**Type.** Outfit (variable) for headings, Atkinson Hyperlegible Next (variable) for reading and forms. Both self-hosted through Fontsource; no font CDN.
 
-| Name | Value | Use |
-|---|---|---|
-| Ink | `#0f2f33` | Text, the desk header bar |
-| Lagoon | `#0b5d66` | Primary buttons, links, focus ring, selected options |
-| Sun | `#ffd447` | Only the name badge, the QR stand and the current-page marker |
-| Paper | `#f4f7f6` | Page background |
-| Edge | `#5e7775` | Form control borders (4.8:1 on white) |
-| Error | `#a3241a` | Errors only |
+**Shape rule.** Buttons and chips are pills. Panels are 18px. Inputs are 12px. The hero journey card and the QR stand are 28px. Nothing else.
 
-Every text pairing meets WCAG AA. The contrast check was run on 12 December 2026; rerun it if a colour changes.
+**Icons.** Phosphor, regular weight; duotone only for the wordmark and the visitor's next steps.
 
-**Type.** One family: **Atkinson Hyperlegible Next**, made by the Braille Institute for low-vision readers. It is self-hosted through `@fontsource-variable/atkinson-hyperlegible-next`, so no font request leaves the app and it works offline.
-- Weights: 400 for body, 700 for labels and headings, 800 for the badge and page titles.
-- Body size: 17px.
-- Its slashed zero is deliberate: it keeps phone numbers unambiguous.
-- Yoruba letters with a dot below (ẹ, ọ) are not in its character set and fall back to the system font.
+**Motion.** A 260ms rise-in when a screen or step appears, 100ms press on buttons, colour transitions on chips and the progress bar. All of it switches off with reduced motion.
 
-**Shape.**
-- Controls and buttons: 6px radius.
-- The badge and stand: 14px. They are physical objects.
-- No pills, no shadows, no gradients.
+## Screens
 
-## Rules
+- **Home**: one message, two actions, the first-30-days card, and an honest "real and simulated" list.
+- **Visitor card**: three steps with a thin progress bar, labels above inputs, errors under the field, unticked consent boxes, offline save, and a "what happens next" thank-you.
+- **This week**: four numbers, then four lists (welcome, follow-ups, gone quiet, needs a pastor), each row saying why the person is there and what to do. The team's load and the first-30-days counts sit beside it.
+- **Person**: the journey bar (click to move them on), about and their own words, the AI suggestion to check and approve, follow-ups, and a timeline of everything that happened.
+- **Sunday demo**: the brief's five steps with live ticks, demo data controls, how the AI is kept in check, and a typed-confirmation reset.
 
-1. **No card stack.** Sections are separated by space and, where needed, one rule line. Only real objects (the badge, the stand, a selectable option) get a border.
-2. **No tracked capitals labels or eyebrows** above headings.
-3. **No middle dots joining text.** Use a comma, a new line, or a separate column.
-4. **Status is words, not colour alone.** For example "Ready to review" in amber, "Approved" in lagoon, "Not sent" in red.
-5. **Sentence case everywhere.** Buttons say what happens: "Send my details", "Approve message", "Print the QR stand".
-6. **Copy is plain and specific.** Errors say how to fix the problem. Do not use "Submit", "Continue", "Oops" or exclamation marks.
-7. **Forms follow the same rules.**
-   - Every field has a visible label.
-   - `autocomplete` and `inputMode` are set.
-   - After a failed send, focus moves to the first field to fix.
-   - Touch targets are at least 48px tall on the visitor card.
-8. **Motion: none, except a short colour change on hover.** It is turned off under reduced motion.
-9. **Say what is real.** The review page states whether Claude or simple rules made the suggestion. Do not ask for consent to a feature that does not exist yet: the "reminders" checkbox was removed until push notifications are built.
+## Rules kept from the guides
 
-## Checking a change
-
-- **Before writing.** Use the two project skills in `.claude/skills/`:
-  - `frontend-design`: visual direction, and the list of common signs of generated design.
-  - `web-design-guidelines`: an accessibility, form and copy checklist.
-- **After a change.**
-  1. Run `npm run e2e`. It walks the full journey and saves new screenshots to `docs/screenshots/`.
-  2. Look at the screenshots.
-  3. Run the guidelines review on the changed files.
-
-## Sources
-
-The skills.sh and prompts.chat websites could not be reached from the build environment. Both publish their material on GitHub, so it was taken from there on 12 December 2026:
-
-- [anthropics/skills](https://github.com/anthropics/skills), `skills/frontend-design` (Apache 2.0). This is the skill skills.sh lists as frontend-design. It is copied into `.claude/skills/frontend-design`. Its list of common signs of generated design led to replacing the first version's cream-and-terracotta palette, rounded card stack and capitals eyebrows.
-- [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills), `skills/web-design-guidelines` (MIT). It is copied into `.claude/skills/web-design-guidelines`. It led to the autocomplete attributes, focus on the first error, tabular numbers, balanced headings, curly quotes, `…` in placeholders and loading text, and explicit colours on select menus.
-- [f/prompts.chat](https://github.com/f/prompts.chat), `prompts.csv` (CC0). Three prompts were used as checklists, not copied into the app:
-  - "Web Accessibility taste": label, focus, contrast and touch-target rules;
-  - "Design System taste": purpose-named tokens and an automated contrast check;
-  - "Design System Consistency Auditor": one button family and one radius scale.
-
-One guideline was not followed on purpose. Vercel's list asks for Title Case on headings and buttons. This app uses sentence case, which reads more naturally to its Nigerian, British-English-speaking audience and is easier to scan.
+No em dashes in the interface, no fake numbers or testimonials, no three identical cards, one accent, labels above inputs, visible focus, AA contrast, and every AI suggestion labelled as AI or rules.

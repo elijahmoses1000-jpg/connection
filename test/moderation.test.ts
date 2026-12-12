@@ -11,10 +11,19 @@ describe('word filter (adapted from BiblioX)', () => {
   });
 
   it('does not flag ordinary words that contain a blocked root', () => {
-    for (const ok of ['Hancock Road', 'grape juice', 'Scunthorpe', 'I love worship and the keyboard', 'Dickson from Yaba', '', null]) {
+    for (const ok of [
+      'Hancock Road',
+      'grape juice',
+      'Scunthorpe',
+      'I love worship and the keyboard',
+      'Dickson from Yaba',
+      '',
+      null,
+    ]) {
       expect(checkText(ok)).toBeNull();
     }
-    for (const s of samples) expect(checkText(s.visitor.hopingToFind)).toBeNull();
+    for (const s of samples)
+      expect(checkText(s.visitor.hopingToFind)).toBeNull();
   });
 
   it('treats harm words as a care concern, not bad language', () => {

@@ -1,19 +1,11 @@
+import { Camera } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import { parseContactQr, type ScannedContact } from '../../shared/connect';
-import { ApiError, adminToken, api } from '../api';
-import {
-  ContactForm,
-  checkContact,
-  emptyContact,
-  toPayload,
-  type ContactValues,
-} from '../components/ContactForm';
+import { ApiError, api } from '../api';
+import { ContactForm, checkContact, emptyContact, toPayload, type ContactValues } from '../components/ContactForm';
+import { deskError } from '../desk/Shell';
 
-type Scanner = {
-  start: (...args: unknown[]) => Promise<unknown>;
-  stop: () => Promise<void>;
-  isScanning: boolean;
-};
+type Scanner = { start: (...args: unknown[]) => Promise<unknown>; stop: () => Promise<void>; isScanning: boolean };
 
 function fromScan(c: ScannedContact): ContactValues {
   return {
@@ -26,34 +18,27 @@ function fromScan(c: ScannedContact): ContactValues {
   };
 }
 
-/** Volunteer flow B: read a visitor's own contact QR (vCard or MECARD), confirm verbal consent, submit. */
+/** Flow B: read a visitor's own contact QR (vCard or MECARD), confirm verbal consent, save. */
 export function ScanPage() {
   const [events, setEvents] = useState<{ id: string; name: string }[]>([]);
   const [eventId, setEventId] = useState('');
-  const [camera, setCamera] = useState<'off' | 'starting' | 'on' | 'error'>(
-    'off'
-  );
+  const [camera, setCamera] = useState<'off' | 'starting' | 'on' | 'error'>('off');
   const [cameraError, setCameraError] = useState<string>();
   const [pasted, setPasted] = useState('');
   const [values, setValues] = useState<ContactValues | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<string>();
+  const [result, setResult] = useState<{ text: string; id: string }>();
   const scanner = useRef<Scanner | null>(null);
 
   useEffect(() => {
-    api<{ events: { id: string; name: string }[] }>('/api/admin/events/list', {
-      admin: true,
-    })
+    api<{ events: { id: string; name: string }[] }>('/api/admin/events/list', { admin: true })
       .then(r => {
         setEvents(r.events);
         setEventId(r.events[0]?.id ?? '');
       })
-      .catch((e: ApiError) => {
-        if (e.status === 401) adminToken.clear();
-        setFormError(e.message);
-      });
+      .catch(e => setFormError(deskError(e)));
     return () => {
       if (scanner.current?.isScanning) void scanner.current.stop();
     };
@@ -62,9 +47,7 @@ export function ScanPage() {
   function accept(text: string): boolean {
     const contact = parseContactQr(text);
     if (!contact) {
-      setCameraError(
-        'That QR code is not a contact card. Try the visitor’s contact QR, or type their details below.'
-      );
+      setCameraError('That QR code is not a contact card. Try the visitor’s contact QR, or type their details below.');
       return false;
     }
     setCameraError(undefined);
@@ -84,18 +67,14 @@ export function ScanPage() {
         { facingMode: 'environment' },
         { fps: 10, qrbox: 240 },
         (text: string) => {
-          if (accept(text)) {
-            void s.stop().then(() => setCamera('off'));
-          }
+          if (accept(text)) void s.stop().then(() => setCamera('off'));
         },
         () => undefined
       );
       setCamera('on');
     } catch {
       setCamera('error');
-      setCameraError(
-        'The camera could not start. Allow camera access, or paste or type the details instead.'
-      );
+      setCameraError('The camera could not start. Allow camera access, or paste or type the details instead.');
     }
   }
 
@@ -107,21 +86,23 @@ export function ScanPage() {
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      const r = await api<{ status: 'created' | 'merged' }>('/api/connect', {
+      const r = await api<{ status: 'created' | 'merged'; visitorId: string }>('/api/connect', {
         admin: true,
         body: { eventId, source: 'volunteer_scan', ...toPayload(values) },
       });
-      setResult(
-        r.status === 'created'
-          ? `${values.firstName} has been added.`
-          : `${values.firstName} was already known. The visit is recorded and any missing details were filled in.`
-      );
+      setResult({
+        id: r.visitorId,
+        text:
+          r.status === 'created'
+            ? `${values.firstName} has been added.`
+            : `${values.firstName} was already known. The visit is recorded and any missing details were filled in.`,
+      });
       setValues(null);
       setPasted('');
     } catch (e) {
       const err = e as ApiError;
-      setErrors(err.fields);
-      setFormError(err.message);
+      setErrors(err.fields ?? {});
+      setFormError(deskError(e));
     } finally {
       setBusy(false);
     }
@@ -129,19 +110,20 @@ export function ScanPage() {
 
   return (
     <>
-      <h1>Scan a visitor’s contact</h1>
-      <p className="lede">
-        For visitors who would rather show their own contact QR than fill in the
-        card. Ask first, and tick only what they agree to.
-      </p>
-      <div className="scan-tools">
+      <header className="page-head">
+        <div>
+          <h1>Scan a contact</h1>
+          <p>For visitors who would rather show their own contact QR than fill in the card. Ask first, and tick only what they agree to.</p>
+        </div>
+      </header>
+      <div className="stack" style={{ maxWidth: '42rem' }}>
         {result && (
-          <p className="notice done" role="status">
-            {result}
+          <p className="notice good" role="status">
+            {result.text} <a href={`#/person?id=${encodeURIComponent(result.id)}`}>Open their page</a>
           </p>
         )}
-        <label>
-          Event
+        <label className="field">
+          <span>Event</span>
           <select value={eventId} onChange={e => setEventId(e.target.value)}>
             {events.map(ev => (
               <option key={ev.id} value={ev.id}>
@@ -151,21 +133,12 @@ export function ScanPage() {
           </select>
         </label>
 
-        <div
-          id="qr-reader"
-          className={camera === 'on' ? 'reader on' : 'reader'}
-        />
+        <div id="qr-reader" className={camera === 'on' ? 'reader on' : 'reader'} />
         {camera !== 'on' && (
           <div>
-            <button
-              type="button"
-              className="primary"
-              onClick={startCamera}
-              disabled={camera === 'starting'}
-            >
-              {camera === 'starting'
-                ? 'Starting the camera…'
-                : 'Start the camera'}
+            <button type="button" className="btn primary" onClick={startCamera} disabled={camera === 'starting'}>
+              <Camera size={18} />
+              {camera === 'starting' ? 'Starting the camera' : 'Start the camera'}
             </button>
           </div>
         )}
@@ -177,30 +150,21 @@ export function ScanPage() {
 
         <details>
           <summary>No camera? Paste the QR text or type the details</summary>
-          <label>
-            QR text, starting with BEGIN:VCARD or MECARD:
-            <textarea
-              rows={4}
-              spellCheck={false}
-              value={pasted}
-              onChange={e => setPasted(e.target.value)}
-            />
+          <label className="field" style={{ marginTop: '1rem' }}>
+            <span>QR text, starting with BEGIN:VCARD or MECARD:</span>
+            <textarea rows={4} spellCheck={false} value={pasted} onChange={e => setPasted(e.target.value)} />
           </label>
-          <div className="actions">
-            <button
-              type="button"
-              onClick={() => accept(pasted)}
-              disabled={!pasted.trim()}
-            >
+          <div className="row" style={{ marginTop: '0.75rem' }}>
+            <button type="button" className="btn" onClick={() => accept(pasted)} disabled={!pasted.trim()}>
               Read pasted text
             </button>
             <button
               type="button"
-              className="text"
-              onClick={() => (
-                setValues({ ...emptyContact }),
-                setResult(undefined)
-              )}
+              className="btn quiet"
+              onClick={() => {
+                setValues({ ...emptyContact });
+                setResult(undefined);
+              }}
             >
               Type the details instead
             </button>
@@ -208,18 +172,9 @@ export function ScanPage() {
         </details>
 
         {values && (
-          <section aria-labelledby="check-title">
+          <section className="panel" aria-labelledby="check-title">
             <h2 id="check-title">Check the details with them</h2>
-            <ContactForm
-              values={values}
-              onChange={setValues}
-              onSubmit={submit}
-              busy={busy}
-              errors={errors}
-              formError={formError}
-              submitLabel="Save visitor"
-              consentMode="verbal"
-            />
+            <ContactForm values={values} onChange={setValues} onSubmit={submit} busy={busy} errors={errors} formError={formError} submitLabel="Save visitor" />
           </section>
         )}
         {!values && formError && (

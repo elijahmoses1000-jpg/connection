@@ -6,46 +6,51 @@
     "covers": [
       "demo QR link (GET /api/demo/connect-link)",
       "signed event check (GET /api/events/:id)",
-      "visitor connect card (POST /api/connect)",
+      "three-step visitor card",
       "consent checkbox",
-      "thank-you name badge"
+      "visitor connect (POST /api/connect)",
+      "thank-you screen"
     ],
-    "description": "Verifies a first-time visitor can open the card from the QR link, fill it in with consent and get the thank-you badge.",
+    "description": "Verifies a first-time visitor can open the card from the QR link, go through the three steps with consent and reach the thank-you screen.",
     "steps": [
       "Open the home page",
       "Click Try the visitor card",
-      "Type Chidi in the my first name is field",
+      "Type Chidi in the First name field",
+      "Click Continue",
       "Type 0803 000 0001 in the Phone or WhatsApp field",
+      "Click Continue",
       "Tick Keep my details so the welcome team can get to know me",
       "Click Send my details"
     ],
-    "expected": "A thank-you heading reading Thank you, Chidi. We are glad you came. is visible, with the name Chidi written on the name badge."
+    "expected": "A heading reading Thank you, Chidi. is visible, with a What happens next list below it."
   },
   {
-    "name": "Visitor card blocks sending without a name or consent",
+    "name": "Visitor card will not continue without a first name",
     "viewport": "mobile",
     "covers": [
       "required first name",
-      "required store consent",
-      "client and server form validation"
+      "step validation"
     ],
-    "description": "Verifies the card refuses to send until the first name, a contact and the keep-my-details agreement are given.",
+    "description": "Verifies the first step of the card refuses to continue until a first name is given.",
     "steps": [
       "Open the home page",
       "Click Try the visitor card",
-      "Click Send my details without filling anything in"
+      "Click Continue without typing anything"
     ],
-    "expected": "Error messages ask for a first name and for a phone number or email, and the thank-you heading is not shown."
+    "expected": "The message Please tell us your first name. is visible and the card still shows Step 1 of 3."
   },
   {
     "name": "A forged QR link is refused",
     "viewport": "desktop",
-    "covers": ["QR token verification", "invalid link message"],
-    "description": "Verifies a visitor card link with a wrong signature does not open the form.",
+    "covers": [
+      "QR token verification",
+      "invalid link message"
+    ],
+    "description": "Verifies a visitor card link with a wrong signature does not open the card.",
     "steps": [
       "Open the app address with #/connect?e=sun-2026-12-13-2nd&t=123.forgedsignatureforgedsignature added to the end"
     ],
-    "expected": "The message This QR code is not valid. Please ask a welcome volunteer for help. is visible and no Send my details button is shown."
+    "expected": "The message This QR code is not valid. Please ask a welcome volunteer for help. is visible and no Continue button is shown."
   },
   {
     "name": "Welcome desk refuses a wrong access code",
@@ -54,14 +59,14 @@
       "volunteer sign-in gate (POST /api/admin/check)",
       "protected volunteer routes"
     ],
-    "description": "Verifies the volunteer desk stays closed without the right access code.",
+    "description": "Verifies the welcome desk stays closed without the right access code.",
     "steps": [
       "Open the home page",
       "Click Open the welcome desk",
       "Type wrong-code-123 in the Access code field",
       "Click Sign in"
     ],
-    "expected": "An error message is shown under Sign in to the welcome desk, and the Visitors list is not shown."
+    "expected": "An error message is shown under Sign in to the welcome desk, and the This week page is not shown."
   },
   {
     "name": "A server error while sending the card is shown to the visitor",
@@ -84,11 +89,13 @@
     "steps": [
       "Open the home page",
       "Click Try the visitor card",
-      "Type Amaka in the my first name is field",
-      "Type amaka@example.com in the Email field",
+      "Type Amaka in the First name field",
+      "Click Continue",
+      "Type amaka@example.com in the Email (optional) field",
+      "Click Continue",
       "Tick Keep my details so the welcome team can get to know me",
       "Click Send my details"
     ],
-    "expected": "An error message saying something went wrong is visible and the thank-you heading is not shown."
+    "expected": "An error message saying something went wrong is visible and no Thank you heading is shown."
   }
 ]

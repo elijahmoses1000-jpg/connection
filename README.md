@@ -2,11 +2,11 @@
 
 **Connection Matters**, TWB AI Hackathon 2026, Challenge 02: "From first visit to real belonging". The WaterBrook Church, Ikoyi.
 
-A first-time visitor scans a QR code and fills in a "Hello, my first name is" welcome card. A welcome volunteer sees them on the desk, gets a suggested group with reasons and a draft welcome message, edits it, approves it, and sends it themselves on WhatsApp. Nothing reaches a visitor without a named person approving it.
+A first-time visitor scans a QR code and says hello in a three-step welcome card on their phone. The welcome team works from **This week**: new visitors to welcome, follow-ups due, people who have gone quiet and care requests for a pastor. For each person, AI suggests a group with reasons and drafts a message from their own words; a named volunteer edits and approves it, sends it themselves on WhatsApp, and assigns the next follow-up. Nothing reaches a visitor without a person approving it.
 
 - **Live app:** https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`)
 - **Try the visitor card:** open the live app and click **Try the visitor card**. Use fictional details only.
-- **Welcome desk:** **Open the welcome desk**, then the access code the team lead set (`ADMIN_TOKEN`).
+- **Welcome desk:** **Open the welcome desk**, enter the access code the team lead set (`ADMIN_TOKEN`), and choose who is at the desk. **Sunday demo** walks through the five things the brief asks to show, and loads the three sample visitors and 500 fictional members.
 
 The build plan and the 100 supporting open-source repositories are in [docs/build.md](docs/build.md) and [docs/build.pdf](docs/build.pdf). Status and next steps are in [HANDOFF.md](HANDOFF.md). Design rules are in [docs/design.md](docs/design.md).
 
@@ -14,11 +14,11 @@ The build plan and the 100 supporting open-source repositories are in [docs/buil
 
 | Folder | What is in it |
 |---|---|
-| `src/` | React app. Hash routes: `#/connect`, `#/admin`, `#/review`, `#/scan`, `#/privacy` |
+| `src/` | React app. Public: `#/`, `#/connect`, `#/privacy`. Welcome desk (`src/desk/`): `#/desk` (This week), `#/people`, `#/person`, `#/groups`, `#/events`, `#/scan`, `#/demo` |
 | `backend/` | AppDeploy backend: routes (`index.ts`), group matching and AI answer checks (`logic.ts`), Twenty CRM sync (`crm.ts`), signed QR links (`qr-token.ts`) |
-| `shared/` | Used by both: the connect-card schema, phone normalising, vCard builder and parser, and the word filter |
+| `shared/` | Used by both: the connect-card schema, phone normalising, vCard builder and parser, the word filter, and `people.ts` (volunteers, groups, the first-30-days stages, the 500 simulated members and how "gone quiet" is spotted) |
 | `tests/tests.json` | AppDeploy's browser QA tests |
-| `test/` | Local Vitest unit tests (three sample visitors, AI answer parsing, privacy of the prompt, CRM mapping, QR tokens, word filter) |
+| `test/` | Local Vitest unit tests (three sample visitors, AI answer parsing, check-ins, privacy of the prompt, quiet detection, assignment, CRM mapping, QR tokens, word filter) |
 | `docs/` | Brief, plan, design rules, acceptance criteria, test results, and `repositories.json` (the 100 repositories and how this app uses each) |
 
 The `backend/realtime*.ts` files come from the AppDeploy template and are not used by the app yet.
@@ -49,4 +49,4 @@ AI suggestions use AppDeploy's built-in AI, so no AI key is held by the app. If 
 
 ## Deploying
 
-The source on AppDeploy and this repository are the same files (AppDeploy formats code with Prettier: single quotes, `arrowParens: avoid`, `trailingComma: es5`). After changing code, deploy the changed files with AppDeploy and push the same commit here.
+The source on AppDeploy and this repository are the same files, byte for byte. Do not reformat files locally. Deploy changed files to AppDeploy exactly as they are in the repository; if AppDeploy reports a `source_normalization` change, read those files back with `src_read` and commit them, so the two never drift.

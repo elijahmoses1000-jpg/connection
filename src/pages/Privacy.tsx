@@ -1,7 +1,7 @@
 /** What the welcome card collects and who sees it. A plain-language starting draft, not legal advice. */
 export function PrivacyPage() {
   return (
-    <main id="main-content" className="desk narrow prose" tabIndex={-1}>
+    <main id="main-content" className="prose" tabIndex={-1}>
       <a className="back" href="#/">
         Back
       </a>

@@ -1,6 +1,6 @@
 # Handoff: Connection Matters
 
-Status on 12 December 2026, version 0.6.0 (moved from Cloudflare to AppDeploy; same features and rules as 0.5.0). Written so a new Claude Code session, or a new teammate, can carry on without the earlier conversation.
+Status on 12 December 2026, version 0.7.0: rebuilt from scratch at the user's request to cover the whole brief, with a premium design. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.
 
 ## The project
 
@@ -15,25 +15,36 @@ Rules from the brief, which the code keeps:
 
 ## What is built and tested
 
-Live at https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`). Source on GitHub as `connection`; both hold the same files. 37 unit tests and the typecheck pass. Evidence is in `docs/test-results.md`.
+Live at https://connection-matters-7iek5k.v2.appdeploy.ai/ (AppDeploy app `connection-matters-7iek5k`). Source on GitHub as `connection`; both hold the same files. 47 unit tests and the typecheck pass. Evidence is in `docs/test-results.md`.
 
-| Area | Where | Notes |
-|---|---|---|
-| QR connect card | `#/connect`, `POST /api/connect`, `shared/connect.ts`, `backend/qr-token.ts` | Signed, expiring QR links; consent first; Nigerian numbers to E.164; vCard 3.0; repeat visitors merged without overwriting. The home page links to the demo service's card so judges can try it |
-| Volunteer screens | `#/admin`, `#/scan`, `#/review` | Shared access code (`ADMIN_TOKEN` secret), checked on sign-in and on every request; event QR; visitor list; scan a visitor's vCard or MECARD QR |
-| CRM | `backend/crm.ts` | Twenty REST upsert, https only, 6-second timeout. Shows "No CRM set up" when no CRM is set |
-| AI suggestions | `backend/logic.ts`, `backend/index.ts` | AppDeploy `ai.generate`; labelled-line answer with an END marker so a cut-off answer is caught; only first name, area, life stage and redacted note are sent; rule-based fallback; named volunteer approves; WhatsApp link only after approval and contact consent |
-| Word filter (from BiblioX) | `shared/moderation.ts` | A note that may describe harm stays away from AI and is marked sensitive; offensive approved messages are refused |
-| Privacy page | `#/privacy` | Plain-language starting draft, linked from the card. Not legal advice; the church contact for requests is still to confirm |
-| Installable app | `public/sw.js`, `public/manifest.webmanifest` | Caches the app shell only, never the API |
+The five things the brief asks to show on Sunday, and where:
+
+| Brief step | Where |
+|---|---|
+| Register a sample visitor | QR welcome card `#/connect` (three steps, consent, offline save), volunteer scan `#/scan`, or **Sunday demo > Add them** for Chidi, Amaka and Tunde |
+| Suggest a group, with reasons | Person page: AI reads their own words, picks from the real group list, reasons shown; rules as the fallback |
+| Draft a welcome message | Same panel: edit, approve under your name, send yourself on WhatsApp |
+| Assign a follow-up | Person page: kind, who (suggested: nearby volunteer with the lightest load; care goes to the pastor), date, private note |
+| Who needs attention this week | **This week** (`#/desk`): new visitors to welcome, follow-ups due, people gone quiet (from attendance), care requests |
+
+Push further: **Sunday demo > Load them** adds 500 fictional members with 12 weeks of attendance (generated in `shared/people.ts`, nothing stored), so the quiet ones and the team's load show up. AI drafts "we have missed you" check-ins for them, also approved by a person.
+
+| Area | Where |
+|---|---|
+| Backend routes | `backend/index.ts` (one `loadWorld` read per request, demo scale) |
+| Matching, drafts, checks | `backend/logic.ts`; labelled-line AI answers with an END marker |
+| People model | `shared/people.ts`: volunteers, groups, stages, 500 members, quiet detection, assignee suggestion |
+| Desk screens | `src/desk/`: Shell (sign-in, who is at the desk), Week, People, Person, Groups, Events, Demo |
+| Visitor | `src/pages/Connect.tsx`, offline outbox `src/outbox.ts` |
+| Design | `src/styles.css` and `docs/design.md` |
 
 ## Not built yet
 
 Listed in priority order; IDs are from `docs/acceptance-criteria.md`.
 
-1. **CM-4 offline outbox.** Keep a connect card in IndexedDB when there is no signal, and send it later.
+1. **CM-4 offline outbox** is now built in a simple form (the card waits on the phone and sends when back online). A service-worker Background Sync is still to do.
 2. **CM-10 and CM-11 push notifications.** When built, add the "send me reminders" consent back to the visitor card (it was removed so nobody consents to something that does not exist). Needs VAPID keys, a subscribe route, and `push` and `notificationclick` handlers in `public/sw.js`. The design is in `docs/build.md`, section 4.
-3. **Follow-ups and CM-12 "needs attention" list**, with a weekly Cron Trigger.
+3. Follow-ups and the "needs attention" list are built. Still to do: a weekly reminder (AppDeploy cron) to the team lead.
 4. **CM-14** Gitleaks and Semgrep in CI.
 5. Rate limiting on `/api/connect`, and per-volunteer sign-in in place of the shared code.
 6. Optional: Yoruba, Hausa and Igbo audio for the welcome card. See `docs/speech-languages.md`.

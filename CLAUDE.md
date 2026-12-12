@@ -9,7 +9,7 @@ Read these before changing anything:
 
 The original hackathon brief is [docs/brief/Connection_TWB_Hackathon.pdf](docs/brief/Connection_TWB_Hackathon.pdf).
 
-The app runs on AppDeploy (app id `connection-matters-7iek5k`). GitHub (`connection`) and the AppDeploy source must stay the same files: deploy changed files to AppDeploy, then commit and push the same change. Format with `npx prettier@3 --single-quote --arrow-parens avoid --trailing-comma es5 --write <files>` so the two stay byte-for-byte equal.
+The app runs on AppDeploy (app id `connection-matters-7iek5k`). GitHub (`connection`) and the AppDeploy source must stay the same files: deploy changed files to AppDeploy, then commit and push the same change. Do not reformat files locally (no Prettier run): deploy them exactly as they are. If AppDeploy reports a source_normalization change, read those files back with src_read and commit them.
 
 Commands (Node 24):
 

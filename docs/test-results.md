@@ -88,3 +88,17 @@ Checks actually run for the move from Cloudflare to AppDeploy:
 | `npm run check:repos` | 100 of 100 repositories reachable |
 
 Not yet run live: the volunteer desk (needs `ADMIN_TOKEN`), a real AI answer, a phone camera scan, a Twenty CRM.
+
+## v0.7.0 rebuild (12 December 2026)
+
+| Check | Result |
+|---|---|
+| `npm test` (adds: 500 members are deterministic, quiet detection, assignee suggestion, check-in drafts and their fallbacks) | 47 passed |
+| `npm run typecheck` and `npm run build:local` | No errors, built |
+| AppDeploy deploy of `connection-matters-7iek5k` | Ready, no frontend or backend errors in the QA snapshot |
+| Live visitor card on a 375px screen: empty first name | "Please tell us your first name." shown, stays on step 1 |
+| Live visitor card: fictional visitor Kemi, phone, stage of life, note, consent | "Thank you, Kemi." with the What happens next list |
+| Live `POST /api/admin/overview` before `ADMIN_TOKEN` is set | 503, the desk says it is not set up yet |
+| Deployed source against this repository | Same bytes for every file (restored from the deploy payloads, line counts checked) |
+
+Not yet run live: the welcome desk screens (they need `ADMIN_TOKEN`), a real AI answer, a phone camera scan.
