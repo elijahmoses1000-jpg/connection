@@ -2,6 +2,7 @@
 // Every recommendation and message is stored as a proposal; only a signed-in volunteer can approve it.
 import { db, increment, isAppDatabaseError, json, router, secrets, storage, type RouterContext } from '@appdeploy/sdk';
 import { findDuplicates, mergeFields, retentionCohorts, toCsv, weeklyDates } from './records';
+import { RANGES, auditView, crmMetrics, type RangeKey } from './crm-metrics';
 import { aiStatus, aiTest, generate, makeImage } from './llm';
 import { audienceOf, parseBroadcastDraft } from './broadcast-rules';
 import { canManage, inQuietHours, recordKey, seesPastoral, signStaff, staffRole, verifyStaff, type StaffRole } from './staff';
@@ -2790,6 +2791,49 @@ export const handler = router({
         .filter(v => !v.mergedInto && v.source !== 'sample')
         .map(v => ({ id: v.id, createdAt: v.createdAt, visits: v.visits, stage: normalizeStage(v.stage) }));
       return json({ cohorts: retentionCohorts(people, attendance, 8, lagosToday()) });
+    }),
+  ],
+
+  // ---------- v1.5: CRM command centre and audit trail ----------
+
+  // Aggregates only: counts, rates and staff names. No first-timer names, numbers or notes leave this route.
+  'POST /api/admin/crm-metrics': [
+    requireAdmin,
+    safe('crm-metrics', async ctx => {
+      const asked = String((ctx.body as { range?: unknown } | null)?.range ?? '90d');
+      const range: RangeKey = asked in RANGES ? (asked as RangeKey) : '90d';
+      const [visitors, touches, attendance] = await Promise.all([
+        listAll<VisitorRec>('visitors'),
+        listAll<TouchpointRec>('touchpoints'),
+        listAll<AttendanceRec>('attendance'),
+      ]);
+      return json(
+        crmMetrics({
+          visitors: visitors
+            .filter(v => !v.mergedInto)
+            .map(v => ({ id: v.id, createdAt: v.createdAt, captureMode: v.captureMode, source: v.source, stage: normalizeStage(v.stage), area: v.area })),
+          touches,
+          attendance,
+          volunteers: VOLUNTEERS.map(v => ({ id: v.id, name: v.name })),
+          today: lagosToday(),
+          nowMs: Date.now(),
+          range,
+        })
+      );
+    }),
+  ],
+
+  // Who did what and when, across every record. Lead and pastor only. Log lines never hold note text.
+  'POST /api/admin/audit': [
+    requireAdmin,
+    safe('audit', async ctx => {
+      if (!actingVolunteer(ctx)) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can read the audit trail.' }, 403);
+      const query = String((ctx.body as { query?: unknown } | null)?.query ?? '').slice(0, 80);
+      const [rows, visitors] = await Promise.all([listAll<ActivityRec>('activity', 8), listAll<VisitorRec>('visitors')]);
+      const names = new Map(visitors.map(v => [v.id, v.firstName]));
+      for (const m of simulatedMembers()) names.set(m.id, m.firstName);
+      return json({ rows: auditView(rows, names, volunteerName, 300, query), total: rows.length });
     }),
   ],
 

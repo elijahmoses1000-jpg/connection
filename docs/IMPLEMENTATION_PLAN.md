@@ -57,3 +57,7 @@ Values are entered in AppDeploy's secret form only, never in code, chat or the r
 ## 5. New tables in v1.2 (additive)
 
 `claim_leases`, `touch_receipts`, `attendance`, `optouts`, `staff_pins`, `broadcasts`, `ai_budget`, plus pictures in app storage under `broadcasts/`. The old `claims` table is no longer read; nothing was deleted. Rollback: redeploy v1.1.0. The new tables are ignored by it and existing records are unchanged.
+
+## 6. v1.5 (12 December 2026)
+
+Phase 5 (analytics) and phase 6 (hardening) work: the Command centre answers the master prompt's section 13 list (time to first contact, cycle completion, attempted vs successful touches, verified midweek and second-Sunday attendance, registration modes) with stated denominators, ranges and timezone; an audit view closes the section 15 gap; PNG icons close the PWA icon gap. Hosting: Vercel added as a second front door over the same AppDeploy backend (`docs/deployment.md`), so no second database or sync job exists. Sneat Pro assets are still not copied into the app (licence not verifiable from the zip); the desk keeps the Sneat-style CSS from v1.3.

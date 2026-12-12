@@ -1,5 +1,14 @@
 # Handoff: Connection Matters
 
+## v1.5.0 (12 December 2026): command centre, audit trail, Vercel
+
+- **Command centre** (`#/crm`, Leadership menu): the follow-up measured from live records. Time to first contact (median), first touch within 36 hours, people not contacted after 72 hours, attempted against successful touches, dated-cycle completion against the 3-touch target, a card-to-community flow (registered, contacted, spoke, promised, came back, integrated), waves by people not calls, outcomes, channels, the team, neighbourhoods, a 12-week trend, a 30-day, 90-day or all-time range, CSV export, and every definition on the page. A promise on a call is never counted as a visit. Logic: `backend/crm-metrics.ts` (pure, tested in `test/crm-metrics.test.ts`); route `POST /api/admin/crm-metrics`; page `src/desk/Crm.tsx`; styles `src/styles-crm.css`.
+- **Audit trail** (`#/audit`): every logged action across records, searchable and exportable, lead and pastor only (enforced by the server, `POST /api/admin/audit`). Log lines never hold note text (checked for every `log(` call).
+- **PNG app icons** for iPhone and Android home screens under `public/resources/` (rendered from the existing SVG brand icon), in the manifest and `apple-touch-icon`. Service worker cache bumped to v4.
+- **Vercel**: the same frontend is served from the Vercel project `connection`, proxying `/api/*` to the AppDeploy backend. One database. See `docs/deployment.md`.
+
+Not verified in v1.5: the command centre and audit trail against live records with a real PIN session (the routes need `ADMIN_TOKEN`); a phone home-screen install with the new icons.
+
 Status on 12 December 2026, version 1.4.0 (Sneat design across the app; records: duplicates and merge, edit, export, deletion, children; weekly events, cancellation and sign-ups; retention; rate limits; see docs/REQUIREMENTS_TRACEABILITY.md): two access points. **Members** (`#/app`): sign up or sign in with phone and PIN, a personal Daily Dose, interest hubs with CareX, a neighbourhood map, sharing and invites, a 7am push reminder, and a guided tour. **Church team** (`#/desk`): the Red Carpet desk plus **Insights** (`#/leaders`) with analytics and a growth report as PowerPoint, Word or PDF. See "v0.9 and v1.0" below.
 
 Before that, version 0.8.0: aligned with TWB's real first-timer card, ministries and service times, the PRD (`Connection_matters.docx`) and Update 001 (rotational follow-up, Red Carpet Lounge Assist, leadership sheet). See `docs/twb-alignment.md` for what came from which document and what is still a draft to confirm with TWB. Same AppDeploy app and GitHub repo; the guardrails from 0.5.0 are kept.

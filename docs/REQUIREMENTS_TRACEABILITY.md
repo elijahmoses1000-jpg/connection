@@ -1,4 +1,4 @@
-# Requirements traceability (v1.4, 12 December 2026)
+# Requirements traceability (v1.5, 12 December 2026)
 
 Status: **verified** (code, persistence, permission and a test or live check), **partial** (works, with a named gap), **missing**, **blocked** (needs something outside the code, named). Section numbers follow the master prompt. Nothing is marked verified on a passing build alone.
 
@@ -84,14 +84,14 @@ Status: **verified** (code, persistence, permission and a test or live check), *
 
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
-| Role-scoped dashboards from real queries | partial | `Leaders.tsx`, `analytics()`, Retention page (cohorts from recorded visits, definitions on the page) | Attempted vs successful touches not yet charted |
+| Role-scoped dashboards from real queries | verified (code) | `Leaders.tsx`, `analytics()`, Retention page; v1.5 Command centre `src/desk/Crm.tsx` over `backend/crm-metrics.ts`: time to first contact, 36h and 72h marks, attempted vs successful vs confirmed, cycle completion, verified later attendance, channels, team, areas, ranges in Lagos time, definitions on the page; `test/crm-metrics.test.ts` | Live run with a PIN session pending |
 | Read-only Sheets mirror every 2 hours, no pastoral fields | blocked | `syncLeadershipSheet`, `cron.json` | Needs `SHEET_WEBHOOK_URL`; untested against a real sheet |
 
 ## 14. PWA
 
 | Requirement | Status | Evidence | Gap |
 |---|---|---|---|
-| Manifest, icons, service worker updates | partial | `public/manifest.webmanifest`, `public/sw.js` (cache v3) | PNG icons for iOS missing |
+| Manifest, icons, service worker updates | verified (code) | `public/manifest.webmanifest`, `public/sw.js` (cache v4), PNG icons 192, 512, maskable and apple-touch in `public/resources/` (v1.5) | Install not yet tried on a real phone |
 | IndexedDB outbox with idempotency and states | verified | `src/outbox.ts` | Background Sync not used; foreground retry only |
 
 ## 15. Security and privacy
@@ -100,5 +100,5 @@ Status: **verified** (code, persistence, permission and a test or live check), *
 |---|---|---|---|
 | Secrets in the secret store | verified | AppDeploy secrets; none in the repo | |
 | Rate limits and abuse protection | verified | per-address limits on the card, member sign-up/sign-in and staff PIN routes (live: 429 on the 11th try), PIN lockouts, size limits | Limits fail open if the counter is unavailable, by design |
-| Audit of sensitive changes | partial | activity log per person | No separate audit view or export |
+| Audit of sensitive changes | verified (code) | activity log per person; v1.5 Audit trail `src/desk/Audit.tsx`, `POST /api/admin/audit` (lead and pastor only, searchable, CSV), `auditView` tested | Reads of sensitive records are not yet logged, only changes |
 | NDPA notices, retention, deletion | partial | `src/pages/Privacy.tsx` | Retention jobs and deletion workflow missing; legal review needed |
