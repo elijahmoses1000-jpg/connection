@@ -1,6 +1,6 @@
 # Connection demo video: narration script (Team JETS)
 
-The video is 1080 × 1080 and 3:35 long. It has a voice-over: these lines, read by an open-source text-to-speech voice (Kokoro, voice af_heart) generated on our machine, with no paid service. Every point is also on screen as text. To record your own voice instead, read the lines at the time codes below and replace the audio track.
+The video is 1080 × 1080 and 3:37 long. It has a voice-over: these lines, read by an open-source text-to-speech voice (Kokoro, voice af_heart) generated on our machine, with no paid service. Every point is also on screen as text. To record your own voice instead, read the lines at the time codes below and replace the audio track.
 
 | Time | On screen | Voice-over |
 |---|---|---|
@@ -17,12 +17,12 @@ The video is 1080 × 1080 and 3:35 long. It has a voice-over: these lines, read 
 | 1:41–1:57 | Step 2, the welcome | "On Monday, one tap suggests a real TWB group and drafts a welcome. A person approves it, and sends it from their own WhatsApp." |
 | 1:57–2:14 | Step 3, the rotation | "Each caller sees the last caller's note. Bisi claims a first-timer, logs the call, and leaves a note for the next volunteer." |
 | 2:14–2:29 | Step 4, the command centre | "Leaders see how fast people are reached, who came back, and who joined a group. Counts only, never names." |
-| 2:29–2:45 | Also in the app: built to grow with the church | "And it grows with the church. The lead adds new team members. Members play church games for the Hub Cup. The follow-up team brings in its old list from Excel, Word, CSV or PDF. And the app installs on any phone or computer." |
-| 2:45–2:56 | Same TWB process. Fewer gaps. | "The process stays TWB's. The retyping and guesswork go. It works offline, AI drafts, a person approves, and prayer notes never reach AI." |
-| 2:56–3:04 | 75–85% | "Our target, once fully deployed: 75 to 85 percent more first-timers retained. A goal, not yet a result." |
-| 3:04–3:13 | The next five versions | "Next: a Red Carpet pilot, check-ins at every service, quiet-member alerts, local languages, then more churches." |
-| 3:13–3:27 | Team JETS | "We are Emmanuel, Joshua, Josephine, Elijah and Chukwudi. We ask for evaluation, APIs, mentorship, market access, and permission to test with more churches. We are in R&D, not raising money yet." |
-| 3:27–3:35 | Scan to try it · https://twbconnect.vercel.app · Sources | "Scan the code, or visit twbconnect.vercel.app. Thank you." |
+| 2:29–2:47 | Also in the app: built to grow with the church | "And it grows with the church. The lead adds new team members. Members play ten church games, six of them new every day, for the Hub Cup. The follow-up team brings in its old list from Excel, Word, CSV or PDF. And the app installs on any phone or computer." |
+| 2:47–2:58 | Same TWB process. Fewer gaps. | "The process stays TWB's. The retyping and guesswork go. It works offline, AI drafts, a person approves, and prayer notes never reach AI." |
+| 2:58–3:06 | 75–85% | "Our target, once fully deployed: 75 to 85 percent more first-timers retained. A goal, not yet a result." |
+| 3:06–3:14 | The next five versions | "Next: a Red Carpet pilot, check-ins at every service, quiet-member alerts, local languages, then more churches." |
+| 3:14–3:29 | Team JETS | "We are Emmanuel, Joshua, Josephine, Elijah and Chukwudi. We ask for evaluation, APIs, mentorship, market access, and permission to test with more churches. We are in R&D, not raising money yet." |
+| 3:29–3:37 | Scan to try it · https://twbconnect.vercel.app · Sources | "Scan the code, or visit twbconnect.vercel.app. Thank you." |
 
 ## Sources shown in the video and the deck
 

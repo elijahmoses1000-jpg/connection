@@ -8,7 +8,7 @@ Everything here is outside the app: it is not built, deployed or tested with it,
 |---|---|
 | `connection-pitch-deck.pdf` | The 5-slide pitch deck, simplified after mentor feedback: three colours, icons, plain words. Slide 5 has the QR code and https://twbconnect.vercel.app. |
 | `connection-pitch-deck.pptx` | The same deck for PowerPoint: one full-slide image per slide, with speaker notes. |
-| `connection-demo-1080x1080.mp4` | The 3:35 demo video (1080 × 1080, H.264 with an AAC voice-over). |
+| `connection-demo-1080x1080.mp4` | The 3:37 demo video (1080 × 1080, H.264 with an AAC voice-over). |
 | `narration-script.md` | The voice-over lines with time codes, and every source cited. |
 | `qr-twbconnect.png`, `qr-twbconnect.svg` | The QR code for https://twbconnect.vercel.app. |
 
