@@ -26,6 +26,7 @@ import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
 import { clearOffline, queued } from '../offline';
 import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar, Logo } from '../ui';
+import { InstallApp } from '../InstallApp';
 
 /** Sneat's vertical menu, grouped under section headers. */
 const MENU = [
@@ -388,6 +389,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
             <span>Desk / </span>
             {page}
           </p>
+          <InstallApp className="btn quiet small" label="Install app" compact />
           <details className="user-menu">
             <summary aria-label={`Signed in as ${name}`}>
               <span className="who-line">

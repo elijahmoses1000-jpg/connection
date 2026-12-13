@@ -1,7 +1,7 @@
 import json, sys, re
 sys.path.insert(0, '../voice'); from lines import LINES
 t = json.load(open('timeline.json')); st = t['starts']; total = t['total']
-labels = {'open':'Connection: No one stays a stranger at TWB','discovery':'How it started','journey1':'How TWB welcomes first-timers today','leaks':'What we heard','statsA':'24% · 36 hours','statsB':'21× · 72%','solution':'Our answer','circle':'Everyone in the loop: one circle around every first-timer','intro':'The walkthrough','card':'Step 1, the card','welcome':'Step 2, the welcome','rotation':'Step 3, the rotation','crm':'Step 4, the command centre','fixes':'Same TWB process. Fewer gaps.','target':'75–85%','roadmap':'The next five versions','team':'Team JETS','end':'Scan to try it · https://twbconnect.vercel.app · Sources'}
+labels = {'open':'Connection: No one stays a stranger at TWB','discovery':'How it started','journey1':'How TWB welcomes first-timers today','leaks':'What we heard','statsA':'24% · 36 hours','statsB':'21× · 72%','solution':'Our answer','circle':'Everyone in the loop: one circle around every first-timer','intro':'The walkthrough','card':'Step 1, the card','welcome':'Step 2, the welcome','rotation':'Step 3, the rotation','crm':'Step 4, the command centre','more':'Also in the app: built to grow with the church','fixes':'Same TWB process. Fewer gaps.','target':'75–85%','roadmap':'The next five versions','team':'Team JETS','end':'Scan to try it · https://twbconnect.vercel.app · Sources'}
 keys = [k for k, _ in LINES]
 f = lambda x: f"{int(x)//60}:{int(round(x))%60:02d}" if True else ''
 def mmss(x):

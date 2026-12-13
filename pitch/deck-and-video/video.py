@@ -96,6 +96,15 @@ scenes['f_welcome'] = clip_frame('STEP 2 · THE WELCOME', 'Monday: group and mes
 scenes['f_rotation'] = clip_frame('STEP 3 · THE ROTATION', 'Calls that hand over')
 scenes['f_crm'] = clip_frame('STEP 4 · THE COMMAND CENTRE', 'Leaders see what works')
 
+# v1.11: what the app gained after the walkthrough was recorded: team members, games, import and export, install.
+more = [('more/tile-team.png', 'UserPlus', 'The lead adds team members'), ('more/tile-play.png', 'GameController', 'Church games and the Hub Cup'),
+        ('more/tile-data.png', 'FileArrowUp', 'Bring in your list: Excel, CSV, Word, PDF'), ('more/tile-install.png', 'DownloadSimple', 'Install on any phone or computer')]
+scenes['more'] = f'''<div class="scene" style="padding:64px 60px"><div class="kick">Also in the app</div>
+  <div class="h" style="font-size:58px;margin-top:14px">Built to grow with the church.</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:26px 28px;margin-top:34px">
+  {''.join(f'<div><div class="shot" style="border-radius:18px"><img src="img/{src}" style="height:270px;object-fit:cover;object-position:top"></div><div style="display:flex;align-items:center;gap:12px;margin-top:14px;font-size:27px;font-weight:700;line-height:1.15">{I(ic,34,"var(--volt)")}<span>{t}</span></div></div>' for src, ic, t in more)}
+  </div>{MARK}</div>'''
+
 fixes = [('IdentificationCard', 'Paper card', '1-minute card: QR or lounge'), ('Table', 'Typing into the sheet', 'Saved the moment it is sent'), ('CheckSquare', 'A tick box', 'A note for the next caller'),
          ('MagnifyingGlass', 'Guesswork', 'Counts in a command centre'), ('Users', 'First-timers only', 'Attendance, quiet members, groups')]
 scenes['fixes'] = f'''<div class="scene"><div class="kick">Same TWB process. Fewer gaps.</div>

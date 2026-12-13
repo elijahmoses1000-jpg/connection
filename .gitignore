@@ -19,3 +19,4 @@ pitch/deck-and-video/video.html
 pitch/deck-and-video/scenes.json
 pitch/voice/*.onnx
 pitch/voice/*.bin
+__pycache__/

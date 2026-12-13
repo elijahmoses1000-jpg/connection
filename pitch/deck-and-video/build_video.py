@@ -47,6 +47,7 @@ clip('card', 'f_card', 0, 28, 1.6, [(0, 9), (9, 14), (14, 22), (22, 28)], phone=
 clip('welcome', 'f_welcome', 0, 23.6, 1.45, [(0, 6.5), (6.5, 10), (10, 16), (16, 23.6)])
 clip('rotation', 'f_rotation', 0.5, 28.5, 1.7, [(0, 6), (6, 10), (10, 20.5), (20.5, 28)])
 clip('crm', 'f_crm', 0, 26, 1.65, [(0, 8), (8, 14), (14, 20), (20, 26)])
+still('more', fit('more', 12))
 still('fixes', fit('fixes', 9)); still('target', fit('target', 7)); still('roadmap', fit('roadmap', 7)); still('team', fit('team', 10)); still('end', fit('end', 8))
 json.dump({'starts': starts, 'total': T[0]}, open(H / 'timeline.json', 'w'), indent=1)
 lst = S / 'list.txt'; lst.write_text(''.join(f"file '{p}'\n" for p in segs))

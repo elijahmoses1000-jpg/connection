@@ -1,3 +1,5 @@
+// First, so the browser's one-time install event is never missed.
+import './install';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter/wght.css';

@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
  * Caches the app shell (page, scripts, styles, fonts) so every screen opens with no signal.
  * Nothing under /api/ is cached here. The app keeps its own scrubbed copy of recent pages (src/offline.ts). */
-const VERSION = 'connection-v6';
+const VERSION = 'connection-v7';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {

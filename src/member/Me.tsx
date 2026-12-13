@@ -1,7 +1,8 @@
 import { BellRinging, Compass, DeviceMobile, Key, SignOut, TextAa } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { startTour } from '../Tour';
-import { canPromptInstall, currentSubscription, isInstalled, promptInstall, pushSupport, turnOffPush, turnOnPush } from './push';
+import { currentSubscription, isInstalled, pushSupport, turnOffPush, turnOnPush } from './push';
+import { InstallApp } from '../InstallApp';
 import { AREAS } from '../../shared/connect';
 import { LANGUAGES } from '../../shared/member';
 import { memberError } from './Shell';
@@ -17,7 +18,6 @@ export function MemberMe() {
   const [phone, setPhone] = useState('');
   const [pushOn, setPushOn] = useState(false);
   const [pushNote, setPushNote] = useState('');
-  const [installable, setInstallable] = useState(canPromptInstall());
   const [saved, setSaved] = useState('');
   const [error, setError] = useState<string>();
   const w = t();
@@ -32,9 +32,6 @@ export function MemberMe() {
       })
       .catch(e => setError(memberError(e)));
     currentSubscription().then(sub => setPushOn(Boolean(sub)));
-    const ready = () => setInstallable(true);
-    window.addEventListener('install-ready', ready);
-    return () => window.removeEventListener('install-ready', ready);
   }, []);
 
   async function savePin(e: FormEvent) {
@@ -202,15 +199,10 @@ export function MemberMe() {
           <h2 id="install">
             <DeviceMobile size={20} aria-hidden="true" /> Add to your home screen
           </h2>
-          {installable ? (
-            <button type="button" className="btn primary" onClick={() => promptInstall().then(() => setInstallable(false))}>
-              Install the TWB app
-            </button>
-          ) : (
-            <p className="small">
-              On iPhone: tap Share, then Add to Home Screen. On Android: open the browser menu, then Install app or Add to Home screen.
-            </p>
-          )}
+          <p className="small muted">Opens full screen like any app, works with a weak signal, and stays in step with your account on every phone.</p>
+          <div>
+            <InstallApp className="btn primary" label="Install the TWB app" />
+          </div>
         </section>
       )}
 

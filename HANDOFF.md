@@ -1,5 +1,20 @@
 # Handoff: Connection Matters
 
+## Fits every phone, Install app button, demo video scene (13 December 2026)
+
+Asked for: the app did not fit phone screens properly (Android, iPhone, desktop); fit any phone layout, add an install function, keep everything in sync; and the updated demo video.
+
+- **Install app** (`src/install.ts`, `src/InstallApp.tsx`). `install.ts` is imported first in `main.tsx`, so the browser's one-time `beforeinstallprompt` event is never missed (it used to be caught only once `member/push.ts` loaded). Buttons: site header (icon only on phones), member app top bar and sidebar, desk navbar, and the card on the member Me page. Chrome, Edge and Samsung Internet show their own prompt; iPhone and iPad, Safari on a Mac and Firefox open a sheet with that browser's steps. The iPhone steps say to sign in once with phone number and PIN, because a Home Screen app on iOS keeps its own storage. Hidden once installed (`display-mode: standalone`, `navigator.standalone`, `appinstalled`). `push.ts` re-exports from `install.ts`. Service worker cache bumped to `connection-v7`.
+- **Fit fixes** (`src/styles-zap.css`, v1.11 blocks), found with a Playwright sweep of 29 routes at 320, 360, 375, 390, 414, 768 and 1280 px, signed in as desk lead and as a member:
+  - Text fields were 15px (`.sneat` theme), so Safari on iPhone zoomed in on every tap and the page then overflowed the screen. On touch screens and under 48rem every field is 16px.
+  - A white strip above the top bar on every phone page: the floating bars' top margin escaped the page, and the page root was white. `body` and `.member-body` are `flow-root`; the root is night blue (also removes the white flash when a page is pulled down on iOS).
+  - The member sign-up box was 340px wide on a 320px phone (the grid column grew to its widest line): column is now `minmax(0, 1fr)`.
+  - The site header's buttons spilled off the right edge under 375px: one row, "Church team" moves to the page below it under 30rem, the logo mark alone under 375px.
+  - The desk menu's close button showed 4px at the left edge while the menu was closed: the closed menu is now `visibility: hidden` (also keeps keyboard focus off it).
+  - `html, body { overflow-x: clip }` so nothing can push a page sideways (clip, not hidden, so sticky bars still work); long words wrap.
+- **Demo video.** New scene "Also in the app: built to grow with the church" after the command centre, with four real screens (add a team member, games and Hub Cup, import and export, the iPhone install steps) and its own Kokoro voice line (`pitch/voice/lines.py`, `v_more.wav`). Tiles in `pitch/deck-and-video/img/more/`. Narration script regenerated. The video is now 3:35.
+- **Not verified:** a real iPhone or Android install (checked in Playwright's iPhone 13 and desktop Chromium only). Chrome's own prompt cannot be triggered in a headless test, so the prompt path is untested; the steps sheet path is tested.
+
 ## Import and export for the follow-up team (13 December 2026)
 
 Asked for: let the church team upload its existing data as DOCX, Excel, CSV or PDF and start using the system, export as PDF, DOCX, Excel or CSV, put the relevant updates in the deck, and keep everything in sync.

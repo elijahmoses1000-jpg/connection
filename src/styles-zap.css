@@ -1607,3 +1607,176 @@ html[data-contrast='more'] .zap .muted {
   border-bottom: 1px solid var(--line, rgb(18 17 43 / 0.12));
   vertical-align: top;
 }
+
+/* ---------- v1.11: install the app (src/InstallApp.tsx) ---------- */
+
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.zap .member-top .install-btn {
+  color: #f2ebdd;
+  border-color: rgb(242 235 221 / 0.35);
+  background: transparent;
+}
+.member-side .side-install {
+  margin: 1rem 0 0.5rem;
+  align-self: flex-start;
+}
+/* Icon only on small screens, where the bar has no room for the words. */
+@media (max-width: 40rem) {
+  .install-btn .install-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .install-btn:has(.install-label) {
+    padding-inline: 0.6rem;
+  }
+}
+.install-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink, #12112b);
+  background: var(--surface, #fff);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+}
+.install-dialog::backdrop {
+  background: rgb(18 17 43 / 0.55);
+}
+.install-sheet {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+.install-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.install-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.install-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.5;
+}
+/* On a phone the steps rise from the bottom, where the thumb is. */
+@media (max-width: 40rem) {
+  .install-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+/* ---------- v1.11: fit every phone ---------- */
+
+/* Safari on iPhone zooms in when a field's text is under 16px, and the page then no longer fits the screen.
+   On touch screens every field is 16px. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .sneat input[type='text'],
+  .sneat input[type='tel'],
+  .sneat input[type='email'],
+  .sneat input[type='password'],
+  .sneat input[type='search'],
+  .sneat input[type='date'],
+  .sneat input[type='datetime-local'],
+  .sneat input[type='number'],
+  .sneat select,
+  .sneat textarea,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Nothing may push the page sideways: clip, without making the page a scroll box (sticky bars keep working). */
+html,
+body {
+  overflow-x: clip;
+}
+html {
+  text-size-adjust: 100%;
+}
+
+/* Long words, links and numbers wrap instead of widening the page. */
+.sneat main,
+.member-main,
+.content-wrapper {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.content-wrapper img,
+.member-main img {
+  max-width: 100%;
+}
+
+/* The member sign-up box: the column fits the screen, not the widest line inside it. */
+.gate-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gate-box,
+.gate-box > * {
+  min-width: 0;
+}
+
+/* The site header on small phones: one row, the install icon and "Open the app". The team link is in the page below. */
+.site-nav .nav-actions {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+@media (max-width: 30rem) {
+  .site-nav .nav-actions .hide-narrow {
+    display: none;
+  }
+  .site-nav .nav-actions .btn {
+    padding-inline: 0.85rem;
+  }
+}
+/* Under 375px: the logo mark alone (the link keeps its "Connection, home" name for screen readers). */
+@media (max-width: 23.4rem) {
+  .site-nav .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .site-nav .wordmark .mark {
+    font-size: 1rem;
+  }
+}
+
+/* The floating top bars kept their margin outside the page, leaving a white strip above them on phones,
+   and white showed again when a page was pulled down. The page behind every screen is now the app's night blue. */
+body,
+.member-body {
+  display: flow-root;
+}
+html:root {
+  background: #1b1a3f;
+}
+
+/* The desk menu on phones and tablets: while closed it is hidden, not just slid away, so no edge of it shows
+   and keyboard focus cannot land on links that are off screen. */
+@media (max-width: 74.99rem) {
+  .layout-wrapper[data-menu='closed'] .layout-menu {
+    visibility: hidden;
+    transition:
+      transform 220ms var(--ease, ease),
+      visibility 0s linear 220ms;
+  }
+}

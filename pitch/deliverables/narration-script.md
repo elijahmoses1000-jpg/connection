@@ -1,6 +1,6 @@
 # Connection demo video: narration script (Team JETS)
 
-The video is 1080 × 1080 and 3:20 long. It has a voice-over: these lines, read by an open-source text-to-speech voice (Kokoro, voice af_heart) generated on our machine, with no paid service. Every point is also on screen as text. To record your own voice instead, read the lines at the time codes below and replace the audio track.
+The video is 1080 × 1080 and 3:35 long. It has a voice-over: these lines, read by an open-source text-to-speech voice (Kokoro, voice af_heart) generated on our machine, with no paid service. Every point is also on screen as text. To record your own voice instead, read the lines at the time codes below and replace the audio track.
 
 | Time | On screen | Voice-over |
 |---|---|---|
@@ -8,20 +8,21 @@ The video is 1080 × 1080 and 3:20 long. It has a voice-over: these lines, read 
 | 0:05–0:14 | How it started | "It began with a conversation with a TWB member who knows the follow-up system. They are a member, not the Red Carpet lead." |
 | 0:14–0:26 | How TWB welcomes first-timers today | "A first-timer meets the pastor in the lounge, and fills a Red Carpet card. It goes into a Google Sheet, and callers phone through the week, ticking a box." |
 | 0:26–0:35 | What we heard | "Sunday works. The week after is where people slip away. Cards are retyped, a tick hides what was said, and retention is dropping." |
-| 0:35–0:48 | 24% · 85% / 60% / 15% | "Only 24 percent of first-time guests who left their details heard anything within 30 days. A visit within 36 hours brings back about 85 percent; after a week, 15." |
-| 0:48–0:57 | 25%+ · r = 0.70 | "Structure pays: churches with a plan report a quarter or more of visitors joining. And a study in Uganda found discipleship is what keeps people." |
+| 0:35–0:48 | 24% · 36 hours | "Only 24 percent of first-time guests who left their details heard anything within 30 days. A visit within 36 hours brings back about 85 percent; after a week, 15." |
+| 0:48–0:57 | 21× · 72% | "Structure pays: churches with a plan report a quarter or more of visitors joining. And a study in Uganda found discipleship is what keeps people." |
 | 0:57–1:07 | Our answer | "Connection joins the card, the sheet and the calls in one shared desk, so every first-timer hears from a person within 36 hours." |
 | 1:07–1:19 | Everyone in the loop: one circle around every first-timer | "TWB already has the people. Connection keeps them joined up, so each one knows what the last one did." |
-| 1:19–1:23 | The walkthrough: Chidi, the case in TWB’s brief | "Let's follow Chidi, the first-timer in TWB's brief." |
+| 1:19–1:23 | The walkthrough | "Let's follow Chidi, the first-timer in TWB's brief." |
 | 1:23–1:41 | Step 1, the card | "Chidi scans the QR code at his seat, fills in a one-minute card, and agrees to be contacted. Nobody types it again." |
 | 1:41–1:57 | Step 2, the welcome | "On Monday, one tap suggests a real TWB group and drafts a welcome. A person approves it, and sends it from their own WhatsApp." |
 | 1:57–2:14 | Step 3, the rotation | "Each caller sees the last caller's note. Bisi claims a first-timer, logs the call, and leaves a note for the next volunteer." |
 | 2:14–2:29 | Step 4, the command centre | "Leaders see how fast people are reached, who came back, and who joined a group. Counts only, never names." |
-| 2:29–2:40 | Same TWB process. Fewer gaps. | "The process stays TWB's. The retyping and guesswork go. It works offline, AI drafts, a person approves, and prayer notes never reach AI." |
-| 2:40–2:49 | 75–85% | "Our target, once fully deployed: 75 to 85 percent more first-timers retained. A goal, not yet a result." |
-| 2:49–2:57 | The next five versions | "Next: a Red Carpet pilot, check-ins at every service, quiet-member alerts, local languages, then more churches." |
-| 2:57–3:12 | Team JETS | "We are Emmanuel, Joshua, Josephine, Elijah and Chukwudi. We ask for evaluation, APIs, mentorship, market access, and permission to test with more churches. We are in R&D, not raising money yet." |
-| 3:12–3:20 | Scan to try it · https://twbconnect.vercel.app · Sources | "Scan the code, or visit twbconnect.vercel.app. Thank you." |
+| 2:29–2:45 | Also in the app: built to grow with the church | "And it grows with the church. The lead adds new team members. Members play church games for the Hub Cup. The follow-up team brings in its old list from Excel, Word, CSV or PDF. And the app installs on any phone or computer." |
+| 2:45–2:56 | Same TWB process. Fewer gaps. | "The process stays TWB's. The retyping and guesswork go. It works offline, AI drafts, a person approves, and prayer notes never reach AI." |
+| 2:56–3:04 | 75–85% | "Our target, once fully deployed: 75 to 85 percent more first-timers retained. A goal, not yet a result." |
+| 3:04–3:13 | The next five versions | "Next: a Red Carpet pilot, check-ins at every service, quiet-member alerts, local languages, then more churches." |
+| 3:13–3:27 | Team JETS | "We are Emmanuel, Joshua, Josephine, Elijah and Chukwudi. We ask for evaluation, APIs, mentorship, market access, and permission to test with more churches. We are in R&D, not raising money yet." |
+| 3:27–3:35 | Scan to try it · https://twbconnect.vercel.app · Sources | "Scan the code, or visit twbconnect.vercel.app. Thank you." |
 
 ## Sources shown in the video and the deck
 
