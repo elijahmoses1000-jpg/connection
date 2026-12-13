@@ -61,18 +61,19 @@ bars = ''.join(f'''<div style="display:flex;align-items:center;gap:18px;margin-t
   <div style="height:44px;width:{w*6.2}px;background:{c};border-radius:12px"></div><div style="font-size:34px;font-weight:800">~{w}%</div></div>''' for a, w, c in [('36 hours', 85, 'var(--bio)'), ('72 hours', 60, 'var(--volt)'), ('1 week', 15, 'var(--verm)')])
 scenes['statsA'] = f'''<div class="scene" style="justify-content:center"><div class="kick">What research says</div>
   <div style="display:flex;gap:28px;align-items:flex-end;margin-top:30px"><div style="font-size:170px;font-weight:800;line-height:.9;color:var(--volt)">24%</div>
-  <div style="font-size:36px;line-height:1.25;font-weight:600;padding-bottom:10px">of church guests who left their details got any follow-up within 30 days.</div></div>
-  <div class="ref" style="margin-top:14px">Faith Perceptions study of 504 guests, reported by Outreach Magazine.</div>
+  <div style="font-size:36px;line-height:1.25;font-weight:600;padding-bottom:10px">of guests who left their details heard anything within 30 days: 119 of 504.</div></div>
+  <div class="ref" style="margin-top:14px">Faith Perceptions survey of 1,321 first-time guests, reported by Outreach Magazine.</div>
   <div style="font-size:40px;font-weight:800;margin-top:56px">Guests who return, by time to first contact</div>{bars}
-  <div class="ref" style="margin-top:20px">A practitioner rule of thumb (Herb Miller; Bill Easum cites 24 hours). We found no primary study behind it.</div>{MARK}</div>'''
+  <div class="ref" style="margin-top:20px">Herb Miller, via ChurchLeadership.com. A practitioner estimate, not a controlled study.</div>{MARK}</div>'''
 
-scenes['statsB'] = f'''<div class="scene" style="justify-content:center"><div class="kick">Speed and friendship matter</div>
-  <div style="display:flex;gap:28px;align-items:center;margin-top:34px"><div style="font-size:150px;font-weight:800;line-height:.9;color:var(--bio)">21×</div>
-  <div style="font-size:38px;line-height:1.25;font-weight:600">Online sales leads called within 5 minutes were 21× likelier to qualify than at 30 minutes.</div></div>
-  <div class="ref" style="margin-top:14px">Oldroyd, Lead Response Management Study (MIT and InsideSales.com, 2007); HBR, 2011. Sales leads, not churches. We found no MIT study on church follow-up.</div>
-  <div style="display:flex;gap:28px;align-items:center;margin-top:60px"><div style="font-size:120px;font-weight:800;line-height:.9;color:var(--lilac)">72%</div>
-  <div style="font-size:38px;line-height:1.25;font-weight:600">of members with a best friend at church attend weekly, against 51% of those without.</div></div>
-  <div class="ref" style="margin-top:14px">Gallup and Group Publishing survey of 1,002 church members, 2004. A correlation, not proof of cause.</div>{MARK}</div>'''
+scenes['statsB'] = f'''<div class="scene" style="justify-content:center"><div class="kick">What keeps people</div>
+  <div style="display:flex;gap:28px;align-items:center;margin-top:34px"><div style="font-size:150px;font-weight:800;line-height:.9;color:var(--bio)">25%+</div>
+  <div style="font-size:38px;line-height:1.25;font-weight:600">of visitors join churches that run a structured follow-up plan.</div></div>
+  <div class="ref" style="margin-top:14px">Church follow-up practitioners (REACHRIGHT). A benchmark, not a study.</div>
+  <div style="display:flex;gap:28px;align-items:center;margin-top:56px"><div style="font-size:120px;font-weight:800;line-height:.9;color:var(--lilac);white-space:nowrap">r = 0.70</div>
+  <div style="font-size:36px;line-height:1.25;font-weight:600">Bible study and discipleship best predict who stays.</div></div>
+  <div class="ref" style="margin-top:14px">Uganda study of 234 congregants and leaders (IJRISS, 2025). The model explains 65.9% of retention.</div>
+  <div class="ref" style="margin-top:40px">Outside church: leads answered within an hour do far better than after a day (Oldroyd, MIT and InsideSales; HBR 2011).</div>{MARK}</div>'''
 
 scenes['solution'] = f'''<div class="scene" style="justify-content:center"><div class="kick">Our answer</div>
   <div class="h" style="font-size:62px;line-height:1.12">For TWB’s Red Carpet team, <span class="volt">Connection</span> joins the card, the sheet and the call rotation in <span class="bio">one shared desk</span>.</div>
@@ -80,7 +81,7 @@ scenes['solution'] = f'''<div class="scene" style="justify-content:center"><div 
 
 scenes['intro'] = f'''<div class="scene" style="justify-content:center"><div class="kick">The walkthrough</div>
   <div class="h" style="font-size:80px">Follow one first-timer, start to finish.</div>
-  <div class="p">Adaora, from Ikeja. <span style="color:rgba(242,235,221,.6)">(A fictional visitor.)</span></div>{MARK}</div>'''
+  <div class="p">Chidi, new to Lagos: the case in TWB’s brief. <span style="color:rgba(242,235,221,.6)">(Sample data.)</span></div>{MARK}</div>'''
 
 # clip frames: header + empty box. Desk: video at (40,250) 1000x625. Phone: video at (90,230) 380x760
 def clip_frame(step, title, phone=False):
@@ -101,7 +102,7 @@ scenes['fixes'] = f'''<div class="scene"><div class="kick">Same TWB process. Few
   <div style="display:flex;flex-direction:column;gap:30px;margin-top:50px">
   {''.join(f'<div style="display:flex;align-items:center;gap:20px">{I(ic,52,"var(--verm)")}<div style="width:300px;font-size:32px;font-weight:700;color:rgba(242,235,221,.75);text-decoration:line-through">{a}</div>{I("ArrowRight",40,"var(--volt)")}<div class="card" style="flex:1;padding:16px 22px;font-size:32px;font-weight:800;border-radius:18px">{b}</div></div>' for ic, a, b in fixes)}
   </div>
-  <div style="margin-top:auto;margin-bottom:70px;display:flex;gap:16px;align-items:center;font-size:32px;font-weight:600">{I('ShieldCheck',52,'var(--bio)')}<span>AI suggests and drafts. A person approves and sends. Prayer notes never reach AI.</span></div>{MARK}</div>'''
+  <div style="margin-top:auto;margin-bottom:70px;display:flex;gap:16px;align-items:center;font-size:32px;font-weight:600">{I('ShieldCheck',52,'var(--bio)')}<span>Works offline. AI drafts, a person approves. Prayer notes never reach AI.</span></div>{MARK}</div>'''
 
 scenes['target'] = f'''<div class="scene" style="justify-content:center"><div class="kick">Our target, once fully deployed</div>
   <div style="font-size:220px;font-weight:800;line-height:.95;color:var(--volt);margin-top:30px;letter-spacing:-.03em">75–85%</div>
@@ -116,7 +117,7 @@ scenes['roadmap'] = f'''<div class="scene"><div class="kick">The next five versi
   {''.join(f'<div style="display:flex;gap:30px;align-items:center;position:relative"><div style="width:46px;height:46px;border-radius:50%;background:{cols[i]};border:7px solid var(--indigo);box-shadow:0 0 0 4px {cols[i]};flex:none"></div><div><div class="mono" style="font-size:28px;color:{cols[i]}">{v}</div><div style="font-size:42px;font-weight:700;line-height:1.2">{t}</div></div></div>' for i, (v, t) in enumerate(road))}
   </div>{MARK}</div>'''
 
-team = [('E', 'Mr. Emmanuel', 'UX and product testing', 'var(--volt)'), ('J', 'Mr. Joshua', 'Product development, technical PM', 'var(--bio)'), ('J', 'Dr. Josephine', 'Product development, technical PM', 'var(--lilac)'), ('E', 'Elijah', 'Backend, AI, deployment', 'var(--volt)'), ('C', 'Mr. Chukwudi', 'Frontend, AI, system design', 'var(--bio)')]
+team = [('E', 'Emmanuel', 'User testing; business professional', 'var(--volt)'), ('J', 'Joshua', 'Product lead; embedded and IoT, 5+ years', 'var(--bio)'), ('J', 'Dr. Josephine', 'Research and venture; eye-care founder', 'var(--lilac)'), ('E', 'Elijah Moses', 'AI and full stack, 10 years', 'var(--volt)'), ('C', 'Chukwudi', 'Full stack and IoT developer', 'var(--bio)')]
 asks = ['Ongoing evaluation as a case study', 'A few production APIs', 'Mentorship', 'Market access', 'Permission to test with other churches']
 scenes['team'] = f'''<div class="scene"><div class="kick">Team JETS · who built what</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px 26px;margin-top:40px">
@@ -133,12 +134,12 @@ scenes['end'] = f'''<div class="scene"><div style="display:flex;align-items:cent
   </div>
   <div class="kick" style="margin-top:40px">Sources</div>
   <div class="ref" style="font-size:22px;margin-top:12px;line-height:1.5">
-  Faith Perceptions guest study (504 guests), via Outreach Magazine.<br>
-  Herb Miller, 36-hour rule; Bill Easum, 24 hours. Practitioner estimates.<br>
+  Faith Perceptions survey of 1,321 first-time guests, via Outreach Magazine.<br>
+  Herb Miller, 36-hour rule, via ChurchLeadership.com. A practitioner estimate.<br>
+  REACHRIGHT, structured follow-up benchmark. Practitioner figure.<br>
+  Kasibayo, Nuwatuhaire, Ainomugisha, IJRISS 9(14), 2025, West Ankole, Uganda.<br>
   J. Oldroyd, Lead Response Management Study, MIT and InsideSales.com, 2007; HBR, 2011.<br>
-  Gallup and Group Publishing, “Friendship Feeds the Flock”, 2004.<br>
-  Lifeway Research, 2025: 80% of churches use printed guest cards.<br>
-  TWB member interview, December 2026. App screens use fictional sample data.</div>
+  TWB Challenge 02 brief (Chidi). TWB member interview, December 2026. App screens use fictional sample data.</div>
   <div class="kick" style="margin-top:auto;margin-bottom:0;color:var(--bio)">Team JETS · TWB AI Hackathon 2026</div></div>'''
 
 # captions (transparent overlays)
@@ -148,10 +149,10 @@ def cap_phone(text):
     return f'<div class="scene ov" style="padding:0"><div style="position:absolute;left:520px;right:44px;top:300px;bottom:84px;color:var(--bone);font-size:46px;font-weight:700;line-height:1.22"><div>{text}</div></div></div>'
 caps = {
  'card': [cap_phone(t) for t in [
-   'Adaora scans the QR at her seat. <span class="volt">No paper card.</span>',
+   'Chidi scans the QR at his seat. <span class="volt">No paper card.</span>',
    'Phone and area. <span class="volt">Ikeja</span>, like many first-timers.',
-   'What she hopes to find. A volunteer reads this to suggest a group.',
-   'She agrees to be kept and contacted. <span class="volt">Saved instantly</span>, no retyping.']],
+   'What he hopes to find. A volunteer reads this to suggest a group.',
+   'He agrees to be kept and contacted. <span class="volt">Saved instantly</span>, no retyping.']],
  'welcome': [cap_desk(t) for t in [
    'Monday: the desk lists every first-timer who still needs a welcome.',
    'Suggest a group: a real TWB group, with the reasons.',

@@ -66,7 +66,7 @@ const HONEST: [string, string, string][] = [
   ['Works offline', 'Real', 'Saved pages open with no signal. Calls, lounge cards and check-ins wait on the phone and send when the signal returns.'],
   ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet.'],
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
-  ['Church CRM', 'Connected', 'Built in and live: every card, call, stage change and group join lands in one record (Command centre, People, Records, Audit) as it happens. A copy to Twenty CRM starts once TWB adds its Twenty key.'],
+  ['Church CRM', 'Connected', 'Built in and live: every card, call, stage change and group join lands in one record (Command centre, People, Records, Audit) as it happens.'],
 ];
 
 // The live neighbourhood scene beside the front door (three.js, loaded after the page shows).

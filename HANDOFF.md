@@ -1,5 +1,14 @@
 # Handoff: Connection Matters
 
+## Offline, personalised CareX, voice-note languages, Chidi in the deck and video (13 December 2026)
+
+- **Works offline.** `src/offline.ts` keeps a scrubbed copy of each read route in IndexedDB (`connection-offline`): no access codes, tokens, or fields named pastoral, prayer or care note. Copies older than a day are not shown, and signing out clears them (the desk asks first if changes are still waiting). When the network is down, `api()` answers reads from that copy, and queues everyday writes (touchpoints, follow-ups, stage, attendance, lounge, member prefs, RSVP, hub join, one-tap return). A queued call log claims the person first when it is sent. Codes are added at send time, so nothing sends after sign-out; a locked desk (401) waits for the PIN. `src/components/OfflineBar.tsx` shows what is saved and waiting. `public/sw.js` (v6) caches the whole app shell. The access-code check never uses the saved copy (`fresh: true`), so a locked desk cannot be opened offline. Tested in Chromium: an offline reload, saved pages, a queued call sent on reconnect, and no codes or private fields in the saved copy. Not tested on a real phone.
+- **CareX personalised.** `carexAbout()` in `backend/index.ts` gives CareX the member's work, interests, hubs joined, journey stage, visits, weeks in the app and the next 3 events. Never prayer or pastoral notes, gender, marital status, phone or email. The persona tells it to use these gently and invent nothing beyond them. Checked locally with a captured prompt.
+- **Voice-note languages.** `shared/speech-data.ts` maps the app languages to device speech tags (English tries `en-NG` first) and lists open speech hours from the [AfriSpeech Selector](https://github.com/AfriSpeech/afrispeech-selector) catalogue (CC-BY-4.0; each dataset has its own licence): Yorùbá about 126 hours, Igbo 169, Hausa 124, Naija Pidgin 33 (AfriSpeech, WAXAL, Open Bible). The selector itself is a Python tool that downloads from Hugging Face, which this environment's network does not allow, so nothing was downloaded. Next step for a Nigerian speech model: run `afrispeech-select` for `yor`, `ibo`, `hau`, `pcm` and fine-tune a small on-device model.
+- **Church CRM.** The homepage now says the built-in CRM (Command centre, People, Records, Audit) is **Connected**, which is true: every action lands in the same record live. The outside copy to Twenty still needs `CRM_BASE_URL` and `CRM_API_KEY`; it is not mentioned on the homepage, deck or video.
+- **Deck.** Slide 1 tells Chidi's story from the brief, with four sourced stats: 85/60/15% by 36 hours, 72 hours and a week (Herb Miller, a practitioner estimate); Faith Perceptions, 119 of 504 guests (24%) followed up at 30 days out of 1,321 surveyed (Outreach Magazine); 25%+ joining with a structured plan (REACHRIGHT, a practitioner benchmark); Uganda study of 234, r = 0.702, model explains 65.9% (Kasibayo, Nuwatuhaire and Ainomugisha, IJRISS 9(14), 2025, DOI 10.47772/IJRISS.2025.914MG00223). The full Uganda paper and the Outreach and REACHRIGHT pages could not be opened from this network, so these figures are as given by the team and the search results, not checked against the full text. Slide 4 names the TWB member walkthrough as the practical test case. Slide 3 mentions personalised CareX.
+- **Video.** Re-recorded the card and welcome clips with Chidi Okafor (sample data), new stats scenes and narration, offline in the closing scene, current team roles, and new sources. Fixed the card clip: the phone recording only filled a quarter of its frame (grey elsewhere, also in the earlier video), now cropped to the screen. The video is 3:20.
+
 ## Deck rebuilt to the judging outline (13 December 2026)
 
 The 5 slides now follow the organisers' outline:
@@ -9,7 +18,7 @@ The 5 slides now follow the organisers' outline:
 4. **Impact and feasibility**: the 75–85% goal (marked as a goal), who benefits, and pilot, then every service, then more churches.
 5. **Team and live demo**: new roles and backgrounds, team photos with backgrounds removed (rembg, BiRefNet portrait model) on yellow discs, and the QR code.
 
-Not changed: the demo video and narration script still follow the earlier deck. There is still no photo of Chukwudi. We have no TWB first-timer counts, so the deck gives none.
+There is still no photo of Chukwudi. We have no TWB first-timer counts, so the deck gives none.
 
 ## Voice notes on the device, from Handy (13 December 2026)
 

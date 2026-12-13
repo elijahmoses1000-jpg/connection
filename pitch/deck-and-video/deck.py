@@ -50,27 +50,28 @@ def card(inner, style=''):
     return f'<div style="background:var(--navy2);border-radius:28px;padding:30px 34px;{style}">{inner}</div>'
 
 # 1. THE PROBLEM: one guest's story, then the numbers
-story = [('Armchair', 'Sunday 1', 'The pastor welcomes Adaora in the lounge. She fills in a paper card.'),
-         ('PhoneCall', 'That week', 'The card is retyped into a sheet. Three callers ring her, each starting from zero.'),
-         ('TrendDown', 'Week 6', 'Nobody remembers what she shared. She sits at the back, then stops coming.')]
+story = [('IdentificationCard', 'First Sunday', 'New to Lagos, Chidi visits. He fills in a welcome card and goes home. Nobody calls.'),
+         ('Armchair', 'Next visits', 'He comes twice more, sits in the same seat and leaves early.'),
+         ('TrendDown', 'Six months on', 'He says he never really &ldquo;got in&rdquo;.')]
 story_html = ''.join(f'''<div style="display:flex;gap:24px;align-items:flex-start">
   <div class="ring" style="width:72px;height:72px;margin:0;flex:none;border-width:3px">{I(ic, 36, 'var(--yellow)')}</div>
   <div><div style="font-size:22px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow)">{t}</div>
   <div style="font-size:29px;line-height:1.3;margin-top:4px">{d}</div></div></div>''' for ic, t, d in story)
-stats = [('24%', 'of 504 church guests heard anything back within 30 days.', 'Faith Perceptions study, Outreach Magazine'),
-         ('21×', 'likelier to qualify when a lead is called in 5 minutes, not 30.', 'Oldroyd, MIT and InsideSales (sales leads, not churches)'),
-         ('80%', 'of churches still use printed guest cards.', 'Lifeway Research, 2025')]
+stats = [('85%', 'come back when visited within 36 hours. 60% within 72 hours, 15% after a week.', 'Herb Miller, via ChurchLeadership.com (practitioner estimate)'),
+         ('24%', 'Only 119 of 504 guests who left their details heard anything within 30 days.', 'Faith Perceptions survey of 1,321 first-time guests, Outreach Magazine'),
+         ('25%+', 'of visitors join churches that run a structured follow-up plan.', 'Church follow-up practitioners (REACHRIGHT); a benchmark, not a study'),
+         ('r&nbsp;=&nbsp;0.70', 'Discipleship (Bible study, mentors, new-convert classes) best predicts who stays.', 'Uganda study of 234 church members, IJRISS 2025: model explains 65.9%')]
 stats_html = ''.join('''<div style="display:flex;gap:26px;align-items:center">
-  <div style="font-size:84px;font-weight:800;color:var(--yellow);line-height:1;width:210px;flex:none;letter-spacing:-.03em">{0}</div>
-  <div><div style="font-size:27px;line-height:1.25">{1}</div><div style="font-size:18px;color:var(--soft);margin-top:6px">{2}</div></div></div>'''.format(*x) for x in stats)
+  <div style="font-size:66px;font-weight:800;color:var(--yellow);line-height:1;width:230px;flex:none;letter-spacing:-.03em;white-space:nowrap">{0}</div>
+  <div><div style="font-size:25px;line-height:1.25">{1}</div><div style="font-size:17px;color:var(--soft);margin-top:6px">{2}</div></div></div>'''.format(*x) for x in stats)
 slides.append(f'''<section class="slide">
   <div class="kick">The problem · Challenge 02: Connection Matters</div>
   <h1 style="font-size:64px">TWB welcomes new people well.<br><span class="y">Keeping them requires MORE.</span></h1>
-  <div style="display:flex;gap:56px;margin-top:48px;flex:1;min-height:0;margin-bottom:56px;align-items:center">
-    {card(f'<div style="font-size:40px;font-weight:800;margin-bottom:30px">Meet Adaora, new in Lagos</div><div style="display:flex;flex-direction:column;gap:30px">{story_html}</div>', 'flex:1.05;min-width:0')}
-    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:40px;min-width:0">{stats_html}</div>
+  <div style="display:flex;gap:56px;margin-top:44px;flex:1;min-height:0;margin-bottom:56px;align-items:center">
+    {card(f'<div style="font-size:40px;font-weight:800;margin-bottom:30px">Meet Chidi</div><div style="display:flex;flex-direction:column;gap:30px">{story_html}</div>', 'flex:0.9;min-width:0')}
+    <div style="flex:1.1;display:flex;flex-direction:column;justify-content:center;gap:30px;min-width:0">{stats_html}</div>
   </div>
-  {foot('Adaora is fictional. Her steps are how TWB follows up today, as a member described it to us.')}
+  {foot('Chidi is the case in TWB&#39;s Challenge 02 brief. Sales research agrees: call within the hour (Oldroyd, MIT; HBR 2011).')}
 </section>''')
 
 # 2. THE SOLUTION: value proposition, the nine-step flow, what makes it different
@@ -127,7 +128,7 @@ slides.append(f'''<section class="slide">
   <div style="display:flex;gap:64px;margin-top:44px;flex:1;min-height:0;margin-bottom:54px">
     <div style="width:600px;flex:none;align-self:center"><div class="shot" style="aspect-ratio:1280/1321;border:3px solid rgba(242,235,221,.18)"><img src="img/suggest_crop.png" style="object-fit:contain"></div></div>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:34px;justify-content:center">
-      <div style="font-size:27px;line-height:1.35">AI reads the guest&#39;s own words on the card, matches them to TWB&#39;s real groups, drafts the welcome and the &ldquo;we missed you&rdquo; check-ins, and writes the leaders&#39; report from counts.</div>
+      <div style="font-size:27px;line-height:1.35">AI reads the guest&#39;s own words on the card, matches them to TWB&#39;s real groups, drafts the welcome and the &ldquo;we missed you&rdquo; check-ins, and writes the leaders&#39; report from counts. In the member app, CareX answers each person with their own hubs, interests and next events.</div>
       <div style="display:flex;gap:12px;align-items:flex-start">{''.join(loop_html)}</div>
       <div style="display:flex;flex-direction:column;gap:16px">{guard_html}</div>
     </div>
@@ -155,7 +156,7 @@ slides.append(f'''<section class="slide">
       <div style="font-size:28px;color:var(--soft)">Our goal, once fully running</div>
       <div style="font-size:170px;font-weight:800;color:var(--yellow);line-height:.95;letter-spacing:-.04em;margin-top:8px;white-space:nowrap">75–85%</div>
       <div style="font-size:48px;font-weight:800;line-height:1.1;margin-top:14px">more first-timers who stay.</div>
-      <div style="font-size:24px;color:var(--soft);margin-top:22px;line-height:1.35">Tested with 500 fictional members and 12 weeks of attendance. Runs on the phones the team already has: no new hardware, no app store.</div>
+      <div style="font-size:24px;color:var(--soft);margin-top:22px;line-height:1.35">Test case: a TWB member who knows the follow-up walked us through it (lounge, paper card, Google Sheet, callers ticking a box). We rebuilt each step around that, then ran 500 fictional members through 12 weeks.</div>
     </div>
     <div style="flex:1;display:flex;flex-direction:column;gap:30px;min-width:0">
       <div style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)">Who benefits</div>

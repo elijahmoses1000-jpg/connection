@@ -873,7 +873,7 @@ export function PersonPage() {
             {p.kind === 'visitor' && !p.simulated && p.crmStatus && (
               <p className="muted small" style={{ marginTop: '1rem' }}>
                 CRM:{' '}
-                {{ pending: 'saved here, sending the Twenty copy', synced: 'saved here and in Twenty', failed: 'saved here; the Twenty copy failed, retry from the Command centre', skipped: 'saved in the church CRM' }[
+                {{ pending: 'saved in the church CRM', synced: 'saved in the church CRM', failed: 'saved in the church CRM', skipped: 'saved in the church CRM' }[
                   p.crmStatus
                 ]}
               </p>
