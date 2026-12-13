@@ -49,8 +49,8 @@ slides = []
 # 1. PROBLEM
 slides.append(f'''<section class="slide">
   <div class="kick">The problem</div>
-  <h1>TWB welcomes new people well.<br><span class="y">Keeping them is harder.</span></h1>
-  <div style="margin-top:80px">{steps([
+  <h1 style="font-size:68px">TWB welcomes new people well.<br><span class="y">Keeping them requires MORE</span>, and the MORE<br>is the secret to retention and church growth.</h1>
+  <div style="margin-top:56px">{steps([
       ('Armchair', 'Welcome', 'in the lounge'),
       ('IdentificationCard', 'Paper card', 'typed in later'),
       ('PhoneCall', 'Phone calls', 'no shared notes'),
