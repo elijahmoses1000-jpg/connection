@@ -22,6 +22,7 @@ import {
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { VOLUNTEERS, volunteerName } from '../../shared/people';
 import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
+import { clearOffline, queued } from '../offline';
 import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar, Logo } from '../ui';
 
@@ -94,7 +95,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     adminToken.set(code.trim());
     sessionStorage.removeItem('connection.locked');
     try {
-      await api('/api/admin/check', { admin: true });
+      await api('/api/admin/check', { admin: true, fresh: true });
       onDone();
     } catch (err) {
       adminToken.clear();
@@ -306,7 +307,10 @@ export function DeskShell({ current, children }: { current: string; children: Re
     );
 
   const name = volunteerName(volunteer);
-  const signOut = () => {
+  const signOut = async () => {
+    const waiting = (await queued()).length;
+    if (waiting && !window.confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} still waiting for a signal. Signing out deletes ${waiting === 1 ? 'it' : 'them'} from this phone. Sign out anyway?`)) return;
+    await clearOffline();
     adminToken.clear();
     deskVolunteer.clear();
     setVolunteer('');
@@ -385,7 +389,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
                 <UserSwitch size={18} />
                 Not you? Switch person
               </button>
-              <button type="button" className="dropdown-item" onClick={signOut}>
+              <button type="button" className="dropdown-item" onClick={() => void signOut()}>
                 <SignOut size={18} />
                 Sign out
               </button>

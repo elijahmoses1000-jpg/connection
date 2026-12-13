@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { GROUPS, STAGES, VOLUNTEERS, groupName, type Stage } from '../../shared/people';
-import { api, currentRoute, pins } from '../api';
+import { api, currentRoute, pins, type ApiError } from '../api';
 import { PushPin } from '@phosphor-icons/react';
 import {
   Avatar,
@@ -262,7 +262,8 @@ function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => 
       setLogged(true);
       await reload();
     } catch (e) {
-      setError(deskError(e));
+      if ((e as ApiError).queued) setLogged(true);
+      else setError(deskError(e));
     }
   }
 
@@ -872,7 +873,7 @@ export function PersonPage() {
             {p.kind === 'visitor' && !p.simulated && p.crmStatus && (
               <p className="muted small" style={{ marginTop: '1rem' }}>
                 CRM:{' '}
-                {{ pending: 'sending', synced: 'saved in the CRM', failed: 'not sent, retry from the CRM', skipped: 'no CRM connected' }[
+                {{ pending: 'saved here, sending the Twenty copy', synced: 'saved here and in Twenty', failed: 'saved here; the Twenty copy failed, retry from the Command centre', skipped: 'saved in the church CRM' }[
                   p.crmStatus
                 ]}
               </p>

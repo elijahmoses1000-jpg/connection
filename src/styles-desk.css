@@ -1063,3 +1063,60 @@ details summary {
 @keyframes dictate-pulse {
   50% { opacity: 0.45; }
 }
+
+/* Offline bar (src/components/OfflineBar.tsx): one line, bottom of every screen. */
+.offline-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(640px, calc(100vw - 24px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #1b1a3f;
+  color: #f2ebdd;
+  font: 500 14px/1.35 system-ui, sans-serif;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.offline-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffc914;
+}
+.offline-dot.on {
+  background: #4ade80;
+}
+.offline-text {
+  flex: 1;
+}
+.offline-btn {
+  flex: none;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #f2ebdd;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.offline-btn:focus-visible {
+  outline: 2px solid #ffc914;
+  outline-offset: 2px;
+}
+.dictate-lang {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}

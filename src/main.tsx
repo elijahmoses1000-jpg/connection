@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource/instrument-serif/400.css';
 import { App } from './App';
+import { OfflineBar } from './components/OfflineBar';
 import { flushOutbox } from './outbox';
 import './styles.css';
 import './styles-desk.css';
@@ -25,6 +26,7 @@ if (!container) {
 createRoot(container).render(
   <StrictMode>
     <App />
+    <OfflineBar />
   </StrictMode>
 );
 
@@ -35,5 +37,15 @@ void flushOutbox();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+    // Hand the worker the files this page loaded, so the whole app opens offline next time.
+    navigator.serviceWorker.ready
+      .then(reg => {
+        const urls = performance
+          .getEntriesByType('resource')
+          .map(e => e.name)
+          .filter(u => u.startsWith(location.origin));
+        reg.active?.postMessage({ type: 'cache-shell', urls: [location.origin + '/', ...urls] });
+      })
+      .catch(() => undefined);
   });
 }

@@ -132,6 +132,9 @@ export function ConnectPage() {
         memberLink.clear();
         setAgain('card');
         setAgainError('We could not find your card from this phone, so please fill it in once more.');
+      } else if (e.queued) {
+        setAgain('ask');
+        setAgainError('No signal right now. Your check-in is saved on this phone and will send by itself once you are back online.');
       } else {
         setAgain('ask');
         setAgainError(e.status === 0 ? 'You seem to be offline. Try again when you have a signal, or fill in the card.' : e.message);

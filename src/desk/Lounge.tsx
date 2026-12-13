@@ -82,7 +82,7 @@ export function LoungePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<{ name: string; id: string; whatsapp: string | null; merged: boolean } | null>(null);
+  const [done, setDone] = useState<{ name: string; id: string; whatsapp: string | null; merged: boolean; queued?: boolean } | null>(null);
   const [count, setCount] = useState(0);
   const first = useRef<HTMLInputElement>(null);
   const me = volunteerName(deskVolunteer.get());
@@ -101,6 +101,11 @@ export function LoungePage() {
       setDone({ name: v.firstName.trim(), id: r.visitorId, whatsapp: r.whatsappWelcomeUrl, merged: r.status === 'merged' });
       setCount(c => c + 1);
     } catch (err) {
+      if ((err as ApiError).queued) {
+        setDone({ name: v.firstName.trim(), id: '', whatsapp: null, merged: false, queued: true });
+        setCount(c => c + 1);
+        return;
+      }
       setErrors((err as ApiError).fields ?? {});
       setFormError(deskError(err));
     } finally {
@@ -133,13 +138,15 @@ export function LoungePage() {
       {done ? (
         <section className="panel raised enter" style={{ maxWidth: '40rem' }} aria-live="polite">
           <h2>
-            {done.name} is {done.merged ? 'already known. The visit is recorded' : 'registered'}.
+            {done.queued ? `${done.name} is saved on this phone` : `${done.name} is ${done.merged ? 'already known. The visit is recorded' : 'registered'}`}.
           </h2>
           <p className="muted" style={{ marginTop: '0.5rem' }}>
-            They are in the Mon-Tue wave, ready for the first call before Wednesday's midweek service.
+            {done.queued
+              ? 'There is no signal right now. The card sends by itself once you are back online, and they join the Mon-Tue wave then.'
+              : "They are in the Mon-Tue wave, ready for the first call before Wednesday's midweek service."}
           </p>
           <div className="row" style={{ marginTop: '1.25rem' }}>
-            {done.whatsapp ? (
+            {done.queued ? null : done.whatsapp ? (
               <a className="btn primary big" href={done.whatsapp} target="_blank" rel="noreferrer">
                 <WhatsappLogo size={20} />
                 Send WhatsApp welcome
@@ -152,9 +159,11 @@ export function LoungePage() {
               Register next lounge guest
             </button>
           </div>
-          <p className="small" style={{ marginTop: '1rem' }}>
-            <a href={`#/person?id=${encodeURIComponent(done.id)}`}>Open {done.name}'s page</a>
-          </p>
+          {done.id && (
+            <p className="small" style={{ marginTop: '1rem' }}>
+              <a href={`#/person?id=${encodeURIComponent(done.id)}`}>Open {done.name}'s page</a>
+            </p>
+          )}
         </section>
       ) : (
         <form className="panel form-grid" style={{ maxWidth: '40rem' }} onSubmit={submit} noValidate>

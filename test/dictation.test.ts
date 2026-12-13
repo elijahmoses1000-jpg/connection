@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCustomWords, cleanSpoken, collapseStutters, removeFillers, soundex } from '../shared/dictation';
+import { SPEECH_LANGS, noModelNote, openHours, speechLang } from '../shared/speech-data';
+import { LANGUAGES } from '../shared/member';
 
 describe('spoken-note clean-up (ported from Handy)', () => {
   it('fixes church words, keeping punctuation and case', () => {
@@ -29,5 +31,19 @@ describe('spoken-note clean-up (ported from Handy)', () => {
     expect(soundex('Robert')).toBe('R163');
     expect(soundex('Ashcraft')).toBe('A261');
     expect(soundex('Tymczak')).toBe('T522');
+  });
+});
+
+
+describe('voice-note languages (AfriSpeech Selector catalogue)', () => {
+  it('covers every app language and tries Nigerian English first', () => {
+    for (const l of LANGUAGES) expect(SPEECH_LANGS.some(s => s.id === l.id)).toBe(true);
+    expect(speechLang('en').tags[0]).toBe('en-NG');
+    expect(speechLang('nope').id).toBe('en');
+  });
+  it('states the open data honestly', () => {
+    expect(openHours(speechLang('ig'))).toBe(169);
+    expect(noModelNote(speechLang('yo'))).toContain('126 hours');
+    expect(noModelNote(speechLang('en'))).not.toContain('hours');
   });
 });

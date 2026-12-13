@@ -1,6 +1,7 @@
 import { Microphone, MicrophoneSlash } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type TextareaHTMLAttributes } from 'react';
 import { CHURCH_WORDS, cleanSpoken } from '../../shared/dictation';
+import { SPEECH_LANGS, noModelNote, speechLang } from '../../shared/speech-data';
 
 // Speak a note instead of typing it, in the style of Handy (github.com/cjpais/handy):
 // hold the button (or Ctrl+Space in the box) to talk and let go to stop, or tap once to
@@ -37,6 +38,10 @@ function onDeviceSpeech(): RecClass | null {
 }
 
 const HOLD_MS = 450;
+const LANG_KEY = 'connection.voiceLang';
+const savedLang = () => {
+  try { return localStorage.getItem(LANG_KEY) ?? 'en'; } catch { return 'en'; }
+};
 type State = 'idle' | 'checking' | 'installing' | 'listening';
 
 type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & {
@@ -56,6 +61,7 @@ export function DictateArea({ value, onChange, maxLength, onKeyDown, onKeyUp, ..
   const [state, setState] = useState<State>('idle');
   const [heard, setHeard] = useState('');
   const [note, setNote] = useState('');
+  const [voiceLang, setVoiceLang] = useState(savedLang);
 
   useEffect(() => () => rec.current?.stop(), []);
 
@@ -93,7 +99,8 @@ export function DictateArea({ value, onChange, maxLength, onKeyDown, onKeyUp, ..
     setNote('');
     setState('checking');
     try {
-      const langs = [...new Set([navigator.language, 'en-US', 'en-GB'].filter(Boolean))];
+      const pick = speechLang(voiceLang);
+      const langs = [...new Set(pick.id === 'en' ? [...pick.tags, navigator.language] : pick.tags)].filter(Boolean);
       let lang = '';
       let status: Availability = 'unavailable';
       for (const l of langs) {
@@ -102,7 +109,7 @@ export function DictateArea({ value, onChange, maxLength, onKeyDown, onKeyUp, ..
       }
       if (!lang) {
         setState('idle');
-        setNote('This browser cannot turn speech into text on the device, so voice notes are off. Typing works as usual.');
+        setNote(noModelNote(pick));
         return;
       }
       if (status !== 'available') {
@@ -200,6 +207,21 @@ export function DictateArea({ value, onChange, maxLength, onKeyDown, onKeyUp, ..
           {state === 'listening' ? <MicrophoneSlash aria-hidden weight="bold" /> : <Microphone aria-hidden weight="bold" />}
           {label}
         </button>
+        <select
+          className="dictate-lang"
+          aria-label="Voice note language"
+          value={voiceLang}
+          disabled={busy}
+          onChange={e => {
+            setVoiceLang(e.target.value);
+            setNote('');
+            try { localStorage.setItem(LANG_KEY, e.target.value); } catch { /* not kept */ }
+          }}
+        >
+          {SPEECH_LANGS.map(l => (
+            <option key={l.id} value={l.id}>{l.name}</option>
+          ))}
+        </select>
         <span className="dictate-status" role="status" aria-live="polite">
           {heard ? <em>{heard}</em> : note || (state === 'idle' ? 'Hold to talk. Stays on this device.' : '')}
         </span>

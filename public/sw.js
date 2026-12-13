@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
- * Caches only the app shell so the volunteer screens open on a weak signal.
- * Nothing under /api/ is ever cached: visitor details stay on the server. */
-const VERSION = 'connection-v5';
+ * Caches the app shell (page, scripts, styles, fonts) so every screen opens with no signal.
+ * Nothing under /api/ is cached here. The app keeps its own scrubbed copy of recent pages (src/offline.ts). */
+const VERSION = 'connection-v6';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {
@@ -68,6 +68,19 @@ self.addEventListener('fetch', event => {
       return hit || network;
     })
   );
+});
+
+// The page lists the files it loaded on its first visit, so the shell works offline from the second open on.
+self.addEventListener('message', event => {
+  const data = event.data || {};
+  if (data.type !== 'cache-shell' || !Array.isArray(data.urls)) return;
+  const urls = data.urls
+    .filter(u => typeof u === 'string')
+    .map(u => new URL(u, self.location.origin))
+    .filter(u => u.origin === self.location.origin && !u.pathname.startsWith('/api/'))
+    .map(u => u.href)
+    .slice(0, 80);
+  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(urls)).catch(() => undefined));
 });
 
 /* Push (v1.0): the server sends an empty push, so nothing personal passes through the push service.

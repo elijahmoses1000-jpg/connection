@@ -779,6 +779,41 @@ async function deskSettings(): Promise<DeskSettings> {
   return s;
 }
 
+/**
+ * What CareX may know about a member, so its replies fit them. Only non-private facts: no prayer or pastoral
+ * notes, no care flags, no gender, marital status, phone or email. Each line is plain text for the prompt.
+ */
+async function carexAbout(m: MemberProfileRec): Promise<string[]> {
+  const about: string[] = [];
+  if (m.profession) about.push(`Works as: ${m.profession}`);
+  if (m.interests.length) about.push(`Interested in: ${m.interests.slice(0, 6).join(', ')}`);
+  const joined = m.hubs.map(id => GROUPS.find(g => g.id === id)?.name).filter(Boolean);
+  about.push(joined.length ? `Hubs joined: ${joined.join(', ')}` : 'Has not joined a hub yet');
+  if (m.weeks.length) about.push(`Has opened the app in ${m.weeks.length} week${m.weeks.length === 1 ? '' : 's'}`);
+  try {
+    if (m.personId) {
+      const w = await loadWorld();
+      const p = w.people.find(x => x.id === m.personId);
+      if (p) {
+        about.push(`Journey so far: ${STAGES.find(s => s.id === p.stage)?.label ?? p.stage}`);
+        if (p.visits) about.push(`Has visited TWB ${p.visits} time${p.visits === 1 ? '' : 's'}`);
+        if (p.groupId) about.push(`Connected to: ${groupName(p.groupId)}`);
+      }
+    }
+    const events = (await allEvents())
+      .filter(e => !e.cancelled && e.id !== DEMO_EVENT.id && e.startsAt > new Date().toISOString())
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .slice(0, 3);
+    for (const e of events) {
+      const when = new Date(e.startsAt).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      about.push(`Coming up: ${e.name}, ${when}`);
+    }
+  } catch {
+    // CareX still answers without the extra facts.
+  }
+  return about;
+}
+
 /** Everything the desk needs, read once per request. Demo scale: hundreds of records, not millions. */
 async function loadWorld(): Promise<World> {
   const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers, optouts, settings] = await Promise.all([
@@ -3666,6 +3701,7 @@ export const handler = router({
           firstName: m.firstName,
           area: m.area,
           languageName: languageName(m.language),
+          about: await carexAbout(m),
           message: parsed.data.message,
           history: parsed.data.history,
         });

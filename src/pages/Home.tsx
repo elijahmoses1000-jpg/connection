@@ -63,9 +63,10 @@ const HONEST: [string, string, string][] = [
   ['Neighbourhood map', 'Real', 'Area centres only. Exact locations never leave the phone.'],
   ['Rotation, lounge assist, follow-ups', 'Real', 'Claims, touchpoints and handoff notes stored for the team.'],
   ['Insights and growth report', 'Real', 'Counts only; files are made in the browser.'],
+  ['Works offline', 'Real', 'Saved pages open with no signal. Calls, lounge cards and check-ins wait on the phone and send when the signal returns.'],
   ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet.'],
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
-  ['CRM sync', 'Optional', 'Works when the church connects Twenty CRM. Not connected for the demo.'],
+  ['Church CRM', 'Connected', 'Built in and live: every card, call, stage change and group join lands in one record (Command centre, People, Records, Audit) as it happens. A copy to Twenty CRM starts once TWB adds its Twenty key.'],
 ];
 
 // The live neighbourhood scene beside the front door (three.js, loaded after the page shows).
