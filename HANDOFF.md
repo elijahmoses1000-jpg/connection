@@ -1,5 +1,14 @@
 # Handoff: Connection Matters
 
+## Voice notes on the device, from Handy (13 December 2026)
+
+Asked for: bring in the important features of [Handy](https://github.com/cjpais/handy) (MIT), and update the deck. Handy is a desktop app (Tauri and Rust, local Whisper or Parakeet models), so it cannot run inside this web app. Its main ideas were brought in instead:
+
+- **Speak a note, kept on the device** (`src/components/Dictate.tsx`, `DictateArea`): a Speak button under the call summary (Touch), the pastor's note (Lounge) and the team note (Person). Hold to talk and let go to stop, or tap to start and tap again to stop. Ctrl+Space in the box does the same, like Handy's shortcut. Speech becomes text in the browser with `processLocally = true`, so notes never go to a speech server. If the browser cannot do on-device speech, it says so and typing works as usual. It offers a one-time voice-pack download when the browser has one.
+- **Text clean-up** (`shared/dictation.ts`, ported from Handy's `audio_toolkit/text.rs`, with credit): church words corrected by Levenshtein and Soundex over groups of up to three words (TWB, WaterBrook, Red Carpet, Ikoyi, Oniru); English fillers removed ("um", "uh", "hmm"); repeated words collapsed. Two changes from Handy: words under five letters must match exactly ("tub" no longer becomes TWB), and a short word in front is not swallowed ("at water brook" keeps "at"). Lekki was left out because "leaky" and "leak" matched it.
+- Checked: 5 new unit tests (113 in total) and the typecheck pass. On the local harness, with a stand-in speech engine, the button works for available, downloadable and unavailable. **Not checked on a real phone or computer microphone.** On-device speech needs a recent Chrome or Edge; Safari and Firefox do not show the button.
+- **Deck slide 3** now shows nine steps in four stages (first timer; follow-up and engagement; retention; growth), all on one record per person. It is still 5 slides.
+
 ## Red Carpet flow (13 December 2026)
 
 Asked for: a clear end-to-end flow for the Red Carpet team, a new record for every new guest, and an automatic record when a first-timer comes back. Done:

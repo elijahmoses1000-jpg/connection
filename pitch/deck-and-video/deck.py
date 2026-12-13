@@ -83,29 +83,44 @@ slides.append(f'''<section class="slide" style="position:relative">
   {foot('Real screens, sample names. No signal? The card waits on the phone and sends itself later.')}
 </section>''')
 
-# 3. HOW IT WORKS: the Red Carpet flow, start to finish
-flow = [('QrCode', 'Show the QR', 'a Red Carpet member<br>shows it on their phone'),
-        ('IdentificationCard', 'Guest fills a card', 'on their own phone,<br>about one minute'),
-        ('Users', 'Team sees them', 'straight away, on<br>the This week screen'),
-        ('PhoneCall', 'Welcome and call', 'a person sends it;<br>callers share notes'),
-        ('CalendarCheck', 'Comes back', 'scans again, one tap:<br>the visit is counted')]
-flow_html = []
-for i, (ic, a, b) in enumerate(flow):
-    last = i == len(flow) - 1
-    flow_html.append(f'''<div style="flex:1;min-width:0;text-align:center">
-      <div style="font-size:26px;font-weight:800;color:var(--yellow);margin-bottom:12px">{i + 1}</div>
-      <div class="ring{' fill' if last else ''}" style="width:130px;height:130px">{I(ic, 64, 'var(--navy)' if last else 'var(--yellow)')}</div>
-      <div class="lbl" style="font-size:30px">{a}</div><div class="sub" style="font-size:23px">{b}</div></div>''')
-    if not last: flow_html.append(f'<div style="padding-top:88px;flex:none">{I("ArrowRight", 36, "var(--soft)")}</div>')
+# 3. HOW IT WORKS: nine steps, first visit to growth, all on one record
+phases = [
+  ('First timer', [
+    ('QrCode', 'Show the QR', 'Red Carpet shows it; the guest scans'),
+    ('IdentificationCard', 'Guest fills a card', 'or the team fills it, or scans their contact'),
+    ('Microphone', 'Pastor&#39;s welcome', 'a private note, typed or spoken on the device')]),
+  ('Follow-up and engagement', [
+    ('Users', 'Team sees them', 'on This week, straight away'),
+    ('PhoneCall', 'Welcome and calls', 'a person approves the message; three calls before midweek')]),
+  ('Retention', [
+    ('CalendarCheck', 'Comes back', 'scans again, one tap: the visit counts'),
+    ('BellRinging', 'Gone quiet?', 'flagged from attendance, so someone checks in')]),
+  ('Growth', [
+    ('UsersThree', 'Joins a group', 'a suggested group or ministry, with reasons'),
+    ('ChartLineUp', 'Leaders see growth', 'live counts and a report for TWB leaders')]),
+]
+cols, n = [], 0
+for pi, (name, items) in enumerate(phases):
+    rows = []
+    for ic, a, b in items:
+        n += 1
+        fill = n == 9
+        rows.append(f'''<div style="display:flex;gap:18px;align-items:flex-start">
+        <div class="ring{' fill' if fill else ''}" style="width:78px;height:78px;margin:0;flex:none;position:relative">{I(ic, 40, 'var(--navy)' if fill else 'var(--yellow)')}
+          <span style="position:absolute;top:-8px;left:-8px;width:32px;height:32px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:19px;font-weight:800;display:grid;place-items:center">{n}</span></div>
+        <div style="min-width:0"><div style="font-size:27px;font-weight:800;line-height:1.15">{a}</div><div style="font-size:21px;color:var(--soft);line-height:1.25;margin-top:4px">{b}</div></div></div>''')
+    cols.append(f'''<div style="flex:1;min-width:0;background:var(--navy2);border-radius:26px;padding:30px 22px;display:flex;flex-direction:column;gap:34px">
+      <div style="font-size:19px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--yellow);white-space:nowrap">{name}</div>{''.join(rows)}</div>''')
+    if pi < len(phases) - 1:
+        cols.append(f'<div style="align-self:center;flex:none">{I("ArrowRight", 34, "var(--soft)")}</div>')
 slides.append(f'''<section class="slide">
   <div class="kick">How it works</div>
-  <h1>One simple flow for the<br><span class="y">Red Carpet team</span>.</h1>
-  <div style="display:flex;gap:6px;align-items:flex-start;margin-top:60px">{''.join(flow_html)}</div>
-  <div style="margin-top:auto;margin-bottom:34px;display:flex;gap:60px;font-size:28px;line-height:1.3">
-    <div style="flex:1;display:flex;gap:22px;align-items:center">{I('UserCircle', 52, 'var(--yellow)')}<span>Each guest gets their own record. Same phone number, same person: no duplicates.</span></div>
-    <div style="flex:1;display:flex;gap:22px;align-items:center">{I('ShieldCheck', 52, 'var(--yellow)')}<span>A person always decides. Prayer requests stay private.</span></div>
+  <h1 style="font-size:64px">From first visit to <span class="y">growth</span>, in nine steps.</h1>
+  <div style="display:flex;gap:12px;align-items:stretch;margin-top:56px;min-height:500px">{''.join(cols)}</div>
+  <div style="margin-top:auto;margin-bottom:30px;display:flex;gap:24px;align-items:center;font-size:27px;line-height:1.3">
+    {I('CloudCheck', 52, 'var(--yellow)')}<span><b>Everything syncs to one record per person.</b> Same phone number, same person: no duplicates. The team, the member app and the leaders&#39; sheet all see the same thing.</span>
   </div>
-  {foot('Prefer typing? The team can fill the card for the guest, or scan the guest&#39;s own contact QR.')}
+  {foot('A person always decides. Prayer requests stay private. No signal? It saves on the phone and syncs later.')}
 </section>''')
 
 # 4. IMPACT

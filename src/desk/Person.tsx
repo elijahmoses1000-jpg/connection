@@ -27,6 +27,7 @@ import {
   type PersonRow,
 } from '../ui';
 import { deskError } from './Shell';
+import { DictateArea } from '../components/Dictate';
 import { TouchPanel } from './Touch';
 import { PersonGroups } from './PersonGroups';
 import { PersonRecords } from './PersonRecords';
@@ -597,7 +598,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
         </div>
         <label className="field">
           <span>Note for the team (optional)</span>
-          <textarea rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Prefers a call after 6pm" />
+          <DictateArea rows={2} maxLength={300} value={note} onChange={setNote} placeholder="Prefers a call after 6pm" />
           <span className="hint">Seen only by the welcome team. Never sent to AI or the CRM.</span>
         </label>
         <div>

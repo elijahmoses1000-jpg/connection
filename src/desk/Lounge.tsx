@@ -5,6 +5,7 @@ import { AREAS, GENDERS } from '../../shared/connect';
 import { GROUPS, volunteerName } from '../../shared/people';
 import { ApiError, api, connectUrl, deskVolunteer } from '../api';
 import { deskError } from './Shell';
+import { DictateArea } from '../components/Dictate';
 
 const empty = { firstName: '', lastName: '', phone: '', area: '', gender: '', pastoralNote: '', consentContact: true, consentStore: false };
 const PICKS = GROUPS.filter(g => g.official && g.kind !== 'newcomers');
@@ -221,7 +222,7 @@ export function LoungePage() {
           </div>
           <label className="field">
             <span>Pastor's prayer or context note (optional)</span>
-            <textarea rows={3} maxLength={600} value={v.pastoralNote} onChange={e => set('pastoralNote', e.target.value)} placeholder="Prayed for a new job; just moved from Abuja" />
+            <DictateArea rows={3} maxLength={600} value={v.pastoralNote} onChange={t => set('pastoralNote', t)} placeholder="Prayed for a new job; just moved from Abuja" />
             <span className="hint">Private to the pastoral team. Never sent to AI, the CRM or the leadership sheet.</span>
           </label>
           <label className="check">

@@ -1019,3 +1019,47 @@ details summary {
     column-gap: 3rem;
   }
 }
+
+/* ---------- Voice notes, on the device (v1.9) ---------- */
+
+.dictate {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.dictate-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-width: 0;
+}
+
+.dictate-btn {
+  touch-action: none;
+  user-select: none;
+}
+
+.dictate-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink, #fff);
+}
+
+.dictate-status {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dictate-btn.on svg {
+    animation: dictate-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes dictate-pulse {
+  50% { opacity: 0.45; }
+}

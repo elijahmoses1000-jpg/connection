@@ -4,6 +4,7 @@ import { CHANNELS, CYCLES, OUTCOMES, type CycleWindow, type TouchChannel, type T
 import { api, deskVolunteer } from '../api';
 import { TouchBadge, ago, claimLabel, type PersonRow, type Touchpoint } from '../ui';
 import { deskError } from './Shell';
+import { DictateArea } from '../components/Dictate';
 
 interface Props {
   person: PersonRow;
@@ -180,7 +181,7 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
           </div>
           <label className="field">
             <span>What was discussed</span>
-            <textarea rows={2} maxLength={500} value={summary} onChange={e => setSummary(e.target.value)} placeholder="Warm chat, new to Ikeja, works in banking" />
+            <DictateArea rows={2} maxLength={500} value={summary} onChange={setSummary} placeholder="Warm chat, new to Ikeja, works in banking" />
           </label>
           <label className="field">
             <span>Next angle, for the next volunteer (optional)</span>
