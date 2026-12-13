@@ -1287,6 +1287,13 @@ html[data-contrast='more'] .zap .muted {
 .game-tile.quiz { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: 0.5deg; }
 .game-tile.bingo { background: var(--z-lilac, #a99bff); --lip: var(--z-lilac-lip, #7466c9); rotate: 0.4deg; }
 .game-tile.room { background: var(--z-verm, #f2472b); --lip: var(--z-verm-lip, #b3200a); color: #fff; rotate: -0.4deg; }
+/* v1.12: the six daily games reuse the signal colours, in a new order, plus bone. */
+.game-tile.builder { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: 0.3deg; }
+.game-tile.who { background: var(--z-bone, #f2ebdd); --lip: #b9ad94; rotate: -0.5deg; }
+.game-tile.pairs { background: var(--z-volt, #ffc914); --lip: var(--z-volt-lip, #c79500); rotate: 0.6deg; }
+.game-tile.books { background: var(--z-lilac, #a99bff); --lip: var(--z-lilac-lip, #7466c9); rotate: -0.3deg; }
+.game-tile.truefalse { background: var(--z-bone, #f2ebdd); --lip: #b9ad94; rotate: 0.4deg; }
+.game-tile.dare { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: -0.6deg; }
 
 .play-stats {
   display: grid;
@@ -1779,4 +1786,153 @@ html:root {
       transform 220ms var(--ease, ease),
       visibility 0s linear 220ms;
   }
+}
+
+/* ---------- v1.12: daily games ---------- */
+.order-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.order-slot {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 12px;
+  border: 2px dashed var(--line-strong, rgb(18 17 43 / 0.24));
+  color: var(--muted, #6b6880);
+  font: 600 0.85rem var(--z-mono, monospace);
+}
+.order-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.order-piece {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.4rem 0.8rem;
+  border-radius: 12px;
+  border: 2px solid var(--z-night, #12112b);
+  background: var(--z-volt, #ffc914);
+  color: var(--z-night, #12112b);
+  font: 700 1rem / 1.25 var(--z-display, inherit);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--z-volt-lip, #c79500);
+}
+.order-piece.placed {
+  width: 100%;
+  background: var(--surface-2, #efe7d6);
+  box-shadow: none;
+}
+.order-piece.right {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+}
+.order-piece.wrong {
+  background: var(--danger-soft, #ffd9d1);
+  border-color: var(--danger, #b3200a);
+  color: var(--danger, #b3200a);
+}
+.order-piece:disabled { cursor: default; opacity: 1; }
+.order-piece:focus-visible,
+.pair-card:focus-visible {
+  outline: 3px solid var(--accent, #4b3fc9);
+  outline-offset: 2px;
+}
+
+.who-clues {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.pairs-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+@media (min-width: 30rem) {
+  .pairs-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pair-card {
+  min-width: 0;
+  min-height: 4.2rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  border: 2px solid var(--z-night, #12112b);
+  background: var(--z-night, #12112b);
+  color: var(--z-volt, #ffc914);
+  font: 800 clamp(0.8rem, 3.4vw, 1rem) / 1.2 var(--z-display, inherit);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.pair-card.up {
+  background: var(--z-bone, #f2ebdd);
+  color: var(--z-night, #12112b);
+}
+.pair-card.found {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+  opacity: 1;
+  cursor: default;
+}
+
+.tf-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.tf-buttons .btn {
+  min-height: 3.5rem;
+  justify-content: center;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+main .tf-buttons .btn.tf-true { background: #c9f5ec; border-color: #116e5d; color: #116e5d; }
+main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; color: #b3200a; }
+.tf-review {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+}
+.tf-review .right::marker { color: var(--success, #116e5d); }
+.tf-review .wrong::marker { color: var(--danger, #b3200a); }
+.tf-review .tiny { display: block; }
+
+.dare-text {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background: var(--z-bio, #3fe0c5);
+  color: var(--z-night, #12112b);
+  font: 800 1.25rem / 1.35 var(--z-display, inherit);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pair-card { transition: none; }
+}
+
+.game-group {
+  display: grid;
+  gap: 0.6rem;
+}
+.game-group-t {
+  margin: 0;
+  font: 800 0.8rem var(--z-mono, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--z-volt, #ffc914);
 }

@@ -1,5 +1,15 @@
 # Handoff: Connection Matters
 
+## Ten church games (13 December 2026)
+
+Asked for: more games, from 4 to 10, well aligned and in sync.
+
+- **Six new daily games** (`shared/games.ts`, v1.12 section; screens in `src/member/Play.tsx`): Verse Builder (rebuild a KJV verse, never the same verse as that day's maze), Who Am I? (Bible person from up to three clues: 25, 15 or 10 points), Pairs (12 cards, 6 pairs of people who stood by each other; 30 points in 6 turns, minus 2 per extra turn), Books in Order (six books of the Bible), True or False (8 statements, 60 seconds, 3 points each) and Daily Dare (one real-life act, 10 points; nothing about who was reached is saved).
+- **Same rules as the first four.** Each game is built from the Lagos date, so everyone has the same one that day. The phone sends what happened (an order, a guess and clues shown, the cards turned, the answers); the server rebuilds the day's game and scores it (`dailyScore`). Pairs is replayed turn by turn, and a finish faster than 0.6s a turn scores nothing. Only the first go each day scores; later goes are saved with 0. Plays saved with no signal go through the same offline queue. Points feed the Hub Cup, the streaks and the leaderboard as before. CareX and the desk still see only counts and the favourite game.
+- **Play page.** Ten tiles in two groups, "New every day" and "Weekly and live". Each daily tile says "Played today: +N" or "New today, works offline". `GamesView.me.daily` carries the first go of each daily game today.
+- **Checked.** 8 new tests (150 in all). Played every new game in Chromium at 390px against the local backend: scores 25, 16, 15, 28, 24 and 10 matched the rules, the week total was 118, a second go scored 0. No page scrolls sideways at 320, 390, 768 or 1280px.
+- **Facts.** Verses and Bible facts are KJV with the reference shown; TWB facts match the Sunday Quiz (Sundays 10:00am, Wednesdays 6:30pm, Ikoyi).
+
 ## Fits every phone, Install app button, demo video scene (13 December 2026)
 
 Asked for: the app did not fit phone screens properly (Android, iPhone, desktop); fit any phone layout, add an install function, keep everything in sync; and the updated demo video.

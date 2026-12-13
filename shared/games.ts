@@ -7,14 +7,26 @@
 // cup between crews (here, hubs), live rooms joined with a five-letter code, and play that works with no signal.
 // Verses are from the King James Version, which is in the public domain.
 
-export type GameId = 'maze' | 'quiz' | 'bingo' | 'room';
+export type GameId = 'maze' | 'quiz' | 'bingo' | 'room' | 'builder' | 'who' | 'pairs' | 'books' | 'truefalse' | 'dare';
 
 export const GAMES: { id: GameId; name: string; blurb: string; offline: boolean }[] = [
   { id: 'maze', name: 'Verse Maze', blurb: "Collect the words of today's verse in order. Same maze for everyone today: send a friend your time to beat.", offline: true },
   { id: 'quiz', name: 'Sunday Quiz', blurb: 'Five questions on the Bible and life at TWB. A new set every week.', offline: true },
   { id: 'bingo', name: 'Connect Bingo', blurb: 'Nine small ways to know people this week. Tick what you did; a line scores extra for your hub.', offline: true },
   { id: 'room', name: 'Hub Room', blurb: 'A live quiz for your hub meeting or your table at lunch. One phone hosts, everyone joins with a code.', offline: false },
+  // v1.12: six daily games. Each is new every day and the same for everyone that day, so a hub can compare notes.
+  { id: 'builder', name: 'Verse Builder', blurb: "Put today's verse back together, piece by piece. Learn it on the way.", offline: true },
+  { id: 'who', name: 'Who Am I?', blurb: 'Guess the Bible person from their clues. Fewer clues, more points.', offline: true },
+  { id: 'pairs', name: 'Pairs', blurb: 'Flip cards to match the people who stood by each other: Ruth and Naomi, David and Jonathan.', offline: true },
+  { id: 'books', name: 'Books in Order', blurb: 'Put six books of the Bible in the order they come. A new six every day.', offline: true },
+  { id: 'truefalse', name: 'True or False', blurb: 'Eight quick statements on the Bible and TWB, sixty seconds on the clock.', offline: true },
+  { id: 'dare', name: 'Daily Dare', blurb: 'One small, real way to reach someone today. Do it, then tick it.', offline: true },
 ];
+
+/** v1.12: games that change every day; the first go each day scores. */
+export const DAILY_GAMES = ['builder', 'who', 'pairs', 'books', 'truefalse', 'dare'] as const;
+export type DailyGameId = (typeof DAILY_GAMES)[number];
+export const isDailyGame = (id: unknown): id is DailyGameId => typeof id === 'string' && (DAILY_GAMES as readonly string[]).includes(id);
 
 export const gameName = (id: string) => GAMES.find(g => g.id === id)?.name ?? id;
 
@@ -302,3 +314,266 @@ export function hubStreak(days: Iterable<string>, today: string): number {
 
 /** The month a play counts towards in the Hub Cup, as YYYY-MM. */
 export const cupMonth = (day: string) => day.slice(0, 7);
+
+// ---------- v1.12: the six daily games ----------
+// Each game is built from the day (YYYY-MM-DD), so everyone gets the same one that day and the server can rebuild it
+// to score what the phone sends. Facts are from the King James Version; TWB times match the Sunday Quiz.
+
+/** Puts a list into an order that is never already right, so there is always something to do. */
+function scrambled<T>(list: readonly T[], rand: () => number): number[] {
+  const idx = list.map((_, i) => i);
+  for (let tries = 0; tries < 10; tries++) {
+    const s = shuffled(idx, rand);
+    if (s.some((v, i) => v !== i)) return s;
+  }
+  return [...idx].reverse();
+}
+
+/** Scores an ordering: `order[i]` is the index (in the right order) of what the player put in place i. */
+export function orderScore(length: number, order: unknown, perPiece: number, bonus: number): { right: number; points: number } {
+  const list = Array.isArray(order) ? order : [];
+  const valid = list.length === length && new Set(list).size === length && list.every(v => Number.isInteger(v) && v >= 0 && v < length);
+  if (!valid) return { right: 0, points: 0 };
+  const right = list.filter((v, i) => v === i).length;
+  return { right, points: right * perPiece + (right === length ? bonus : 0) };
+}
+
+// Verse Builder
+
+export const BUILDER_VERSES: { ref: string; pieces: string[] }[] = [
+  ...MAZE_VERSES,
+  { ref: 'Proverbs 17:17', pieces: ['A friend', 'loveth', 'at all times,', 'and a brother', 'is born', 'for adversity.'] },
+  { ref: 'Philippians 2:4', pieces: ['Look not', 'every man', 'on his own things,', 'but every man', 'also on the things', 'of others.'] },
+  { ref: 'Colossians 3:13', pieces: ['Forbearing one another,', 'and forgiving', 'one another,', 'if any man', 'have a quarrel', 'against any:'] },
+  { ref: 'Acts 2:46', pieces: ['And they,', 'continuing daily', 'with one accord', 'in the temple,', 'and breaking bread', 'from house to house,'] },
+  { ref: '1 John 4:7', pieces: ['Beloved,', 'let us love', 'one another:', 'for love', 'is', 'of God;'] },
+  { ref: 'Matthew 18:20', pieces: ['For where', 'two or three', 'are gathered together', 'in my name,', 'there am I', 'in the midst of them.'] },
+];
+export const BUILDER_PER_PIECE = 3;
+export const BUILDER_BONUS = 7;
+
+/** Today's verse and the order its pieces are shown in. Never the same verse as today's maze. */
+export function builderFor(day: string): { ref: string; pieces: string[]; shown: number[] } {
+  const maze = MAZE_VERSES[seedOf(`verse|${day}`) % MAZE_VERSES.length].ref;
+  let n = seedOf(`builder|${day}`) % BUILDER_VERSES.length;
+  if (BUILDER_VERSES[n].ref === maze) n = (n + 1) % BUILDER_VERSES.length;
+  const verse = BUILDER_VERSES[n];
+  return { ...verse, shown: scrambled(verse.pieces, rng(seedOf(`builder-order|${day}`))) };
+}
+
+export const builderScore = (day: string, order: unknown) => orderScore(builderFor(day).pieces.length, order, BUILDER_PER_PIECE, BUILDER_BONUS);
+
+// Who Am I?
+
+export const WHO_BANK: { id: string; clues: [string, string, string]; options: [string, string, string, string]; answer: number; ref: string }[] = [
+  { id: 'ruth', clues: ['I was a widow from Moab.', 'I gleaned barley in the fields of Boaz.', 'I told my mother-in-law: "thy people shall be my people".'], options: ['Esther', 'Ruth', 'Naomi', 'Rahab'], answer: 1, ref: 'Ruth 1-2' },
+  { id: 'barnabas', clues: ['I sold land and laid the money at the apostles’ feet.', 'The apostles called me "the son of consolation".', 'I brought Saul to the apostles when they were afraid of him.'], options: ['Silas', 'Stephen', 'Barnabas', 'Timothy'], answer: 2, ref: 'Acts 4:36-37; 9:27' },
+  { id: 'dorcas', clues: ['I lived in Joppa.', 'I made coats and garments for the widows.', 'Peter prayed, and I opened my eyes again.'], options: ['Lydia', 'Martha', 'Phoebe', 'Dorcas'], answer: 3, ref: 'Acts 9:36-41' },
+  { id: 'zacchaeus', clues: ['I was chief among the publicans, and rich.', 'I was little of stature.', 'I climbed a sycomore tree to see Jesus pass.'], options: ['Zacchaeus', 'Matthew', 'Nicodemus', 'Bartimaeus'], answer: 0, ref: 'Luke 19:1-6' },
+  { id: 'lydia', clues: ['I was a seller of purple, from Thyatira.', 'I heard Paul speak by a river outside Philippi.', 'I said: "come into my house, and abide there".'], options: ['Priscilla', 'Lydia', 'Dorcas', 'Mary'], answer: 1, ref: 'Acts 16:14-15' },
+  { id: 'jonathan', clues: ['My father was the first king of Israel.', 'I gave my friend my robe, my sword and my bow.', 'My soul was knit with the soul of David.'], options: ['Absalom', 'Solomon', 'Jonathan', 'Samuel'], answer: 2, ref: '1 Samuel 18:1-4' },
+  { id: 'nehemiah', clues: ['I was cupbearer to the king of Persia.', 'I wept when I heard the wall of Jerusalem was broken down.', 'The people built the wall together in fifty and two days.'], options: ['Ezra', 'Daniel', 'Joseph', 'Nehemiah'], answer: 3, ref: 'Nehemiah 1:1-4; 6:15' },
+  { id: 'joseph', clues: ['I had eleven brothers.', 'My brothers sold me, and I was taken to Egypt.', 'Years later I forgave them and fed their families.'], options: ['Joseph', 'Benjamin', 'Moses', 'Jacob'], answer: 0, ref: 'Genesis 37; 45; 50' },
+  { id: 'priscilla', clues: ['My husband and I made tents.', 'Paul lived and worked with us in Corinth.', 'A church met in our house.'], options: ['Phoebe', 'Lydia', 'Priscilla', 'Eunice'], answer: 2, ref: 'Acts 18:2-3; Romans 16:3-5' },
+  { id: 'andrew', clues: ['I was a fisherman.', 'I brought my brother Simon to Jesus.', 'I found a lad with five barley loaves and two small fishes.'], options: ['Philip', 'Andrew', 'James', 'John'], answer: 1, ref: 'John 1:40-42; 6:8-9' },
+  { id: 'hannah', clues: ['I prayed so long at the temple that Eli thought I was drunk.', 'I asked the Lord for a son.', 'I lent my son Samuel to the Lord as long as he lived.'], options: ['Sarah', 'Rachel', 'Elisabeth', 'Hannah'], answer: 3, ref: '1 Samuel 1' },
+  { id: 'elisha', clues: ['I was ploughing with twelve yoke of oxen when I was called.', 'I asked for a double portion of my master’s spirit.', 'I took up the mantle of Elijah.'], options: ['Elisha', 'Gehazi', 'Jonah', 'Isaiah'], answer: 0, ref: '1 Kings 19:19; 2 Kings 2' },
+];
+export const WHO_POINTS = [25, 15, 10] as const;
+
+export const whoFor = (day: string) => WHO_BANK[seedOf(`who|${day}`) % WHO_BANK.length];
+
+/** A right guess scores more with fewer clues shown; a wrong guess scores nothing. */
+export function whoScore(day: string, guess: unknown, clues: unknown): { right: boolean; points: number } {
+  const p = whoFor(day);
+  const used = typeof clues === 'number' && Number.isInteger(clues) ? Math.min(3, Math.max(1, clues)) : 3;
+  const right = guess === p.answer;
+  return { right, points: right ? WHO_POINTS[used - 1] : 0 };
+}
+
+// Pairs
+
+export const PAIR_BANK: [string, string][] = [
+  ['Ruth', 'Naomi'],
+  ['David', 'Jonathan'],
+  ['Paul', 'Barnabas'],
+  ['Priscilla', 'Aquila'],
+  ['Mary', 'Martha'],
+  ['Moses', 'Aaron'],
+  ['Elijah', 'Elisha'],
+  ['Peter', 'Andrew'],
+  ['Abraham', 'Sarah'],
+  ['Esther', 'Mordecai'],
+  ['Jacob', 'Esau'],
+  ['Elisabeth', 'Zacharias'],
+];
+export const PAIRS_COUNT = 6;
+
+/** Today's twelve cards. `pair` says which pair a card belongs to. */
+export function pairsFor(day: string): { name: string; pair: number }[] {
+  const rand = rng(seedOf(`pairs|${day}`));
+  const chosen = shuffled(PAIR_BANK, rand).slice(0, PAIRS_COUNT);
+  return shuffled(
+    chosen.flatMap((p, i) => [
+      { name: p[0], pair: i },
+      { name: p[1], pair: i },
+    ]),
+    rand
+  );
+}
+
+/** Replays the cards turned, two at a time. Every pair found in the fewest turns scores 30; each extra turn costs 2. */
+export function pairsScore(day: string, flips: unknown, seconds: unknown): { done: boolean; turns: number; points: number } {
+  const cards = pairsFor(day);
+  const list = Array.isArray(flips) ? flips : [];
+  const found = new Set<number>();
+  let turns = 0;
+  for (let i = 0; i + 1 < list.length; i += 2) {
+    const a = list[i];
+    const b = list[i + 1];
+    if (![a, b].every(v => Number.isInteger(v) && v >= 0 && v < cards.length) || a === b || found.has(a) || found.has(b)) return { done: false, turns, points: 0 };
+    turns++;
+    if (cards[a].pair === cards[b].pair) found.add(a).add(b);
+  }
+  const done = found.size === cards.length;
+  const secs = typeof seconds === 'number' ? seconds : 0;
+  if (!done || secs < turns * 0.6) return { done, turns, points: 0 };
+  return { done, turns, points: Math.max(5, 30 - 2 * (turns - PAIRS_COUNT)) };
+}
+
+// Books in Order
+
+export const BIBLE_BOOKS = [
+  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel', '1 Kings', '2 Kings',
+  '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah', 'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah',
+  'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah',
+  'Haggai', 'Zechariah', 'Malachi', 'Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians',
+  'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews',
+  'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation',
+] as const;
+export const BOOKS_COUNT = 6;
+export const BOOKS_PER_PIECE = 4;
+export const BOOKS_BONUS = 6;
+
+/** Today's six books, in Bible order, and the order they are shown in. */
+export function booksFor(day: string): { books: string[]; shown: number[] } {
+  const rand = rng(seedOf(`books|${day}`));
+  const picked = shuffled(BIBLE_BOOKS.map((_, i) => i), rand)
+    .slice(0, BOOKS_COUNT)
+    .sort((a, b) => a - b);
+  const books = picked.map(i => BIBLE_BOOKS[i]);
+  return { books, shown: scrambled(books, rand) };
+}
+
+/** Every day has six books, so the day is only needed to keep the call the same as the other games. */
+export const booksScore = (_day: string, order: unknown) => orderScore(BOOKS_COUNT, order, BOOKS_PER_PIECE, BOOKS_BONUS);
+
+// True or False
+
+export const TF_BANK: { id: string; s: string; t: boolean; note: string }[] = [
+  { id: 'jonah', s: 'Jonah was swallowed by a great fish.', t: true, note: 'Jonah 1:17.' },
+  { id: 'ararat', s: "Noah's ark came to rest on the mountains of Ararat.", t: true, note: 'Genesis 8:4.' },
+  { id: 'bethlehem', s: 'Jesus was born in Nazareth.', t: false, note: 'He was born in Bethlehem and grew up in Nazareth (Luke 2).' },
+  { id: 'sling', s: 'David brought Goliath down with a sling and a stone.', t: true, note: '1 Samuel 17:49.' },
+  { id: 'psalms', s: 'The Book of Psalms is in the New Testament.', t: false, note: 'Psalms is in the Old Testament.' },
+  { id: 'philemon', s: 'Paul wrote to Philemon asking him to welcome Onesimus back.', t: true, note: 'Philemon 1:10-17.' },
+  { id: 'five-thousand', s: 'Jesus fed about five thousand men with five loaves and two fishes.', t: true, note: 'Matthew 14:17-21.' },
+  { id: 'lazarus', s: 'Lazarus was the brother of Mary and Martha.', t: true, note: 'John 11:1-2.' },
+  { id: 'cana', s: 'Jesus turned water into wine at a wedding in Cana.', t: true, note: 'John 2:1-11.' },
+  { id: 'peter', s: 'Peter denied knowing Jesus three times.', t: true, note: 'Luke 22:54-62.' },
+  { id: 'exodus-first', s: 'The first book of the Bible is Exodus.', t: false, note: 'It is Genesis.' },
+  { id: 'samson', s: "Samson's strength was in his sandals.", t: false, note: 'It was tied to his uncut hair (Judges 16:17).' },
+  { id: 'matthew', s: 'Matthew was a publican (a tax collector) before he followed Jesus.', t: true, note: 'Matthew 9:9; 10:3.' },
+  { id: 'samaritan', s: 'The parable of the Good Samaritan is in the Book of Acts.', t: false, note: 'It is in Luke 10.' },
+  { id: 'rebekah', s: "Abraham's wife was called Rebekah.", t: false, note: 'It was Sarah. Rebekah married Isaac.' },
+  { id: 'nt-27', s: 'The New Testament has 27 books.', t: true, note: 'Matthew to Revelation.' },
+  { id: 'ruth-david', s: 'Ruth was the great-grandmother of King David.', t: true, note: 'Ruth 4:17: Obed, father of Jesse, father of David.' },
+  { id: 'solomon', s: 'Solomon built the temple in Jerusalem.', t: true, note: '1 Kings 6.' },
+  { id: 'thomas', s: 'Thomas said he would not believe until he saw the print of the nails.', t: true, note: 'John 20:25.' },
+  { id: 'melita', s: 'Paul was shipwrecked on the island of Melita (Malta).', t: true, note: 'Acts 28:1.' },
+  { id: 'elijah', s: 'Elijah went up by a whirlwind into heaven.', t: true, note: '2 Kings 2:11.' },
+  { id: 'revelation', s: 'The Book of Revelation was written by Peter.', t: false, note: 'It was written by John (Revelation 1:1).' },
+  { id: 'jordan', s: 'John baptised Jesus in the river Jordan.', t: true, note: 'Mark 1:9.' },
+  { id: 'sycomore', s: 'Zacchaeus climbed a palm tree to see Jesus.', t: false, note: 'A sycomore tree (Luke 19:4).' },
+  { id: 'three-days', s: 'Mary and Joseph found the boy Jesus in the temple after one day.', t: false, note: 'After three days (Luke 2:46).' },
+  { id: 'sinai', s: 'Moses received the Ten Commandments on Mount Carmel.', t: false, note: 'On Mount Sinai (Exodus 19-20).' },
+  { id: 'saul', s: "Paul's name before he followed Jesus was Simon.", t: false, note: 'It was Saul (Acts 13:9).' },
+  { id: 'prodigal', s: 'In the parable, the prodigal son was the older brother.', t: false, note: 'It was the younger son (Luke 15:12-13).' },
+  { id: 'wept', s: '"Jesus wept" is the shortest verse in the King James Bible.', t: true, note: 'John 11:35.' },
+  { id: 'twb-sunday', s: 'The Sunday Celebration Service at TWB starts at 10:00am.', t: true, note: 'Sundays at 10:00am in Ikoyi.' },
+  { id: 'twb-midweek', s: 'The TWB Midweek Prayer Service is on Fridays.', t: false, note: 'It is on Wednesdays at 6:30pm.' },
+  { id: 'twb-area', s: 'The WaterBrook Church meets in Yaba.', t: false, note: 'TWB meets in Ikoyi.' },
+];
+export const TF_LENGTH = 8;
+export const TF_POINTS = 3;
+export const TF_SECONDS = 60;
+
+export const truefalseFor = (day: string) => shuffled(TF_BANK, rng(seedOf(`tf|${day}`))).slice(0, TF_LENGTH);
+
+/** answers[i] is 1 for true, 0 for false, -1 for no answer in time. */
+export function truefalseScore(day: string, answers: unknown): { correct: number; points: number } {
+  const list = Array.isArray(answers) ? answers : [];
+  const correct = truefalseFor(day).filter((q, i) => list[i] === (q.t ? 1 : 0)).length;
+  return { correct, points: correct * TF_POINTS };
+}
+
+// Daily Dare
+
+export const DARES: string[] = [
+  'Send someone in your hub a voice note saying you are glad they are there.',
+  'Ask someone at church how their week really went, and listen to the answer.',
+  'Pray for one person in your hub by name today.',
+  'Learn one new name at church or in your hub.',
+  'Thank a volunteer on any TWB team for what they do.',
+  'Invite someone to sit with you on Sunday.',
+  "Message a church friend you haven't seen in a while.",
+  "Share today's Verse Builder verse with a friend.",
+  'Offer a lift, or walk with someone, after a service or hub night.',
+  'Tell a first-timer one thing you love about TWB.',
+  'Check on someone who missed last Sunday.',
+  'Share a drink or a snack with someone after service.',
+  'Ask an older member to tell you how they came to TWB.',
+  'Invite a friend to your next hub meeting.',
+];
+export const DARE_POINTS = 10;
+
+export const dareFor = (day: string) => DARES[seedOf(`dare|${day}`) % DARES.length];
+
+// Scoring any daily game from what the phone sends
+
+export interface DailyInput {
+  order?: unknown;
+  guess?: unknown;
+  clues?: unknown;
+  flips?: unknown;
+  answers?: unknown;
+  seconds?: unknown;
+}
+
+/** Points for a daily game, and a short summary to keep (never the answers themselves). */
+export function dailyScore(game: DailyGameId, day: string, d: DailyInput): { points: number; detail: Record<string, number | boolean> } {
+  switch (game) {
+    case 'builder': {
+      const r = builderScore(day, d.order);
+      return { points: r.points, detail: { right: r.right } };
+    }
+    case 'books': {
+      const r = booksScore(day, d.order);
+      return { points: r.points, detail: { right: r.right } };
+    }
+    case 'who': {
+      const r = whoScore(day, d.guess, d.clues);
+      return { points: r.points, detail: { right: r.right } };
+    }
+    case 'pairs': {
+      const r = pairsScore(day, d.flips, d.seconds);
+      return { points: r.points, detail: { turns: r.turns, done: r.done } };
+    }
+    case 'truefalse': {
+      const r = truefalseScore(day, d.answers);
+      return { points: r.points, detail: { correct: r.correct } };
+    }
+    case 'dare':
+      return { points: DARE_POINTS, detail: { done: true } };
+  }
+}

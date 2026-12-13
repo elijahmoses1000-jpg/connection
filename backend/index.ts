@@ -54,8 +54,10 @@ import {
   ROOM_HOURS,
   ROOM_QUESTIONS,
   ROOM_SECONDS,
+  DAILY_GAMES,
   bingoPoints,
   cupMonth,
+  dailyScore,
   gameName,
   hubStreak,
   isRoomCode,
@@ -351,7 +353,7 @@ interface GamePlayRec {
   personId: string | null;
   firstName: string;
   hubId: string | null;
-  game: 'maze' | 'quiz' | 'bingo' | 'room';
+  game: GameId;
   points: number;
   /** Lagos date the game was played (a play saved offline keeps its own day). */
   day: string;
@@ -1773,6 +1775,13 @@ async function gamesView(m: Stored<MemberProfileRec>) {
       mazeScoredPerDay: MAZE_SCORED_PER_DAY,
       quiz: quiz ? JSON.parse(quiz.detail) as { correct: number } : null,
       bingoTicks: bingo ? (JSON.parse(bingo.detail) as { ticks: string[] }).ticks : [],
+      // v1.12: which daily games I have played today, with what I kept of the first go.
+      daily: Object.fromEntries(
+        DAILY_GAMES.map(g => {
+          const first = mine.filter(p => p.game === g && p.day === today).sort((a, b) => a.at.localeCompare(b.at))[0];
+          return [g, first ? { points: first.points, ...(JSON.parse(first.detail) as Record<string, number | boolean>) } : null];
+        })
+      ),
       hideOnBoard: Boolean(m.hideOnBoard),
     },
     cup: cup.slice(0, 12),
@@ -1800,13 +1809,18 @@ async function savePlay(m: Stored<MemberProfileRec>, game: GameId, hubId: string
 }
 
 const playSchema = z.object({
-  game: z.enum(['maze', 'quiz', 'bingo']),
+  game: z.enum(['maze', 'quiz', 'bingo', ...DAILY_GAMES]),
   hubId: z.string().max(60).nullable().optional(),
   day: z.string().max(10).optional(),
   seed: z.string().max(10).optional(),
   seconds: z.number().min(0).max(3600).optional(),
   answers: z.array(z.number().int().min(-1).max(3)).max(10).optional(),
   ticks: z.array(z.string().max(30)).max(9).optional(),
+  // v1.12: the daily games. Orders, guesses and cards turned; the server rebuilds the day's game and scores them.
+  order: z.array(z.number().int().min(0).max(20)).max(12).optional(),
+  guess: z.number().int().min(-1).max(3).optional(),
+  clues: z.number().int().min(1).max(3).optional(),
+  flips: z.array(z.number().int().min(0).max(23)).max(240).optional(),
 });
 
 /** A live room, if the code is open: made in the last few hours. */
@@ -4355,6 +4369,13 @@ export const handler = router({
           const points = scored < MAZE_SCORED_PER_DAY ? earned : 0;
           await savePlay(m, 'maze', hubId, day, points, { seed, seconds: Math.round(d.seconds ?? 0) });
           return json({ points, note: earned && !points ? `Only ${MAZE_SCORED_PER_DAY} runs a day count for points. Play on for fun.` : null, view: await gamesView(m) });
+        }
+        if (d.game !== 'quiz' && d.game !== 'bingo') {
+          // v1.12: a daily game. Built from the day it was played; only the first go that day scores.
+          const { points, detail } = dailyScore(d.game, day, d);
+          const done = mine.some(p => p.game === d.game && p.day === day);
+          await savePlay(m, d.game, hubId, day, done ? 0 : points, detail);
+          return json({ points: done ? 0 : points, note: done ? 'Only your first go each day counts for points. A new one comes tomorrow.' : null, view: await gamesView(m) });
         }
         if (d.game === 'quiz') {
           const { correct, points } = quizScore(week, d.answers);

@@ -65,7 +65,7 @@ const HONEST: [string, string, string][] = [
   ['Rotation, lounge assist, follow-ups', 'Real', 'Claims, touchpoints and handoff notes stored for the team.'],
   ['Insights and growth report', 'Real', 'Counts only; files are made in the browser.'],
   ['Works offline', 'Real', 'Saved pages open with no signal. Calls, lounge cards and check-ins wait on the phone and send when the signal returns.'],
-  ['Church games and leaderboard', 'Real', 'Verse Maze, Sunday Quiz, Connect Bingo and live Hub Rooms in the member app. The server scores every game; hubs compete in a monthly Hub Cup. Sample players on the board are marked.'],
+  ['Church games and leaderboard', 'Real', 'Ten games in the member app: Verse Maze, Sunday Quiz, Connect Bingo and live Hub Rooms, plus six new every day (Verse Builder, Who Am I?, Pairs, Books in Order, True or False, Daily Dare). The server scores every game; hubs compete in a monthly Hub Cup. Sample players on the board are marked.'],
   ['Install the app', 'Real', 'An Install button on the site, the member app and the desk. Chrome, Edge and Samsung Internet show their own prompt; iPhone, iPad, Safari on a Mac and Firefox get the steps for that browser. Every screen fits phones from 320px wide.'],
   ['Import and export', 'Real', 'The lead or pastor brings in the team\'s own list from Excel, CSV, Word or PDF (read on the computer, checked like a welcome card, notes and prayer columns left out) and exports people or follow-ups as Excel, CSV, Word or PDF.'],
   ['Adding team members', 'Real', 'The lead adds a new team member on the Team page; they set their own PIN. Someone who leaves keeps their name on past work, and their follow-ups move on.'],
