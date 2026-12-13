@@ -16,11 +16,11 @@ Our aim is that every new guest hears from a real person within 36 hours. A pers
 Our goal, once fully running, is 75 to 85 percent more first-timers who stay. It is a goal, not a result yet; we will measure it against TWB's own records.
 Next: test with the Red Carpet team for four Sundays; then every service, including current members; then more churches, sharing what we learn.`,
 `TEAM JETS AND WHAT WE NEED (about 30 seconds)
-Emmanuel: user testing. Joshua and Josephine: product and project leads. Elijah: builds and launches. Chukwudi: design and build.
+Emmanuel: user testing. Joshua and Dr. Josephine: product and project leads. Elijah: builds and launches. Chukwudi: design and build.
 What we need: feedback, by following TWB as a case study; a few tools to run it for real; mentors; introductions to churches; and permission to try it in more churches.
 We are not raising money yet. Scan the code to try it now: https://twbconnect.vercel.app`,
 ];
-const alts = ['The problem: TWB welcomes people well, keeping them requires MORE, and the MORE is the secret to retention and church growth', 'Our solution: one place for the whole welcome team, with the guest card, the team overview, and a note that it works online and offline', 'How it works: scan, welcome, call, belong', 'The impact: goal of 75 to 85 percent more first-timers who stay', 'Team JETS, what we need, and a QR code to try the app'];
+const alts = ['The problem: TWB welcomes people well, keeping them requires MORE, and the MORE is the secret to retention and church growth', 'Our solution: one place for the whole welcome team, with the guest card, the team overview, and a note that it works online and offline', 'How it works: scan, welcome, call, belong', 'The impact: goal of 75 to 85 percent more first-timers who stay', 'Team JETS with photos of Emmanuel, Joshua, Dr. Josephine and Elijah, and Chukwudi\'s initial; what we need; and a QR code to try the app'];
 for (let i = 0; i < notes.length; i++) {
   const s = pres.addSlide();
   s.background = { color: '1B1A3F' };

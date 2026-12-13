@@ -120,15 +120,20 @@ slides.append(f'''<section class="slide">
 </section>''')
 
 # 5. TEAM AND ASK
-team = [('E', 'Emmanuel', 'User testing'), ('J', 'Joshua', 'Product and project lead'), ('J', 'Josephine', 'Product and project lead'), ('E', 'Elijah', 'Builds and launches'), ('C', 'Chukwudi', 'Design and build')]
-team_html = ''.join(f'''<div style="flex:1;text-align:center">
-  <div class="ring" style="width:120px;height:120px;font-size:56px;font-weight:800;color:var(--yellow)">{ini}</div>
-  <div style="font-size:32px;font-weight:800;margin-top:16px">{n}</div><div style="font-size:24px;color:var(--soft);margin-top:4px">{r}</div></div>''' for ini, n, r in team)
+team = [('emmanuel', 'E', 'Emmanuel', 'User testing'), ('joshua', 'J', 'Joshua', 'Product and project lead'), ('josephine', 'J', 'Dr. Josephine', 'Product and project lead'), ('elijah', 'E', 'Elijah', 'Builds and launches'), (None, 'C', 'Chukwudi', 'Design and build')]
+def face(img, ini):
+    box = 'width:200px;height:200px;border-radius:50%;border:6px solid var(--yellow);margin:0 auto;overflow:hidden;box-sizing:border-box'
+    if img:
+        return f'<div style="{box}"><img src="img/team/{img}.jpg" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>'
+    return f'<div style="{box};display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:800;color:var(--yellow)">{ini}</div>'
+team_html = ''.join(f'''<div style="flex:1;min-width:0;text-align:center">
+  {face(img, ini)}
+  <div style="font-size:32px;font-weight:800;margin-top:16px;white-space:nowrap">{n}</div><div style="font-size:24px;color:var(--soft);margin-top:4px">{r}</div></div>''' for img, ini, n, r in team)
 asks = [('MagnifyingGlass', 'Feedback'), ('Plug', 'Tools'), ('ChalkboardTeacher', 'Mentors'), ('Handshake', 'Introductions'), ('Church', 'Church pilots')]
 ask_html = ''.join(f'''<div style="text-align:center;width:210px;white-space:nowrap"><div class="ring" style="width:110px;height:110px">{I(ic, 58, 'var(--yellow)')}</div><div style="font-size:30px;font-weight:700;margin-top:14px">{a}</div></div>''' for ic, a in asks)
 slides.append(f'''<section class="slide">
   <div class="kick">Team JETS</div>
-  <div style="display:flex;gap:10px;margin-top:44px">{team_html}</div>
+  <div style="display:flex;gap:20px;margin-top:36px">{team_html}</div>
   <div style="display:flex;gap:80px;margin-top:auto;margin-bottom:46px;align-items:center">
     <div style="flex:1">
       <div style="font-size:46px;font-weight:800">What we need</div>
