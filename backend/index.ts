@@ -1916,8 +1916,44 @@ export const handler = router({
       if (byVolunteer) {
         return json({ status: created ? 'created' : 'merged', visitorId: record.id }, created ? 201 : 200);
       }
-      const member = await newMemberProfile(data, record.id);
+      // One personal link per person: a returning visitor who fills in the card again keeps their existing one.
+      const mine = created ? null : (await listAll<MemberProfileRec>('member_profiles')).find(m => m.personId === record.id && !m.demo);
+      const member = mine ? { id: mine.id, token: await memberToken(mine.id) } : await newMemberProfile(data, record.id);
       return json({ status: 'received', firstName: data.firstName, member }, 201);
+    }),
+  ],
+
+  // A returning visitor on the same phone: scan this service's QR, tap once, and the visit is recorded.
+  'POST /api/connect/again': [
+    rateLimit('connect-again', 20),
+    tooLarge,
+    safe('connect-again', async ctx => {
+      const body = (ctx.body ?? {}) as { eventId?: unknown; qr?: unknown };
+      if (typeof body.eventId !== 'string' || typeof body.qr !== 'string' || body.eventId.length > 80) {
+        return json({ error: QR_MESSAGES.invalid, code: 'invalid' }, 403);
+      }
+      const check = await verifyQrToken(await qrKey(), body.eventId, body.qr);
+      if (check !== 'valid') return json({ error: QR_MESSAGES[check], code: check }, 403);
+      const unknown = json({ error: 'We could not find your card from this phone. Please fill in the card.', code: 'unknown' }, 404);
+      const m = await memberFrom(ctx);
+      if (!m?.personId) return unknown;
+      const event = await getEvent(body.eventId);
+      if (!event) return json({ error: 'That event was not found.' }, 404);
+      const p = (await listAll<VisitorRec>('visitors')).find(v => v.id === m.personId);
+      if (!p) return unknown;
+      const fresh = !p.visits.includes(event.id);
+      if (fresh) {
+        const updated = { ...p, visits: [...p.visits, event.id], lastSeenAt: now(), crmStatus: 'pending' as const };
+        await save('visitors', updated);
+        await log(p.id, `Came again: ${event.name} (checked in with one tap)`, null);
+        try {
+          await runCrmSync(updated);
+        } catch {
+          // The visit is saved; the desk shows the CRM state and offers a retry.
+        }
+      }
+      await eventAttendance(p.id, event.startsAt).catch(() => undefined);
+      return json({ status: fresh ? 'checked_in' : 'already', firstName: p.firstName });
     }),
   ],
 

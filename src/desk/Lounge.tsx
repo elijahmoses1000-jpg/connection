@@ -1,12 +1,78 @@
-import { Armchair, Plus, WhatsappLogo } from '@phosphor-icons/react';
+import { Armchair, Plus, QrCode, WhatsappLogo } from '@phosphor-icons/react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useRef, useState, type FormEvent } from 'react';
 import { AREAS, GENDERS } from '../../shared/connect';
 import { GROUPS, volunteerName } from '../../shared/people';
-import { ApiError, api, deskVolunteer } from '../api';
+import { ApiError, api, connectUrl, deskVolunteer } from '../api';
 import { deskError } from './Shell';
 
 const empty = { firstName: '', lastName: '', phone: '', area: '', gender: '', pastoralNote: '', consentContact: true, consentStore: false };
 const PICKS = GROUPS.filter(g => g.official && g.kind !== 'newcomers');
+
+/**
+ * Option 1: the specialist shows the service QR on their own phone. The guest scans it with their camera, fills in the
+ * card on their phone, and the card lands on This week straight away. A guest who has done it before taps once.
+ */
+function ShowWelcomeQr() {
+  const [qr, setQr] = useState<{ url: string; name: string } | 'loading' | null>(null);
+  const [error, setError] = useState<string>();
+
+  async function show() {
+    setQr('loading');
+    setError(undefined);
+    try {
+      const { events } = await api<{ events: { id: string; name: string; startsAt: string; qrExpiresAt: string; cancelled?: boolean }[] }>(
+        '/api/admin/events/list',
+        { admin: true }
+      );
+      const nowIso = new Date().toISOString();
+      const live = events.filter(e => !e.cancelled && e.qrExpiresAt > nowIso).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      const pick = live.find(e => e.startsAt.slice(0, 10) === nowIso.slice(0, 10)) ?? live[0];
+      if (!pick) throw new Error('There is no service with a working QR. Make one on QR and events.');
+      const r = await api<{ eventId: string; token: string; eventName: string }>(`/api/admin/events/${encodeURIComponent(pick.id)}/qr`, { admin: true });
+      setQr({ url: connectUrl(r.eventId, r.token), name: r.eventName });
+    } catch (e) {
+      setQr(null);
+      setError(e instanceof Error && !(e instanceof ApiError) ? e.message : deskError(e));
+    }
+  }
+
+  return (
+    <section className="panel" style={{ maxWidth: '40rem', marginBottom: '1.5rem' }} aria-labelledby="welcome-qr">
+      <h2 id="welcome-qr">Option 1: let the guest scan</h2>
+      <p className="muted">
+        Show this QR on your phone. The guest scans it with their camera and fills in the card on their own phone. Their details
+        come to This week straight away. If they have done it before, they tap once and the visit is counted.
+      </p>
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+      {qr && qr !== 'loading' ? (
+        <div style={{ marginTop: '1rem' }}>
+          <h3>New here? Scan to say hello.</h3>
+          <div style={{ background: '#fff', padding: '1rem', borderRadius: 20, display: 'inline-block', marginTop: '0.75rem' }}>
+            <QRCodeSVG value={qr.url} size={240} level="M" marginSize={0} title={`Welcome QR for ${qr.name}`} />
+          </div>
+          <p style={{ margin: '0.5rem 0 0.75rem' }}>{qr.name}</p>
+          <button type="button" className="btn quiet" onClick={() => setQr(null)}>
+            Hide the QR
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn primary" onClick={show} disabled={qr === 'loading'} style={{ marginTop: '0.75rem' }}>
+          <QrCode size={18} />
+          {qr === 'loading' ? 'Getting the QR' : 'Show the welcome QR'}
+        </button>
+      )}
+      <p className="small muted" style={{ marginTop: '0.75rem' }}>
+        Option 2: if the guest would rather you type it, fill in the form below. Option 3: if they show their own contact QR,
+        use <a href="#/scan">Scan a contact</a>.
+      </p>
+    </section>
+  );
+}
 
 /** Red Carpet Lounge Assist: a specialist registers guests on their own phone after the pastor has prayed with them. */
 export function LoungePage() {
@@ -60,6 +126,8 @@ export function LoungePage() {
         </div>
         {count > 0 && <span className="pill accent">{count} registered this session</span>}
       </header>
+
+      <ShowWelcomeQr />
 
       {done ? (
         <section className="panel raised enter" style={{ maxWidth: '40rem' }} aria-live="polite">

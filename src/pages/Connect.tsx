@@ -6,6 +6,7 @@ import { GROUPS } from '../../shared/people';
 import { ApiError, api, currentRoute } from '../api';
 import { checkContact, emptyContact, toPayload, type ContactValues } from '../components/ContactForm';
 import { flushOutbox, queueCard } from '../outbox';
+import { memberLink } from '../member/session';
 
 interface EventInfo {
   id: string;
@@ -108,8 +109,35 @@ export function ConnectPage() {
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ name: string; offline: boolean; member?: { id: string; token: string } } | null>(null);
+  // A phone that filled in the card before keeps its personal link, so a return visit is one tap.
+  const [again, setAgain] = useState<'ask' | 'busy' | 'card' | { name: string; already: boolean }>(() => (memberLink.get() ? 'ask' : 'card'));
+  const [againError, setAgainError] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const picker = contactPicker();
+
+  async function checkInAgain() {
+    const link = memberLink.get();
+    if (!link) return setAgain('card');
+    setAgain('busy');
+    setAgainError(undefined);
+    try {
+      const r = await api<{ status: 'checked_in' | 'already'; firstName: string }>('/api/connect/again', {
+        method: 'POST',
+        body: { eventId, qr: token, memberId: link.memberId, token: link.token },
+      });
+      setAgain({ name: r.firstName, already: r.status === 'already' });
+    } catch (err) {
+      const e = err as ApiError;
+      if (e.status === 404 || e.status === 401) {
+        memberLink.clear();
+        setAgain('card');
+        setAgainError('We could not find your card from this phone, so please fill it in once more.');
+      } else {
+        setAgain('ask');
+        setAgainError(e.status === 0 ? 'You seem to be offline. Try again when you have a signal, or fill in the card.' : e.message);
+      }
+    }
+  }
 
   useEffect(() => {
     if (!eventId || !token) {
@@ -199,6 +227,7 @@ export function ConnectPage() {
     setBusy(true);
     try {
       const result = await api<{ firstName: string; member?: { id: string; token: string } }>('/api/connect', { method: 'POST', body: payload });
+      if (result.member) memberLink.set({ memberId: result.member.id, token: result.member.token });
       setDone({ name: result.firstName, offline: false, member: result.member });
     } catch (err) {
       const apiErr = err as ApiError;
@@ -244,6 +273,53 @@ export function ConnectPage() {
           <p className="notice error" role="alert">
             {event.message}
           </p>
+        </div>
+      </main>
+    );
+
+  if (typeof again === 'object')
+    return (
+      <main id="main-content" className="visitor" tabIndex={-1}>
+        {head}
+        <div className="thanks enter">
+          <h1 ref={heading} tabIndex={-1}>
+            Welcome back, {again.name}!
+          </h1>
+          <p className="muted" style={{ marginTop: '0.75rem', fontSize: '1.125rem' }}>
+            {again.already
+              ? 'You are already checked in for this service. Enjoy it.'
+              : 'Your visit today is recorded. The Red Carpet team will see that you came back.'}
+          </p>
+          <a className="btn primary big block" style={{ marginTop: '1.5rem' }} href="#/app">
+            Open your TWB app
+          </a>
+        </div>
+      </main>
+    );
+
+  if (again === 'ask' || again === 'busy')
+    return (
+      <main id="main-content" className="visitor" tabIndex={-1}>
+        {head}
+        <div className="step">
+          <h1 ref={heading} tabIndex={-1}>
+            Welcome back!
+          </h1>
+          <p className="muted" style={{ marginTop: '0.75rem', fontSize: '1.125rem' }}>
+            You have filled in the card on this phone before. Tap once to tell us you are here today.
+          </p>
+          {againError && (
+            <p className="notice error" role="alert" style={{ marginTop: '1rem' }}>
+              {againError}
+            </p>
+          )}
+          <button type="button" className="btn primary big block" style={{ marginTop: '1.5rem' }} onClick={checkInAgain} disabled={again === 'busy'}>
+            <CalendarCheck size={20} />
+            {again === 'busy' ? 'Checking you in' : 'I am here again'}
+          </button>
+          <button type="button" className="btn quiet block" style={{ marginTop: '0.75rem' }} onClick={() => setAgain('card')}>
+            Not you? Fill in the welcome card
+          </button>
         </div>
       </main>
     );
@@ -341,6 +417,11 @@ export function ConnectPage() {
         {formError && (
           <p className="notice error" role="alert">
             {formError}
+          </p>
+        )}
+        {step === 0 && againError && !formError && (
+          <p className="notice info" role="status">
+            {againError}
           </p>
         )}
 
