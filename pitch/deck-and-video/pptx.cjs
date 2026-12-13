@@ -14,7 +14,7 @@ For TWB's Red Carpet team, Connection keeps every first-timer on one shared reco
 Nine steps in four stages. First timer: scan the QR, fill a one-minute card, and the pastor adds a private note, typed or spoken. Follow-up: the team sees them straight away, and a person sends the welcome and makes the calls. Retention: a returning guest checks in with one tap, and people who go quiet are flagged. Growth: they join a group, and leaders see growth.
 Every step updates the same record. It works online and offline.
 Why not a church database? Tools like Planning Center or Breeze store records. Connection runs the week after Sunday: shared call notes, drafts a person approves, and a one-tap return.
-Also in the app: the team brings in the list it already keeps (Excel, CSV, Word or PDF) and takes tables out the same ways; the lead adds new team members; and four church games with a monthly Hub Cup keep members playing together between Sundays.`,
+Also in the app: the team brings in the list it already keeps (Excel, CSV, Word or PDF) and takes tables out the same ways; the lead adds new team members; and ten church games (six new every day) with a monthly Hub Cup keep members playing together between Sundays.`,
 `HOW AI POWERS IT (about 50 seconds)
 AI drafts; a person decides. AI reads the guest's own words on the card, matches them to TWB's real groups with reasons, drafts the welcome and the "we missed you" check-ins, and writes the leaders' report from counts only.
 Built with OpenAI GPT models. If OpenAI is down it uses AppDeploy's built-in model, and if both fail it uses plain rules. Voice notes use the browser's on-device speech recognition, with clean-up ported from the open-source Handy app.

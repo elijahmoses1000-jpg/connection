@@ -12,7 +12,7 @@ LINES = [
  ('welcome', 'On Monday, one tap suggests a real TWB group and drafts a welcome. A person approves it, and sends it from their own WhatsApp.'),
  ('rotation', "Each caller sees the last caller's note. Bisi claims a first-timer, logs the call, and leaves a note for the next volunteer."),
  ('crm', 'Leaders see how fast people are reached, who came back, and who joined a group. Counts only, never names.'),
- ('more', 'And it grows with the church. The lead adds new team members. Members play church games for the Hub Cup. The follow-up team brings in its old list from Excel, Word, CSV or PDF. And the app installs on any phone or computer.'),
+ ('more', 'And it grows with the church. The lead adds new team members. Members play ten church games, six of them new every day, for the Hub Cup. The follow-up team brings in its old list from Excel, Word, CSV or PDF. And the app installs on any phone or computer.'),
  ('fixes', "The process stays TWB's. The retyping and guesswork go. It works offline, AI drafts, a person approves, and prayer notes never reach AI."),
  ('target', 'Our target, once fully deployed: 75 to 85 percent more first-timers retained. A goal, not yet a result.'),
  ('roadmap', 'Next: a Red Carpet pilot, check-ins at every service, quiet-member alerts, local languages, then more churches.'),

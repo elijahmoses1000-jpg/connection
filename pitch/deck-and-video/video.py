@@ -97,7 +97,7 @@ scenes['f_rotation'] = clip_frame('STEP 3 · THE ROTATION', 'Calls that hand ove
 scenes['f_crm'] = clip_frame('STEP 4 · THE COMMAND CENTRE', 'Leaders see what works')
 
 # v1.11: what the app gained after the walkthrough was recorded: team members, games, import and export, install.
-more = [('more/tile-team.png', 'UserPlus', 'The lead adds team members'), ('more/tile-play.png', 'GameController', 'Church games and the Hub Cup'),
+more = [('more/tile-team.png', 'UserPlus', 'The lead adds team members'), ('more/tile-play.png', 'GameController', 'Ten church games and the Hub Cup'),
         ('more/tile-data.png', 'FileArrowUp', 'Bring in your list: Excel, CSV, Word, PDF'), ('more/tile-install.png', 'DownloadSimple', 'Install on any phone or computer')]
 scenes['more'] = f'''<div class="scene" style="padding:64px 60px"><div class="kick">Also in the app</div>
   <div class="h" style="font-size:58px;margin-top:14px">Built to grow with the church.</div>
