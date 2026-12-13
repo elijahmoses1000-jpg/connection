@@ -85,6 +85,8 @@ interface Detail {
   activity: { id: string; at: string; text: string; by: string | null }[];
   suggestedAssignee: string;
   defaultDue: string;
+  /** v1.9: church games in the member app: counts and points only. */
+  games?: { plays30: number; points30: number; total: number; favourite: string; hubs: string[]; last: string } | null;
 }
 
 /** The most recent date (today or before) that falls on the given weekday, in Lagos. */
@@ -567,7 +569,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
               aria-checked={kind === k.id}
               onClick={() => {
                 setKind(k.id);
-                if (k.id === 'pastoral') setAssignee(VOLUNTEERS.find(v => v.pastoral)!.id);
+                if (k.id === 'pastoral') setAssignee((VOLUNTEERS.find(v => v.pastoral && !v.left) ?? VOLUNTEERS.find(v => v.pastoral)!).id);
               }}
             >
               {k.label}
@@ -578,7 +580,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
           <label className="field">
             <span>Who</span>
             <select value={assignee} onChange={e => setAssignee(e.target.value)}>
-              {VOLUNTEERS.filter(v => (kind === 'pastoral' ? v.pastoral : true)).map(v => (
+              {VOLUNTEERS.filter(v => !v.left && (kind === 'pastoral' ? v.pastoral : true)).map(v => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                   {v.id === d.suggestedAssignee ? ' (suggested)' : ''}
@@ -836,6 +838,15 @@ export function PersonPage() {
                   <dd>{p.memberSince ? `Member since ${p.memberSince}` : p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
                   <dt>Registered</dt>
                   <dd>{p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
+                </>
+              )}
+              {d.games && (
+                <>
+                  <dt>Church games</dt>
+                  <dd>
+                    {d.games.plays30} played in the last 30 days ({d.games.points30} points), {d.games.total} in all. Favourite: {d.games.favourite}.
+                    {d.games.hubs.length > 0 && ` Plays for ${d.games.hubs.join(', ')}.`} Last played {d.games.last}.
+                  </dd>
                 </>
               )}
             </dl>

@@ -1,4 +1,4 @@
-import { House, MapPin, UserCircle, UsersThree } from '@phosphor-icons/react';
+import { GameController, House, MapPin, UserCircle, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tour, MEMBER_TOUR } from '../Tour';
 import { Logo } from '../ui';
@@ -8,6 +8,7 @@ import { applyPrefs, memberLink, t } from './session';
 const TABS = [
   { key: 'app', icon: House, label: () => t().home },
   { key: 'app/hubs', icon: UsersThree, label: () => t().hubs },
+  { key: 'app/play', icon: GameController, label: () => t().play },
   { key: 'app/near', icon: MapPin, label: () => t().map },
   { key: 'app/me', icon: UserCircle, label: () => t().me },
 ];

@@ -1214,3 +1214,324 @@ html[data-contrast='more'] .zap .muted {
     stroke-dashoffset: 0;
   }
 }
+
+/* ---------- v1.9: church games (member app, #/app/play) ---------- */
+
+.plain-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.chip[aria-selected='true'] {
+  background: var(--z-volt, #ffc914);
+  border-color: var(--z-night, #12112b);
+  color: var(--z-night, #12112b);
+}
+
+.game-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+/* Game tiles are tickets in the four signal colours, tilted by less than a degree, and sink when pressed. */
+.game-tile {
+  display: grid;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 1.1rem 1.2rem 1.2rem;
+  border-radius: 18px 18px 18px 6px;
+  color: var(--z-night, #12112b);
+  text-decoration: none;
+  box-shadow: 0 6px 0 var(--lip, #b9ad94);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.game-tile strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.zap .game-tile,
+.zap .game-tile strong,
+.zap .game-tile span,
+.zap .game-tile svg {
+  color: var(--z-night, #12112b);
+}
+.zap .game-tile.room,
+.zap .game-tile.room strong,
+.zap .game-tile.room span,
+.zap .game-tile.room svg {
+  color: #fff;
+}
+.game-tile .tiny {
+  opacity: 0.85;
+}
+.game-tile:hover {
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+.game-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--lip, #b9ad94);
+}
+.game-tile:focus-visible {
+  outline: 3px solid var(--z-bone, #f2ebdd);
+  outline-offset: 3px;
+}
+.game-tile.maze { background: var(--z-volt, #ffc914); --lip: var(--z-volt-lip, #c79500); rotate: -0.6deg; }
+.game-tile.quiz { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: 0.5deg; }
+.game-tile.bingo { background: var(--z-lilac, #a99bff); --lip: var(--z-lilac-lip, #7466c9); rotate: 0.4deg; }
+.game-tile.room { background: var(--z-verm, #f2472b); --lip: var(--z-verm-lip, #b3200a); color: #fff; rotate: -0.4deg; }
+
+.play-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+.play-stats > div {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: rgb(242 235 221 / 0.08);
+  border: 2px solid rgb(242 235 221 / 0.16);
+}
+.play-stats .big {
+  font-size: 1.6rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.play-stats .streak.on .big {
+  color: var(--z-volt, #ffc914);
+}
+
+.hub-pick {
+  max-width: 22rem;
+}
+
+.game-card {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.verse-line {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0;
+}
+.verse-line .got {
+  color: var(--success, #116e5d);
+  font-weight: 700;
+}
+.verse-line .next {
+  color: var(--accent, #4b3fc9);
+}
+
+.maze-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.maze-board {
+  --cell: min(calc((100vw - 4rem) / var(--n)), 2.6rem);
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--cell));
+  width: max-content;
+  margin-inline: auto;
+  background: #efe7d6;
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.maze-board .cell {
+  width: var(--cell);
+  height: var(--cell);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+}
+.maze-board .cell.n { border-top-color: var(--z-night, #12112b); }
+.maze-board .cell.e { border-right-color: var(--z-night, #12112b); }
+.maze-board .cell.s { border-bottom-color: var(--z-night, #12112b); }
+.maze-board .cell.w { border-left-color: var(--z-night, #12112b); }
+.maze-board .me-dot {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  background: var(--z-night, #12112b);
+  box-shadow: 0 0 0 3px var(--z-volt, #ffc914);
+}
+.maze-board .word {
+  font: 700 0.75rem var(--z-mono, monospace);
+  width: 70%;
+  height: 70%;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgb(18 17 43 / 0.08);
+  color: var(--ink-3, #555a7a);
+}
+.maze-board .word.next {
+  background: var(--z-volt, #ffc914);
+  color: var(--z-night, #12112b);
+  animation: glow 1.4s ease-in-out infinite;
+}
+@keyframes glow {
+  50% { box-shadow: 0 0 0 4px rgb(255 201 20 / 0.45); }
+}
+[data-calm='on'] .maze-board .word.next { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .maze-board .word.next { animation: none; }
+  .game-tile { transition: none; rotate: 0deg; }
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 3.2rem);
+  grid-template-areas: '. up .' 'left down right';
+  gap: 0.4rem;
+  justify-content: center;
+}
+.dpad button { min-height: 3rem; justify-content: center; }
+.dpad button[aria-label='Up'] { grid-area: up; }
+.dpad button[aria-label='Left'] { grid-area: left; }
+.dpad button[aria-label='Down'] { grid-area: down; }
+.dpad button[aria-label='Right'] { grid-area: right; }
+@media (pointer: fine) {
+  .dpad { opacity: 0.85; }
+}
+
+.quiz-q {
+  font-size: 1.2rem;
+  line-height: 1.35;
+  margin: 0;
+}
+.quiz-options {
+  display: grid;
+  gap: 0.5rem;
+}
+.quiz-option {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 3rem;
+}
+.quiz-option.right {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+  opacity: 1;
+}
+.quiz-option.wrong {
+  background: var(--danger-soft, #ffd9d1);
+  border-color: var(--danger, #b3200a);
+  color: var(--danger, #b3200a);
+  opacity: 1;
+}
+.big-score {
+  font: 800 2.6rem var(--z-display, inherit);
+  margin: 0;
+}
+
+.bingo-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.bingo-tile {
+  min-width: 0;
+  min-height: 5.5rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  border-radius: 12px;
+  border: 2px solid var(--line-strong, rgb(18 17 43 / 0.24));
+  background: var(--surface-2, #efe7d6);
+  color: var(--ink, #12112b);
+  font: 600 clamp(0.72rem, 2.6vw, 0.9rem) / 1.25 var(--z-display, inherit);
+  cursor: pointer;
+}
+.bingo-tile[aria-pressed='true'] {
+  background: var(--z-lilac, #a99bff);
+  border-color: var(--z-night, #12112b);
+  box-shadow: inset 0 -4px 0 var(--z-lilac-lip, #7466c9);
+}
+.bingo-tile:focus-visible {
+  outline: 3px solid var(--accent, #4b3fc9);
+  outline-offset: 2px;
+}
+
+.room-code {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 8px;
+  background: var(--z-night, #12112b);
+  color: var(--z-volt, #ffc914);
+  letter-spacing: 0.12em;
+}
+.room-join {
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.room-join input {
+  width: 8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.room-players {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.room-players li {
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  background: var(--surface-2, #efe7d6);
+}
+.room-players li.me,
+.room-scores li.me,
+.board li.me {
+  background: var(--accent-soft, rgb(169 155 255 / 0.28));
+}
+.room-scores,
+.board {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.room-scores li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+}
+.board li {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+}
+.board li:nth-child(-n + 3) .rank {
+  color: var(--z-volt-lip, #c79500);
+  font-weight: 800;
+}
+.board .who {
+  display: grid;
+}
+.board .pts {
+  font-weight: 700;
+}

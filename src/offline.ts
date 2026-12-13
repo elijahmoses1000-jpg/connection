@@ -22,7 +22,7 @@ const READ_ROUTES = [
   /^\/api\/admin\/(check|overview|people|rotation|ai\/status|broadcasts\/list|duplicates|retention|retention\/review|crm-metrics|audit|team|settings|analytics|groups|events\/list)$/,
   /^\/api\/admin\/person\/[^/]+$/,
   /^\/api\/admin\/groups\/[^/]+$/,
-  /^\/api\/member\/(me|hubs|events|notices|map|dose)$/,
+  /^\/api\/member\/(me|hubs|events|notices|map|dose|games)$/,
   /^\/api\/member\/hub\/[^/]+$/,
 ];
 
@@ -35,6 +35,7 @@ const QUEUE_ROUTES = [
   /^\/api\/member\/prefs$/,
   /^\/api\/member\/events\/[^/]+\/rsvp$/,
   /^\/api\/member\/hub\/[^/]+\/join$/,
+  /^\/api\/member\/games\/play$/,
   /^\/api\/connect\/again$/,
 ];
 
@@ -91,6 +92,7 @@ export function actionLabel(path: string): string {
   if (/lounge$/.test(path)) return 'lounge note';
   if (/rsvp$/.test(path)) return 'event reply';
   if (/join$/.test(path)) return 'hub join';
+  if (/games\/play$/.test(path)) return 'game score';
   if (/prefs$/.test(path)) return 'settings';
   if (/connect\/again$/.test(path)) return 'check-in';
   return 'change';

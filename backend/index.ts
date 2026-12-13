@@ -17,6 +17,9 @@ import {
   GROUPS,
   STAGES,
   VOLUNTEERS,
+  activeVolunteers,
+  applyTeam,
+  newVolunteerId,
   attendancePattern,
   cycleFor,
   groupName,
@@ -44,6 +47,26 @@ import { AREA_CENTRES, LANGUAGES, MOODS, languageName, verseFor, weekStreak } fr
 import { LOCK_AFTER, LOCK_MS, PIN_RULE, checkPin, hashPin, phoneHash } from './auth';
 import { generateVapid, isPushEndpoint, sendPush, type VapidKeys } from './push';
 import { normalizePhone } from '../shared/connect';
+import {
+  MAZE_SCORED_PER_DAY,
+  ROOM_HOURS,
+  ROOM_QUESTIONS,
+  ROOM_SECONDS,
+  bingoPoints,
+  cupMonth,
+  gameName,
+  hubStreak,
+  isRoomCode,
+  makeMaze,
+  mazePoints,
+  quizFor,
+  quizScore,
+  roomCode,
+  roomPoints,
+  seedOf,
+  shortestRun,
+  type GameId,
+} from '../shared/games';
 import { cryptoApi as crypto, safeEqual, signQrToken, verifyQrToken } from './qr-token';
 
 const CHURCH = 'The WaterBrook Church';
@@ -299,6 +322,72 @@ interface MemberProfileRec {
   lockedUntil?: string | null;
   inviteCode?: string;
   invitedBy?: string | null;
+  /** v1.9: keep my first name off the games leaderboard. My points still count for my hub. */
+  hideOnBoard?: boolean;
+}
+
+/** v1.9: a team member the lead added on the Team page, or a built-in one marked as having left. */
+interface TeamMemberRec {
+  id: string; // volunteer id
+  name: string;
+  title: string;
+  area: string;
+  pastoral: boolean;
+  builtIn: boolean;
+  left: boolean;
+  addedBy: string;
+  addedAt: string;
+  leftBy?: string | null;
+  leftAt?: string | null;
+}
+
+/** v1.9: one finished game. Points are worked out by the server from shared/games.ts, never taken from the phone. */
+interface GamePlayRec {
+  id: string;
+  memberId: string;
+  personId: string | null;
+  firstName: string;
+  hubId: string | null;
+  game: 'maze' | 'quiz' | 'bingo' | 'room';
+  points: number;
+  /** Lagos date the game was played (a play saved offline keeps its own day). */
+  day: string;
+  week: string;
+  detail: string;
+  demo: boolean;
+  at: string;
+}
+
+/** v1.9: a live Hub Room. Only the host changes this record; players and answers are separate rows. */
+interface GameRoomRec {
+  id: string; // the five-letter code
+  hostId: string;
+  hostName: string;
+  hubId: string | null;
+  seed: string;
+  status: 'lobby' | 'question' | 'reveal' | 'done';
+  qIndex: number;
+  qStartedAt: string | null;
+  createdAt: string;
+}
+
+interface RoomPlayerRec {
+  id: string; // code|memberId
+  code: string;
+  memberId: string;
+  firstName: string;
+  hubId: string | null;
+  at: string;
+}
+
+interface RoomAnswerRec {
+  id: string; // code|q|memberId
+  code: string;
+  q: number;
+  memberId: string;
+  choice: number;
+  ms: number;
+  at: string;
 }
 
 interface PushSubRec {
@@ -336,7 +425,8 @@ interface UsageRec {
     | 'share'
     | 'invite_open'
     | 'push_on'
-    | 'push_sent';
+    | 'push_sent'
+    | 'game';
   hubId: string | null;
   day: string;
 }
@@ -507,6 +597,7 @@ async function requireAdmin(ctx: RouterContext) {
 }
 
 async function adminCheck(ctx: RouterContext, readOnly: boolean) {
+  await syncTeam();
   const expected = await readSecret('ADMIN_TOKEN');
   if (!expected) {
     return json(
@@ -520,7 +611,7 @@ async function adminCheck(ctx: RouterContext, readOnly: boolean) {
   }
   // v1.2: who is acting comes from a signed staff session (PIN sign-in), never from a name in the request.
   const vid = await verifyStaff(expected, (ctx.body as { staff?: unknown } | null)?.staff);
-  const v = VOLUNTEERS.find(x => x.id === vid);
+  const v = VOLUNTEERS.find(x => x.id === vid && !x.left);
   if (v) {
     staffOf.set(ctx, v.id);
     // v1.6: the lead's role assignment, read on every request; the browser never says what role it has.
@@ -536,10 +627,20 @@ async function adminCheck(ctx: RouterContext, readOnly: boolean) {
 const roleCache = new WeakMap<RouterContext, StaffRole>();
 const ledGroups = new WeakMap<RouterContext, string[]>();
 
-/** Effective roles for the whole team, for the Team page and role-change checks. */
+let teamLoadedAt = 0;
+
+/** v1.9: loads the team members the lead added (and anyone who left) into VOLUNTEERS. Cached for 15 seconds. */
+async function syncTeam(force = false) {
+  if (!force && Date.now() - teamLoadedAt < 15_000) return;
+  const rows = await listAll<TeamMemberRec>('team_members', 1);
+  applyTeam(rows.map(r => ({ id: r.id, name: r.name, role: r.title, area: r.area, pastoral: r.pastoral, left: r.left })));
+  teamLoadedAt = Date.now();
+}
+
+/** Effective roles for the people still on the team, for the Team page and role-change checks. */
 async function teamRoles(): Promise<{ rows: Stored<RoleRow>[]; current: Record<string, StaffRole> }> {
   const rows = await listAll<RoleRow>('team_roles', 1);
-  const current = Object.fromEntries(VOLUNTEERS.map(v => [v.id, effectiveRole(staffRole(v), rows.find(r => r.id === v.id))]));
+  const current = Object.fromEntries(activeVolunteers().map(v => [v.id, effectiveRole(staffRole(v), rows.find(r => r.id === v.id))]));
   return { rows, current };
 }
 
@@ -591,6 +692,14 @@ interface StaffPushRec {
   endpoint: string;
   createdAt: string;
 }
+
+const teamAddSchema = z.object({
+  name: z.string().trim().min(2, 'Add their full name.').max(60),
+  title: z.string().trim().max(40).default(''),
+  area: z.string().trim().min(2, 'Add the area of Lagos they live in.').max(40),
+  role: z.enum(TEAM_ROLES.map(r => r.id) as [StaffRole, ...StaffRole[]]),
+  groups: z.array(z.string().max(60)).max(12).default([]),
+});
 
 const DESK_SETTING_RULES = Object.entries(DESK_SETTINGS).map(([id, r]) => ({ id, ...r }));
 
@@ -790,6 +899,12 @@ async function carexAbout(m: MemberProfileRec): Promise<string[]> {
   const joined = m.hubs.map(id => GROUPS.find(g => g.id === id)?.name).filter(Boolean);
   about.push(joined.length ? `Hubs joined: ${joined.join(', ')}` : 'Has not joined a hub yet');
   if (m.weeks.length) about.push(`Has opened the app in ${m.weeks.length} week${m.weeks.length === 1 ? '' : 's'}`);
+  try {
+    const games = gameSummary((await listAll<GamePlayRec>('game_plays', 8)).filter(p => p.memberId === m.id));
+    if (games) about.push(`Church games: ${games.plays30} played in the last 30 days, favourite ${games.favourite}`);
+  } catch {
+    // Games are a nice-to-know, never a blocker.
+  }
   try {
     if (m.personId) {
       const w = await loadWorld();
@@ -1079,7 +1194,7 @@ function attention(w: World) {
       doneThisWeek,
       stageCounts: Object.fromEntries(STAGES.map(s => [s.id, w.people.filter(p => p.stage === s.id).length])),
     },
-    team: VOLUNTEERS.map(v => ({ ...v, open: load[v.id] ?? 0 })),
+    team: activeVolunteers().map(v => ({ ...v, open: load[v.id] ?? 0 })),
   };
 }
 
@@ -1139,7 +1254,7 @@ const decisionSchema = z.discriminatedUnion('decision', [
 
 const followupSchema = z.object({
   personId: z.string().min(1).max(64),
-  assignee: z.string().refine(id => VOLUNTEERS.some(v => v.id === id), 'Choose who will follow up.'),
+  assignee: z.string().refine(id => activeVolunteers().some(v => v.id === id), 'Choose who will follow up.'),
   kind: z.enum(['whatsapp', 'call', 'coffee', 'visit', 'pastoral']),
   dueAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
   note: z.string().trim().max(300).optional(),
@@ -1504,7 +1619,7 @@ async function repoint(fromId: string, toId: string) {
 
 /** Every record about one person, for a data request (NDPA access right). */
 async function personData(id: string) {
-  const [visitors, touchpoints, attendance, followups, activity, children, profiles] = await Promise.all([
+  const [visitors, touchpoints, attendance, followups, activity, children, profiles, games] = await Promise.all([
     listAll<VisitorRec>('visitors'),
     listAll<TouchpointRec>('touchpoints'),
     listAll<AttendanceRec>('attendance'),
@@ -1512,6 +1627,7 @@ async function personData(id: string) {
     listAll<ActivityRec>('activity'),
     listAll<ChildRec>('children'),
     listAll<MemberProfileRec>('member_profiles'),
+    listAll<GamePlayRec>('game_plays', 8),
   ]);
   const strip = <T extends { key?: string }>(r: T) => {
     const { key: _key, ...rest } = r;
@@ -1525,6 +1641,7 @@ async function personData(id: string) {
     activity: activity.filter(a => a.personId === id).map(strip),
     children: children.filter(c => c.guardianId === id).map(strip),
     memberProfiles: profiles.filter(m => m.personId === id).map(m => ({ id: m.id, firstName: m.firstName, area: m.area, hubs: m.hubs, language: m.language })),
+    gamePlays: games.filter(g => g.personId === id).map(g => ({ game: g.game, hub: g.hubId, points: g.points, day: g.day })),
   };
 }
 
@@ -1533,6 +1650,215 @@ const aiCall = async (system: string, prompt: string) => {
   const res = await generate({ task: 'suggest', system, prompt, maxTokens: 2000, temperature: 0.4 });
   return res.text;
 };
+
+
+// ---------- v1.9: church games, the Hub Cup and the leaderboard ----------
+
+const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A day a play may be saved for: today, or up to two days back (a play saved on a phone with no signal). */
+function playDay(raw: unknown): string {
+  const today = lagosToday();
+  if (typeof raw !== 'string' || !dayRe.test(raw)) return today;
+  return raw <= today && raw >= addDays(today, -2) ? raw : today;
+}
+
+const hubLabel = (id: string | null) => (id ? (GROUPS.find(g => g.id === id)?.name ?? id) : 'No hub');
+
+/** Fictional players for the leaderboard while the demo members are on, so the board is not empty in a demo.
+ *  Worked out from the week, never stored, and marked as samples on screen. */
+function samplePlayers(week: string): { name: string; hubId: string; week: number; month: number }[] {
+  const rand = (n: number) => (seedOf(`${week}|${n}`) % 1000) / 1000;
+  return simulatedMembers(500)
+    .filter(m => m.groupId)
+    .slice(0, 36)
+    .map((m, i) => ({ name: m.firstName, hubId: m.groupId!, week: Math.round(15 + rand(i) * 120), month: Math.round(60 + rand(i + 99) * 380) }));
+}
+
+/** v1.9: what the desk and CareX see of someone's games: counts and points, never answers or times. */
+function gameSummary(plays: GamePlayRec[]) {
+  if (!plays.length) return null;
+  const since = addDays(lagosToday(), -30);
+  const recent = plays.filter(p => p.day >= since);
+  const counts = new Map<string, number>();
+  for (const p of plays) counts.set(p.game, (counts.get(p.game) ?? 0) + 1);
+  const favourite = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  return {
+    plays30: recent.length,
+    points30: recent.reduce((n, p) => n + p.points, 0),
+    total: plays.length,
+    favourite: gameName(favourite),
+    hubs: [...new Set(plays.map(p => p.hubId).filter((h): h is string => Boolean(h)))].map(hubLabel),
+    last: plays.map(p => p.day).sort().pop()!,
+  };
+}
+
+async function gamesView(m: Stored<MemberProfileRec>) {
+  const today = lagosToday();
+  const week = weekKey(today);
+  const month = cupMonth(today);
+  const [plays, profiles, sample] = await Promise.all([listAll<GamePlayRec>('game_plays', 8), listAll<MemberProfileRec>('member_profiles'), demoMembersOn()]);
+  const live = plays.filter(p => p.demo === m.demo);
+  const mine = live.filter(p => p.memberId === m.id);
+  const sum = (list: GamePlayRec[]) => list.reduce((n, p) => n + p.points, 0);
+  const hidden = new Set(profiles.filter(p => p.hideOnBoard).map(p => p.id));
+
+  // Players: points this week and this month, first names only.
+  const byPlayer = new Map<string, { name: string; hubId: string | null; week: number; month: number; me: boolean; sample: boolean }>();
+  for (const p of live.filter(x => cupMonth(x.day) === month || x.week === week)) {
+    const row = byPlayer.get(p.memberId) ?? { name: p.firstName, hubId: p.hubId, week: 0, month: 0, me: p.memberId === m.id, sample: false };
+    if (p.week === week) row.week += p.points;
+    if (cupMonth(p.day) === month) row.month += p.points;
+    if (p.hubId) row.hubId = p.hubId;
+    byPlayer.set(p.memberId, row);
+  }
+  const players = [...byPlayer.entries()].filter(([id]) => id === m.id || !hidden.has(id)).map(([, r]) => r);
+  if (sample) for (const s of samplePlayers(week)) players.push({ ...s, me: false, sample: true });
+  const board = (key: 'week' | 'month') => {
+    const ranked = players.filter(p => p[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name));
+    const rows = ranked.map((p, i) => ({ rank: i + 1, name: p.me ? `${p.name} (you)` : p.name, hub: hubLabel(p.hubId), points: p[key], me: p.me, sample: p.sample }));
+    const meRow = rows.find(r => r.me);
+    return { top: rows.slice(0, 10), me: meRow && meRow.rank > 10 ? meRow : null, players: rows.length };
+  };
+
+  // Hub Cup: every hub's points this month, and its streak of days with someone playing.
+  const cupRows = new Map<string, { points: number; players: Set<string>; days: Set<string> }>();
+  for (const p of live) {
+    if (!p.hubId) continue;
+    const row = cupRows.get(p.hubId) ?? { points: 0, players: new Set<string>(), days: new Set<string>() };
+    row.days.add(p.day);
+    if (cupMonth(p.day) === month) {
+      row.points += p.points;
+      row.players.add(p.memberId);
+    }
+    cupRows.set(p.hubId, row);
+  }
+  if (sample) {
+    for (const s of samplePlayers(week)) {
+      const row = cupRows.get(s.hubId) ?? { points: 0, players: new Set<string>(), days: new Set<string>() };
+      row.points += s.month;
+      row.players.add(`sample-${s.name}`);
+      cupRows.set(s.hubId, row);
+    }
+  }
+  const cup = [...cupRows.entries()]
+    .map(([id, r]) => ({ id, name: hubLabel(id), points: r.points, players: r.players.size, streak: hubStreak(r.days, today), mine: m.hubs.includes(id) }))
+    .filter(r => r.points > 0 || r.mine)
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+  const myHubs = m.hubs
+    .filter(id => GROUPS.some(g => g.id === id))
+    .map(id => {
+      const r = cupRows.get(id);
+      return { id, name: hubLabel(id), streak: r ? hubStreak(r.days, today) : 0, playedToday: Boolean(r?.days.has(today)) };
+    });
+
+  const quiz = mine.find(p => p.game === 'quiz' && p.week === week);
+  const bingo = mine.filter(p => p.game === 'bingo' && p.week === week).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return {
+    today,
+    week,
+    month,
+    hubs: myHubs,
+    me: {
+      week: sum(mine.filter(p => p.week === week)),
+      month: sum(mine.filter(p => cupMonth(p.day) === month)),
+      plays: mine.length,
+      mazeToday: mine.filter(p => p.game === 'maze' && p.day === today).length,
+      mazeScoredPerDay: MAZE_SCORED_PER_DAY,
+      quiz: quiz ? JSON.parse(quiz.detail) as { correct: number } : null,
+      bingoTicks: bingo ? (JSON.parse(bingo.detail) as { ticks: string[] }).ticks : [],
+      hideOnBoard: Boolean(m.hideOnBoard),
+    },
+    cup: cup.slice(0, 12),
+    board: { week: board('week'), month: board('month') },
+    sample,
+  };
+}
+
+async function savePlay(m: Stored<MemberProfileRec>, game: GameId, hubId: string | null, day: string, points: number, detail: unknown) {
+  await insert<GamePlayRec>('game_plays', {
+    id: crypto.randomUUID(),
+    memberId: m.id,
+    personId: m.personId,
+    firstName: m.firstName,
+    hubId,
+    game,
+    points,
+    day,
+    week: weekKey(day),
+    detail: JSON.stringify(detail).slice(0, 600),
+    demo: m.demo,
+    at: now(),
+  });
+  await usage('game', hubId);
+}
+
+const playSchema = z.object({
+  game: z.enum(['maze', 'quiz', 'bingo']),
+  hubId: z.string().max(60).nullable().optional(),
+  day: z.string().max(10).optional(),
+  seed: z.string().max(10).optional(),
+  seconds: z.number().min(0).max(3600).optional(),
+  answers: z.array(z.number().int().min(-1).max(3)).max(10).optional(),
+  ticks: z.array(z.string().max(30)).max(9).optional(),
+});
+
+/** A live room, if the code is open: made in the last few hours. */
+async function openRoom(code: unknown): Promise<Stored<GameRoomRec> | null> {
+  if (!isRoomCode(code)) return null;
+  const since = new Date(Date.now() - ROOM_HOURS * 3600_000).toISOString();
+  return (await listAll<GameRoomRec>('game_rooms', 2)).filter(r => r.id === code && r.createdAt >= since).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+const roomQuestions = (r: GameRoomRec) => quizFor(`room|${r.seed}`, ROOM_QUESTIONS);
+
+/** The room as everyone in it sees it. Who answered what stays hidden until the reveal; scores come from answers. */
+async function roomView(r: Stored<GameRoomRec>, me: string) {
+  const [players, answers] = await Promise.all([listAll<RoomPlayerRec>('room_players', 2), listAll<RoomAnswerRec>('room_answers', 4)]);
+  const here = [...new Map(players.filter(p => p.code === r.id).map(p => [p.memberId, p])).values()];
+  const mine = new Map<string, RoomAnswerRec>();
+  for (const a of answers.filter(a => a.code === r.id).sort((a, b) => a.at.localeCompare(b.at))) {
+    const k = `${a.q}|${a.memberId}`;
+    if (!mine.has(k)) mine.set(k, a);
+  }
+  const qs = roomQuestions(r);
+  const elapsed = r.qStartedAt ? Date.now() - Date.parse(r.qStartedAt) : 0;
+  const status = r.status === 'question' && elapsed > ROOM_SECONDS * 1000 ? 'reveal' : r.status;
+  const scoreOf = (memberId: string) => {
+    let n = 0;
+    for (let q = 0; q < qs.length; q++) {
+      if (q > r.qIndex || (q === r.qIndex && status === 'question')) break;
+      const a = mine.get(`${q}|${memberId}`);
+      if (a) n += roomPoints(a.choice === qs[q].answer, a.ms);
+    }
+    return n;
+  };
+  const q = qs[r.qIndex];
+  const showQ = status === 'question' || status === 'reveal';
+  return {
+    code: r.id,
+    host: r.hostId === me,
+    hostName: r.hostName,
+    hub: r.hubId ? hubLabel(r.hubId) : null,
+    status,
+    qIndex: r.qIndex,
+    total: qs.length,
+    seconds: ROOM_SECONDS,
+    secondsLeft: status === 'question' ? Math.max(0, Math.ceil(ROOM_SECONDS - elapsed / 1000)) : 0,
+    question: showQ && q ? { q: q.q, options: q.options, answer: status === 'reveal' ? q.answer : null, note: status === 'reveal' ? q.note : null } : null,
+    myChoice: mine.get(`${r.qIndex}|${me}`)?.choice ?? null,
+    answered: here.filter(p => mine.has(`${r.qIndex}|${p.memberId}`)).length,
+    players: here
+      .map(p => ({ name: p.firstName, score: scoreOf(p.memberId), me: p.memberId === me }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
+    joined: here.some(p => p.memberId === me),
+    /** Not sent to phones: used to award Hub Cup points when the room ends. */
+    scores: here.map(p => ({ memberId: p.memberId, hubId: p.hubId, score: scoreOf(p.memberId) })),
+  };
+}
+
+const roomJson = ({ scores: _scores, ...rest }: Awaited<ReturnType<typeof roomView>>) => rest;
 
 // ---------- Routes ----------
 
@@ -1582,6 +1908,7 @@ async function newMemberProfile(
 
 /** Checks the member link from the body: { memberId, token }. */
 async function memberFrom(ctx: RouterContext): Promise<Stored<MemberProfileRec> | null> {
+  await syncTeam().catch(() => undefined);
   const body = (ctx.body ?? {}) as { memberId?: unknown; token?: unknown };
   if (typeof body.memberId !== 'string' || typeof body.token !== 'string' || body.memberId.length > 64) return null;
   const check = await verifyQrToken(await qrKey(), `member:${body.memberId}`, body.token);
@@ -1655,6 +1982,7 @@ const memberJson = (m: MemberProfileRec) => ({
   hubs: m.hubs,
   language: m.language,
   mapVisible: m.mapVisible,
+  hideOnBoard: Boolean(m.hideOnBoard),
   demo: m.demo,
 });
 
@@ -1662,6 +1990,7 @@ const memberPrefsSchema = z.object({
   language: z.enum(LANGUAGES.map(l => l.id) as [string, ...string[]]).optional(),
   mapVisible: z.boolean().optional(),
   area: z.string().max(60).optional(),
+  hideOnBoard: z.boolean().optional(),
 });
 
 const carexSchema = z.object({
@@ -1822,7 +2151,7 @@ async function analytics() {
     areas: count([...visitors.map(v => v.area), ...members.map(m => m.area)], a => a),
     visiting: count(visitors, v => v.visiting),
     hubs: hubCounts,
-    teamLoad: VOLUNTEERS.map(v => ({ id: v.id, name: v.name, open: load[v.id] ?? 0 })),
+    teamLoad: activeVolunteers().map(v => ({ id: v.id, name: v.name, open: load[v.id] ?? 0 })),
   };
 }
 
@@ -2108,6 +2437,7 @@ export const handler = router({
         activity,
         suggestedAssignee: suggestAssignee(p.area, openLoad(w.followups), care),
         defaultDue: addDays(lagosToday(), 2),
+        games: gameSummary((await listAll<GamePlayRec>('game_plays', 8)).filter(g => g.personId === p.id && !g.demo)),
       });
     }),
   ],
@@ -2583,7 +2913,7 @@ export const handler = router({
     tooLarge,
     safe('staff-signin', async ctx => {
       const body = (ctx.body ?? {}) as { who?: unknown; pin?: unknown };
-      const v = VOLUNTEERS.find(x => x.id === body.who);
+      const v = VOLUNTEERS.find(x => x.id === body.who && !x.left);
       if (!v) return json({ error: 'Choose who you are.' }, 400);
       const pin = typeof body.pin === 'string' ? body.pin : '';
       if (!PIN_RULE.test(pin)) return json({ error: 'Your PIN is 4 to 6 digits.' }, 400);
@@ -2909,6 +3239,7 @@ export const handler = router({
         children: await gone<ChildRec>('children', r => r.guardianId === id),
         optouts: await gone<{ id: string; personId: string }>('optouts', r => r.personId === id),
         pushSubs: await gone<PushSubRec>('push_subs', r => profiles.includes(r.memberId)),
+        gamePlays: await gone<GamePlayRec>('game_plays', r => profiles.includes(r.memberId) || r.personId === id),
         memberProfiles: await gone<MemberProfileRec>('member_profiles', r => r.personId === id),
         visitor: await gone<VisitorRec>('visitors', r => r.id === id || r.mergedInto === id),
       };
@@ -3055,8 +3386,10 @@ export const handler = router({
             name: v.name,
             title: v.role,
             area: v.area,
+            added: Boolean(v.added),
+            left: Boolean(v.left),
             defaultRole: staffRole(v),
-            role: current[v.id],
+            role: current[v.id] ?? effectiveRole(staffRole(v), row),
             groups: row?.groups ?? [],
             changedBy: row ? volunteerName(row.updatedBy) : null,
             changedAt: row?.updatedAt ?? null,
@@ -3087,6 +3420,88 @@ export const handler = router({
       const label = TEAM_ROLES.find(r => r.id === body.role)!.label;
       await log(`team-${body.who}`, `${volunteerName(body.who)} is now ${label}${groups.length ? ` for ${groups.map(groupName).join(', ')}` : ''}`, by);
       return json({ ok: true });
+    }),
+  ],
+
+  // v1.9: the lead adds a new team member. They choose their own PIN the first time they sign in at the desk.
+  'POST /api/admin/team/add': [
+    requireAdmin,
+    tooLarge,
+    safe('team-add', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (roleOf(ctx) !== 'lead') return json({ error: 'Only the lead can add team members.' }, 403);
+      const parsed = teamAddSchema.safeParse(ctx.body);
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.' }, 400);
+      const d = parsed.data;
+      await syncTeam(true);
+      if (activeVolunteers().some(v => v.name.toLowerCase() === d.name.toLowerCase())) return json({ error: `${d.name} is already on the team.` }, 409);
+      if (activeVolunteers().length >= 60) return json({ error: 'The desk holds up to 60 team members.' }, 400);
+      const groups = d.role === 'group_leader' ? d.groups.filter(g => GROUPS.some(x => x.id === g)).slice(0, 12) : [];
+      if (d.role === 'group_leader' && !groups.length) return json({ error: 'Choose at least one group for a group leader.' }, 400);
+      const id = newVolunteerId(d.name, VOLUNTEERS.map(v => v.id));
+      const label = TEAM_ROLES.find(r => r.id === d.role)!.label;
+      await insert<TeamMemberRec>('team_members', {
+        id,
+        name: d.name,
+        title: d.title || label,
+        area: d.area,
+        pastoral: d.role === 'pastor',
+        builtIn: false,
+        left: false,
+        addedBy: by,
+        addedAt: now(),
+      });
+      await insert<RoleRow>('team_roles', { id, role: d.role, groups, updatedBy: by, updatedAt: now() });
+      await syncTeam(true);
+      await log(`team-${id}`, `${d.name} joined the team as ${label}${groups.length ? ` for ${groups.map(groupName).join(', ')}` : ''}`, by);
+      return json({ ok: true, id });
+    }),
+  ],
+
+  // v1.9: someone leaves the team (or comes back). Their name stays on past work; their open follow-ups move on.
+  'POST /api/admin/team/leave': [
+    requireAdmin,
+    tooLarge,
+    safe('team-leave', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (roleOf(ctx) !== 'lead') return json({ error: 'Only the lead can change who is on the team.' }, 403);
+      const body = (ctx.body ?? {}) as { who?: unknown; back?: unknown };
+      const v = VOLUNTEERS.find(x => x.id === body.who);
+      if (!v) return json({ error: 'That team member was not found.' }, 404);
+      if (v.id === by) return json({ error: 'Ask another lead to take you off the team.' }, 403);
+      const back = body.back === true;
+      const { current } = await teamRoles();
+      if (!back) {
+        const leads = Object.entries(current).filter(([id, r]) => r === 'lead' && id !== v.id).length;
+        if (!leads) return json({ error: 'The desk needs at least one lead.' }, 400);
+        if (v.pastoral && !activeVolunteers().some(x => x.pastoral && x.id !== v.id)) {
+          return json({ error: 'Add another pastor first: pastoral follow-ups need someone to go to.' }, 400);
+        }
+      }
+      const rows = await listAll<TeamMemberRec>('team_members', 1);
+      const row = rows.find(r => r.id === v.id);
+      const change = { left: !back, leftBy: back ? null : by, leftAt: back ? null : now() };
+      if (row) await save('team_members', { ...row, ...change });
+      else await insert<TeamMemberRec>('team_members', { id: v.id, name: v.name, title: v.role, area: v.area, pastoral: Boolean(v.pastoral), builtIn: true, addedBy: by, addedAt: now(), ...change });
+      await syncTeam(true);
+      let moved = 0;
+      if (!back) {
+        const followups = await listAll<FollowupRec>('followups');
+        const load = openLoad(followups);
+        for (const f of followups.filter(x => x.status === 'open' && x.assignee === v.id)) {
+          const to = suggestAssignee(null, load, f.kind === 'pastoral');
+          load[to] = (load[to] ?? 0) + 1;
+          await save('followups', { ...f, assignee: to });
+          await log(f.personId, `${KIND_LABEL[f.kind]} moved from ${v.name} to ${volunteerName(to)} (left the team)`, by);
+          moved++;
+        }
+        const pins = (await listAll<StaffPinRec>('staff_pins')).filter(p => p.id === v.id).map(p => p.key);
+        if (pins.length) await db.delete('staff_pins', pins);
+      }
+      await log(`team-${v.id}`, back ? `${v.name} is back on the team` : `${v.name} left the team${moved ? `; ${moved} open follow-up${moved === 1 ? '' : 's'} moved on` : ''}`, by);
+      return json({ ok: true, moved });
     }),
   ],
 
@@ -3141,7 +3556,7 @@ export const handler = router({
           .map(p => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(' '), stage: p.stage, area: p.area, simulated: p.simulated, attended: stats.perMember[p.id] ?? 0 }))
           .sort((a, b) => a.name.localeCompare(b.name)),
         sessions: mine.slice(0, 20).map(s => ({ id: s.id, date: s.date, present: s.present.length, by: volunteerName(s.by) })),
-        team: VOLUNTEERS.map(v => ({ id: v.id, name: v.name })),
+        team: activeVolunteers().map(v => ({ id: v.id, name: v.name })),
       });
     }),
   ],
@@ -3158,7 +3573,7 @@ export const handler = router({
       const parsed = groupSettingSchema.safeParse(withoutAccess(ctx.body));
       if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the group details.' }, 400);
       const d = parsed.data;
-      if (d.leaderId && !VOLUNTEERS.some(v => v.id === d.leaderId)) return json({ error: 'Choose a leader from the team.' }, 400);
+      if (d.leaderId && !activeVolunteers().some(v => v.id === d.leaderId)) return json({ error: 'Choose a leader from the team.' }, 400);
       const rows = await listAll<GroupSettingRec>('group_settings', 1);
       const existing = rows.find(r => r.id === g.id);
       const record: GroupSettingRec = { id: g.id, leaderId: d.leaderId ?? null, meets: d.meets || null, capacity: d.capacity ?? null, open: d.open, updatedBy: by, updatedAt: now() };
@@ -3758,6 +4173,7 @@ export const handler = router({
         if (!parsed.success) return json({ error: 'Check your settings.' }, 400);
         const d = parsed.data;
         if (d.language) m.language = d.language;
+        if (d.hideOnBoard !== undefined) m.hideOnBoard = d.hideOnBoard;
         if (d.area !== undefined && (d.area === '' || d.area in AREA_CENTRES)) m.area = d.area || null;
         if (d.mapVisible !== undefined) {
           if (d.mapVisible && !m.mapVisible) await usage('map_on');
@@ -3765,6 +4181,152 @@ export const handler = router({
         }
         await save('member_profiles', m);
         return json({ member: memberJson(m) });
+      })
+    ),
+  ],
+
+
+  // ---------- v1.9: church games, the Hub Cup and the leaderboard ----------
+
+  'POST /api/member/games': [safe('member-games', requireMember(async (_ctx, m) => json(await gamesView(m))))],
+
+  'POST /api/member/games/play': [
+    tooLarge,
+    safe(
+      'member-play',
+      requireMember(async (ctx, m) => {
+        const parsed = playSchema.safeParse(ctx.body);
+        if (!parsed.success) return json({ error: 'That game could not be saved. Try again.' }, 400);
+        const d = parsed.data;
+        const hubId = d.hubId && m.hubs.includes(d.hubId) && GROUPS.some(g => g.id === d.hubId) ? d.hubId : null;
+        const day = playDay(d.day);
+        const week = weekKey(day);
+        const mine = (await listAll<GamePlayRec>('game_plays', 8)).filter(p => p.memberId === m.id);
+        if (d.game === 'maze') {
+          const seed = d.seed && dayRe.test(d.seed) && d.seed <= lagosToday() && d.seed >= addDays(lagosToday(), -7) ? d.seed : day;
+          const maze = makeMaze(seed);
+          const scored = mine.filter(p => p.game === 'maze' && p.day === day && p.points > 0).length;
+          const earned = mazePoints(d.seconds ?? 0, shortestRun(maze));
+          const points = scored < MAZE_SCORED_PER_DAY ? earned : 0;
+          await savePlay(m, 'maze', hubId, day, points, { seed, seconds: Math.round(d.seconds ?? 0) });
+          return json({ points, note: earned && !points ? `Only ${MAZE_SCORED_PER_DAY} runs a day count for points. Play on for fun.` : null, view: await gamesView(m) });
+        }
+        if (d.game === 'quiz') {
+          const { correct, points } = quizScore(week, d.answers);
+          const done = mine.some(p => p.game === 'quiz' && p.week === week);
+          await savePlay(m, 'quiz', hubId, day, done ? 0 : points, { correct });
+          return json({ points: done ? 0 : points, correct, note: done ? 'Only your first go each week counts for points.' : null, view: await gamesView(m) });
+        }
+        const total = bingoPoints(week, d.ticks).points;
+        const before = mine.filter(p => p.game === 'bingo' && p.week === week).reduce((n, p) => n + p.points, 0);
+        const points = Math.max(0, total - before);
+        await savePlay(m, 'bingo', hubId, day, points, { ticks: (d.ticks ?? []).slice(0, 9) });
+        return json({ points, view: await gamesView(m) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/new': [
+    tooLarge,
+    rateLimit('room-new', 10),
+    safe(
+      'room-new',
+      requireMember(async (ctx, m) => {
+        const hub = (ctx.body as { hubId?: unknown } | null)?.hubId;
+        const hubId = typeof hub === 'string' && m.hubs.includes(hub) ? hub : null;
+        const taken = new Set((await listAll<GameRoomRec>('game_rooms', 2)).map(r => r.id));
+        let code = roomCode();
+        for (let i = 0; i < 10 && taken.has(code); i++) code = roomCode();
+        const room: GameRoomRec = { id: code, hostId: m.id, hostName: m.firstName, hubId, seed: crypto.randomUUID().slice(0, 8), status: 'lobby', qIndex: 0, qStartedAt: null, createdAt: now() };
+        await insert('game_rooms', room);
+        await insert<RoomPlayerRec>('room_players', { id: `${code}|${m.id}`, code, memberId: m.id, firstName: m.firstName, hubId, at: now() });
+        const r = await openRoom(code);
+        return json({ room: roomJson(await roomView(r!, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/join': [
+    tooLarge,
+    rateLimit('room-join', 30),
+    safe(
+      'room-join',
+      requireMember(async (ctx, m) => {
+        const code = String((ctx.body as { code?: unknown } | null)?.code ?? '').trim().toUpperCase();
+        const r = await openRoom(code);
+        if (!r) return json({ error: 'No open room has that code. Check the five letters with the host.' }, 404);
+        if (r.status === 'done') return json({ error: 'That room has finished. Ask the host to start a new one.' }, 410);
+        const players = (await listAll<RoomPlayerRec>('room_players', 2)).filter(p => p.code === r.id);
+        if (!players.some(p => p.memberId === m.id)) {
+          if (players.length >= 60) return json({ error: 'That room is full (60 players).' }, 400);
+          await insert<RoomPlayerRec>('room_players', { id: `${r.id}|${m.id}`, code: r.id, memberId: m.id, firstName: m.firstName, hubId: m.hubs.includes(r.hubId ?? '') ? r.hubId : null, at: now() });
+        }
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/state': [
+    safe(
+      'room-state',
+      requireMember(async (ctx, m) => {
+        const r = await openRoom((ctx.body as { code?: unknown } | null)?.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/answer': [
+    tooLarge,
+    safe(
+      'room-answer',
+      requireMember(async (ctx, m) => {
+        const body = (ctx.body ?? {}) as { code?: unknown; choice?: unknown };
+        const r = await openRoom(body.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        const choice = Number(body.choice);
+        if (!Number.isInteger(choice) || choice < 0 || choice > 3) return json({ error: 'Choose an answer.' }, 400);
+        const ms = r.qStartedAt ? Date.now() - Date.parse(r.qStartedAt) : Infinity;
+        if (r.status !== 'question' || ms > ROOM_SECONDS * 1000 + 1500) return json({ error: 'Time is up for that question.' }, 409);
+        const players = await listAll<RoomPlayerRec>('room_players', 2);
+        if (!players.some(p => p.code === r.id && p.memberId === m.id)) return json({ error: 'Join the room first.' }, 403);
+        const answers = await listAll<RoomAnswerRec>('room_answers', 4);
+        if (!answers.some(a => a.code === r.id && a.q === r.qIndex && a.memberId === m.id)) {
+          await insert<RoomAnswerRec>('room_answers', { id: `${r.id}|${r.qIndex}|${m.id}`, code: r.id, q: r.qIndex, memberId: m.id, choice, ms, at: now() });
+        }
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/next': [
+    tooLarge,
+    safe(
+      'room-next',
+      requireMember(async (ctx, m) => {
+        const r = await openRoom((ctx.body as { code?: unknown } | null)?.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        if (r.hostId !== m.id) return json({ error: 'Only the host moves the room on.' }, 403);
+        const total = roomQuestions(r).length;
+        const view = await roomView(r, m.id);
+        if (r.status === 'lobby') Object.assign(r, { status: 'question', qIndex: 0, qStartedAt: now() });
+        else if (view.status === 'question') Object.assign(r, { status: 'reveal' });
+        else if (r.qIndex + 1 < total) Object.assign(r, { status: 'question', qIndex: r.qIndex + 1, qStartedAt: now() });
+        else if (r.status !== 'done') {
+          r.status = 'done';
+          // Points go to each player's hub in the Hub Cup, once per room.
+          const final = await roomView({ ...r, qIndex: total - 1, status: 'reveal' }, m.id);
+          const [profiles, plays] = await Promise.all([listAll<MemberProfileRec>('member_profiles'), listAll<GamePlayRec>('game_plays', 8)]);
+          const day = lagosToday();
+          for (const p of final.scores) {
+            const who = profiles.find(x => x.id === p.memberId);
+            if (!who || plays.some(x => x.memberId === p.memberId && x.detail.includes(`"room":"${r.id}"`))) continue;
+            await savePlay(who, 'room', p.hubId, day, Math.min(50, p.score), { room: r.id, score: p.score });
+          }
+        }
+        await save('game_rooms', r);
+        return json({ room: roomJson(await roomView(r, m.id)) });
       })
     ),
   ],
@@ -3916,7 +4478,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'children', 'rsvps', 'member_profiles', 'posts', 'usage']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'children', 'rsvps', 'member_profiles', 'posts', 'usage', 'game_plays', 'game_rooms', 'room_players', 'room_answers']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);
@@ -3993,6 +4555,7 @@ async function deskReminder(): Promise<{ title: string; body: string; url: strin
 // Monday and Saturday mornings (cron.json): a nudge to team members who turned reminders on, when people wait.
 export const teamReminders = async () => {
   try {
+    await syncTeam(true);
     const { title } = await deskReminder();
     if (/clear/.test(title)) return { statusCode: 200 };
     const keys = await vapidKeys();
@@ -4014,7 +4577,14 @@ export const housekeeping = async () => {
     const leases = (await listAll<LeaseRec>('claim_leases', 4)).filter(l => l.expiresAt < dayAgo).map(l => l.key);
     for (let i = 0; i < rate.length; i += 400) await db.delete('rate', rate.slice(i, i + 400));
     for (let i = 0; i < leases.length; i += 400) await db.delete('claim_leases', leases.slice(i, i + 400));
-    console.log(JSON.stringify({ event: 'housekeeping', rate: rate.length, leases: leases.length }));
+    // v1.9: live rooms last a few hours; their players and answers are cleared once the room is a day old.
+    const rooms = (await listAll<GameRoomRec>('game_rooms', 2)).filter(r => r.createdAt < dayAgo);
+    const codes = new Set(rooms.map(r => r.id));
+    const roomRows = async <T extends { id: string; code: string }>(table: string) => (await listAll<T>(table, 4)).filter(r => codes.has(r.code)).map(r => r.key);
+    for (const [table, keys] of [['game_rooms', rooms.map(r => r.key)], ['room_players', await roomRows<RoomPlayerRec>('room_players')], ['room_answers', await roomRows<RoomAnswerRec>('room_answers')]] as const) {
+      for (let i = 0; i < keys.length; i += 400) await db.delete(table, keys.slice(i, i + 400));
+    }
+    console.log(JSON.stringify({ event: 'housekeeping', rate: rate.length, leases: leases.length, rooms: rooms.length }));
   } catch (e) {
     console.error(JSON.stringify({ event: 'housekeeping_failed', kind: e instanceof Error ? e.name : 'unknown' }));
   }

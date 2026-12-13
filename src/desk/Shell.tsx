@@ -20,7 +20,7 @@ import {
   IdentificationBadge,
 } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { VOLUNTEERS, volunteerName } from '../../shared/people';
+import { VOLUNTEERS, applyTeam, volunteerName, type Volunteer } from '../../shared/people';
 import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
 import { clearOffline, queued } from '../offline';
 import { DESK_TOUR, Tour } from '../Tour';
@@ -142,9 +142,15 @@ function SignIn({ onDone }: { onDone: () => void }) {
   );
 }
 
-interface TeamMember {
-  id: string;
+interface TeamMember extends Volunteer {
   pinSet: boolean;
+}
+
+/** v1.9: the team as the server has it (members the lead added, and anyone who left), loaded into VOLUNTEERS. */
+export async function syncDeskTeam(): Promise<TeamMember[]> {
+  const r = await api<{ volunteers: TeamMember[] }>('/api/admin/check', { admin: true });
+  applyTeam(r.volunteers);
+  return r.volunteers;
 }
 
 /** Who is at the desk, proved with their own 4 to 6 digit PIN. The first sign-in sets it. */
@@ -157,8 +163,8 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    api<{ volunteers: TeamMember[] }>('/api/admin/check', { admin: true })
-      .then(r => setTeam(r.volunteers))
+    syncDeskTeam()
+      .then(setTeam)
       .catch(e => setError(deskError(e)));
   }, []);
 
@@ -234,7 +240,7 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
           </p>
         )}
         <div className="who">
-          {VOLUNTEERS.map(v => (
+          {(team.length ? team : VOLUNTEERS).filter(v => !v.left).map(v => (
             <button key={v.id} type="button" onClick={() => setWho(v.id)}>
               <Avatar first={v.name.replace('Pastor ', '')} last={v.name.split(' ').pop()} />
               <span>
@@ -255,6 +261,16 @@ export function DeskShell({ current, children }: { current: string; children: Re
   const [signedIn, setSignedIn] = useState(Boolean(adminToken.get()));
   const [volunteer, setVolunteer] = useState(deskVolunteer.get());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [, setTeamVersion] = useState(0);
+
+  // v1.9: load the current team once signed in, so names, pickers and assignees include new team members.
+  useEffect(() => {
+    if (!signedIn) return;
+    const again = () => void syncDeskTeam().then(() => setTeamVersion(n => n + 1)).catch(() => undefined);
+    again();
+    window.addEventListener('desk-team', again);
+    return () => window.removeEventListener('desk-team', again);
+  }, [signedIn]);
 
   // The tour renders on <body>, so the body carries the desk theme while the desk is open.
   useEffect(() => {

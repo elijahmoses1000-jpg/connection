@@ -20,6 +20,7 @@ import { MemberHome } from './member/Home';
 import { MemberHub } from './member/Hub';
 import { MemberHubs } from './member/Hubs';
 import { MemberMe } from './member/Me';
+import { MemberPlay } from './member/Play';
 import { MemberShell } from './member/Shell';
 import { captureLinkFromHash } from './member/session';
 import { Skeleton } from './ui';
@@ -39,6 +40,7 @@ const MEMBER: Record<string, () => ReactElement> = {
     </Suspense>
   ),
   'app/me': () => <MemberMe />,
+  'app/play': () => <MemberPlay />,
 };
 import { ConnectPage } from './pages/Connect';
 import { HomePage } from './pages/Home';

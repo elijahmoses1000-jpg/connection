@@ -1,4 +1,4 @@
-import { BellRinging, BellSlash } from '@phosphor-icons/react';
+import { BellRinging, BellSlash, UserPlus } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, deskVolunteer } from '../api';
 import { Skeleton } from '../ui';
@@ -15,6 +15,8 @@ interface Member {
   name: string;
   title: string;
   area: string;
+  added: boolean;
+  left: boolean;
   defaultRole: string;
   role: string;
   groups: string[];
@@ -71,6 +73,7 @@ export function TeamPage() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
+  const [adding, setAdding] = useState({ name: '', title: '', area: '', role: 'specialist', groups: [] as string[] });
   const me = deskVolunteer.get();
   const myRole = team?.find(m => m.id === me)?.role;
   const isLead = myRole === 'lead';
@@ -102,6 +105,7 @@ export function TeamPage() {
       const msg = await run();
       if (msg) setNote(msg);
       await load();
+      window.dispatchEvent(new Event('desk-team'));
     } catch (e) {
       setError(deskError(e));
     } finally {
@@ -115,6 +119,25 @@ export function TeamPage() {
       await api('/api/admin/team/role', { admin: true, body: { who: m.id, role: d.role, groups: d.groups } });
       return `${m.name} is now ${roles.find(r => r.id === d.role)?.label ?? d.role}.`;
     });
+
+  function addMember(e: FormEvent) {
+    e.preventDefault();
+    void act('add', async () => {
+      await api('/api/admin/team/add', { admin: true, body: adding });
+      const name = adding.name.trim();
+      setAdding({ name: '', title: '', area: '', role: 'specialist', groups: [] });
+      return `${name} is on the team. On this desk, choose "${name}" at "Who is at the desk?" and they set their own PIN the first time.`;
+    });
+  }
+
+  const leave = (m: Member, back: boolean) => {
+    if (!back && !window.confirm(`Take ${m.name} off the team? They can no longer sign in. Their name stays on past calls and notes, and their open follow-ups move to others.`)) return;
+    void act(`leave-${m.id}`, async () => {
+      const r = await api<{ moved: number }>('/api/admin/team/leave', { admin: true, body: { who: m.id, back } });
+      if (back) return `${m.name} is back on the team. They set a new PIN the next time they sign in.`;
+      return `${m.name} has left the team.${r.moved ? ` ${r.moved} open follow-up${r.moved === 1 ? '' : 's'} moved to others.` : ''}`;
+    });
+  };
 
   function saveSettings(e: FormEvent) {
     e.preventDefault();
@@ -170,7 +193,7 @@ export function TeamPage() {
                 </tr>
               </thead>
               <tbody>
-                {team.map(m => {
+                {team.filter(m => !m.left).map(m => {
                   const d = draft[m.id] ?? { role: m.role, groups: m.groups };
                   const changed = d.role !== m.role || d.groups.join() !== m.groups.join();
                   const locked = !isLead || m.id === me;
@@ -228,9 +251,14 @@ export function TeamPage() {
                       </td>
                       <td>
                         {!locked && (
-                          <button type="button" className="btn small" disabled={!changed || busy !== ''} onClick={() => saveRole(m)}>
-                            {busy === `role-${m.id}` ? 'Saving' : 'Save'}
-                          </button>
+                          <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <button type="button" className="btn small" disabled={!changed || busy !== ''} onClick={() => saveRole(m)}>
+                              {busy === `role-${m.id}` ? 'Saving' : 'Save'}
+                            </button>
+                            <button type="button" className="btn small quiet" disabled={busy !== ''} onClick={() => leave(m, false)} aria-label={`${m.name} has left the team`}>
+                              Left the team
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -238,9 +266,89 @@ export function TeamPage() {
                 })}
               </tbody>
             </table>
+            {team.some(m => m.left) && (
+              <>
+                <h3 style={{ marginTop: '1.25rem' }}>No longer on the team</h3>
+                <ul className="plain-list small">
+                  {team.filter(m => m.left).map(m => (
+                    <li key={m.id} className="row" style={{ justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span>
+                        <strong>{m.name}</strong> <span className="muted">{m.title}, {m.area}. Their name stays on past work.</span>
+                      </span>
+                      {isLead && (
+                        <button type="button" className="btn small" disabled={busy !== ''} onClick={() => leave(m, true)}>
+                          Bring back
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
             {!isLead && <p className="small muted">You are signed in as {roles.find(r => r.id === myRole)?.label ?? 'a team member'}. Ask the lead to change roles.</p>}
             {isLead && <p className="small muted">You cannot change your own role, and the desk always keeps one lead.</p>}
           </section>
+
+          {isLead && (
+            <section className="panel span-2" aria-labelledby="add-t">
+              <h2 id="add-t">
+                <UserPlus aria-hidden="true" /> Add a team member
+              </h2>
+              <p className="small muted">
+                For a new Red Carpet specialist, a group leader, a pastor or a leadership viewer. They appear at "Who is at the desk?" straight away and
+                choose their own PIN the first time they sign in. Only the lead can add people; it is recorded in the audit log.
+              </p>
+              <form className="form-grid team-add" onSubmit={addMember}>
+                <div className="pair">
+                  <label className="field">
+                    <span>Full name</span>
+                    <input type="text" value={adding.name} maxLength={60} autoComplete="off" onChange={e => setAdding({ ...adding, name: e.target.value })} required />
+                  </label>
+                  <label className="field">
+                    <span>Area of Lagos</span>
+                    <input type="text" value={adding.area} maxLength={40} placeholder="For example, Lekki" onChange={e => setAdding({ ...adding, area: e.target.value })} required />
+                  </label>
+                </div>
+                <div className="pair" style={{ alignItems: 'start' }}>
+                  <label className="field">
+                    <span>Desk role</span>
+                    <select value={adding.role} onChange={e => setAdding({ ...adding, role: e.target.value, groups: [] })}>
+                      {roles.map(r => (
+                        <option key={r.id} value={r.id}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="hint">{roles.find(r => r.id === adding.role)?.hint}</span>
+                  </label>
+                  <label className="field">
+                    <span>Title on the team (optional)</span>
+                    <input type="text" value={adding.title} maxLength={40} placeholder="For example, Red Carpet specialist" onChange={e => setAdding({ ...adding, title: e.target.value })} />
+                  </label>
+                </div>
+                {adding.role === 'group_leader' && (
+                  <fieldset className="chip-set">
+                    <legend className="small">Groups they lead</legend>
+                    {groups.map(g => (
+                      <label key={g.id} className="chip small">
+                        <input
+                          type="checkbox"
+                          checked={adding.groups.includes(g.id)}
+                          onChange={e => setAdding({ ...adding, groups: e.target.checked ? [...adding.groups, g.id] : adding.groups.filter(x => x !== g.id) })}
+                        />
+                        {g.name}
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
+                <div>
+                  <button type="submit" className="btn primary" disabled={busy !== '' || adding.name.trim().length < 2 || adding.area.trim().length < 2}>
+                    {busy === 'add' ? 'Adding' : 'Add to the team'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
 
           <section className="panel" aria-labelledby="set-t">
             <h2 id="set-t">Follow-up settings</h2>
