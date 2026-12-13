@@ -1,5 +1,10 @@
 # Handoff: Connection Matters
 
+## Scan fix (13 December 2026)
+
+- `#/scan` (Scan a contact): the camera started but never read a QR code. The reader box was hidden until `html5-qrcode` finished starting, so it sized its video at zero width. The box now shows from the moment the camera starts (`src/pages/Scan.tsx`). Checked end to end with a fake camera showing a vCard QR: the form fills in, "Save visitor" adds the person, and they appear on People and in the This week counts. Not yet tried with a real phone camera.
+- Deployed to AppDeploy and to twbconnect.vercel.app (production).
+
 ## v1.8.0 (12 December 2026): circle of people, layout clean-up, scan-to-try QR
 
 Asked for: an animation of people coming together, no clashing boxes anywhere, and a QR code for https://twbconnect.vercel.app on the deck. Done:
