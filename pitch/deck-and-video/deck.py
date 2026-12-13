@@ -83,19 +83,29 @@ slides.append(f'''<section class="slide" style="position:relative">
   {foot('Real screens, sample names. No signal? The card waits on the phone and sends itself later.')}
 </section>''')
 
-# 3. HOW IT WORKS
+# 3. HOW IT WORKS: the Red Carpet flow, start to finish
+flow = [('QrCode', 'Show the QR', 'a Red Carpet member<br>shows it on their phone'),
+        ('IdentificationCard', 'Guest fills a card', 'on their own phone,<br>about one minute'),
+        ('Users', 'Team sees them', 'straight away, on<br>the This week screen'),
+        ('PhoneCall', 'Welcome and call', 'a person sends it;<br>callers share notes'),
+        ('CalendarCheck', 'Comes back', 'scans again, one tap:<br>the visit is counted')]
+flow_html = []
+for i, (ic, a, b) in enumerate(flow):
+    last = i == len(flow) - 1
+    flow_html.append(f'''<div style="flex:1;min-width:0;text-align:center">
+      <div style="font-size:26px;font-weight:800;color:var(--yellow);margin-bottom:12px">{i + 1}</div>
+      <div class="ring{' fill' if last else ''}" style="width:130px;height:130px">{I(ic, 64, 'var(--navy)' if last else 'var(--yellow)')}</div>
+      <div class="lbl" style="font-size:30px">{a}</div><div class="sub" style="font-size:23px">{b}</div></div>''')
+    if not last: flow_html.append(f'<div style="padding-top:88px;flex:none">{I("ArrowRight", 36, "var(--soft)")}</div>')
 slides.append(f'''<section class="slide">
   <div class="kick">How it works</div>
-  <h1>Every new guest hears from<br>a <span class="y">real person</span> within 36 hours.</h1>
-  <div style="margin-top:80px">{steps([
-      ('QrCode', 'Scan', 'a one-minute card'),
-      ('Sparkle', 'Welcome', 'the app suggests,<br>a person sends'),
-      ('PhoneCall', 'Call', 'each caller sees<br>the last note'),
-      ('UsersThree', 'Belong', 'join a group,<br>keep coming')], fill_last=True)}</div>
-  <div style="margin-top:auto;margin-bottom:40px;display:flex;gap:28px;align-items:center;font-size:34px">
-    {I('ShieldCheck', 56, 'var(--yellow)')}<span>A person always decides. Prayer requests stay private.</span>
+  <h1>One simple flow for the<br><span class="y">Red Carpet team</span>.</h1>
+  <div style="display:flex;gap:6px;align-items:flex-start;margin-top:60px">{''.join(flow_html)}</div>
+  <div style="margin-top:auto;margin-bottom:34px;display:flex;gap:60px;font-size:28px;line-height:1.3">
+    <div style="flex:1;display:flex;gap:22px;align-items:center">{I('UserCircle', 52, 'var(--yellow)')}<span>Each guest gets their own record. Same phone number, same person: no duplicates.</span></div>
+    <div style="flex:1;display:flex;gap:22px;align-items:center">{I('ShieldCheck', 52, 'var(--yellow)')}<span>A person always decides. Prayer requests stay private.</span></div>
   </div>
-  {foot()}
+  {foot('Prefer typing? The team can fill the card for the guest, or scan the guest&#39;s own contact QR.')}
 </section>''')
 
 # 4. IMPACT

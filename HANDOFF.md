@@ -1,5 +1,15 @@
 # Handoff: Connection Matters
 
+## Red Carpet flow (13 December 2026)
+
+Asked for: a clear end-to-end flow for the Red Carpet team, a new record for every new guest, and an automatic record when a first-timer comes back. Done:
+
+- **Lounge assist, "Show the welcome QR"** (`src/desk/Lounge.tsx`): a Red Carpet member shows the current service QR on their own phone. The guest scans it, fills in the card on their phone, and the card lands on This week straight away. The same page still lets the team type the card, and links to Scan a contact for a guest's own contact QR.
+- **One-tap return** (`POST /api/connect/again`, `src/pages/Connect.tsx`): a phone that filled in the card before shows "Welcome back! I am here again". One tap records the visit, the service attendance (Sunday or midweek) and the stage change. A second tap for the same service says "already checked in". If the phone's link is gone, the guest fills in the card and is matched by phone number.
+- **No duplicate links**: a returning visitor who fills in the card again keeps their one personal link (before, each card made a new member profile). New guests still get their own new record; the same phone number or email is the same person.
+- Checked end to end on the local harness: Lounge QR decodes, card arrives on This week, one tap on the midweek QR adds a visit and a `event_qr` attendance row, a second phone with the same number makes no new record or profile, and a new guest gets their own record.
+- Deck slide 3 is now this five-step flow.
+
 ## Scan fix (13 December 2026)
 
 - `#/scan` (Scan a contact): the camera started but never read a QR code. The reader box was hidden until `html5-qrcode` finished starting, so it sized its video at zero width. The box now shows from the moment the camera starts (`src/pages/Scan.tsx`). Checked end to end with a fake camera showing a vCard QR: the form fills in, "Save visitor" adds the person, and they appear on People and in the This week counts. Not yet tried with a real phone camera.
