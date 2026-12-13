@@ -63,20 +63,24 @@ slides.append(f'''<section class="slide">
 </section>''')
 
 # 2. SOLUTION
-slides.append(f'''<section class="slide">
+slides.append(f'''<section class="slide" style="position:relative">
   <div class="kick">Our solution</div>
   <h1><span class="y">Connection</span>: one place for the<br>whole welcome team.</h1>
-  <div style="display:flex;gap:70px;margin-top:60px;flex:1;min-height:0;margin-bottom:40px">
-    <div style="width:330px;flex:none;display:flex;flex-direction:column">
-      <div class="shot" style="flex:1;border-radius:40px"><img src="img/m-card.png"></div>
-      <div style="font-size:32px;font-weight:800;margin-top:22px;text-align:center">Guests fill a card<br>on their phone</div>
+  <div style="position:absolute;right:120px;top:120px;display:flex;flex-direction:column;gap:14px;align-items:flex-start">
+    <div style="display:flex;align-items:center;gap:16px;border:3px solid var(--yellow);border-radius:999px;padding:12px 28px 12px 20px;font-size:30px;font-weight:800">{I('WifiHigh',40,'var(--yellow)')} Works online</div>
+    <div style="display:flex;align-items:center;gap:16px;background:var(--yellow);color:var(--navy);border-radius:999px;padding:12px 28px 12px 20px;font-size:30px;font-weight:800">{I('WifiSlash',40,'var(--navy)')} and offline</div>
+  </div>
+  <div style="display:flex;gap:60px;margin-top:50px;flex:1;min-height:0;margin-bottom:36px">
+    <div style="width:300px;flex:none;display:flex;flex-direction:column">
+      <div class="shot" style="flex:1;border-radius:36px"><img src="img/m-card.png"></div>
+      <div style="font-size:30px;font-weight:800;margin-top:20px;text-align:center">Guests fill a card<br>on their phone</div>
     </div>
-    <div style="flex:1;display:flex;flex-direction:column">
-      <div class="shot" style="flex:1"><img src="img/desk-list.png" style="object-position:left top"></div>
-      <div style="font-size:32px;font-weight:800;margin-top:22px;text-align:center">The team sees who to call next</div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0">
+      <div class="shot" style="aspect-ratio:2560/950;border:3px solid rgba(242,235,221,.18)"><img src="img/desk-overview.png"></div>
+      <div style="font-size:30px;font-weight:800;margin-top:20px;text-align:center">The team's overview: who needs a welcome, a call or a pastor</div>
     </div>
   </div>
-  {foot('Real screens, sample names')}
+  {foot('Real screens, sample names. No signal? The card waits on the phone and sends itself later.')}
 </section>''')
 
 # 3. HOW IT WORKS
