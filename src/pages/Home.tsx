@@ -65,6 +65,7 @@ const HONEST: [string, string, string][] = [
   ['Insights and growth report', 'Real', 'Counts only; files are made in the browser.'],
   ['Works offline', 'Real', 'Saved pages open with no signal. Calls, lounge cards and check-ins wait on the phone and send when the signal returns.'],
   ['Church games and leaderboard', 'Real', 'Verse Maze, Sunday Quiz, Connect Bingo and live Hub Rooms in the member app. The server scores every game; hubs compete in a monthly Hub Cup. Sample players on the board are marked.'],
+  ['Import and export', 'Real', 'The lead or pastor brings in the team\'s own list from Excel, CSV, Word or PDF (read on the computer, checked like a welcome card, notes and prayer columns left out) and exports people or follow-ups as Excel, CSV, Word or PDF.'],
   ['Adding team members', 'Real', 'The lead adds a new team member on the Team page; they set their own PIN. Someone who leaves keeps their name on past work, and their follow-ups move on.'],
   ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet.'],
   ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],

@@ -63,6 +63,7 @@ interface Detail {
     interests: string[];
     wantsMembership: boolean;
     captureMode: 'self_qr' | 'lounge_assisted' | null;
+    source?: string;
     capturedByName: string | null;
     prayerRequest: string | null;
     pastoralNote: string | null;
@@ -837,7 +838,7 @@ export function PersonPage() {
                   <dt>Membership</dt>
                   <dd>{p.memberSince ? `Member since ${p.memberSince}` : p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
                   <dt>Registered</dt>
-                  <dd>{p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
+                  <dd>{p.source === 'import' ? 'Imported from the team\'s own list' : p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
                 </>
               )}
               {d.games && (

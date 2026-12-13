@@ -1,5 +1,18 @@
 # Handoff: Connection Matters
 
+## Import and export for the follow-up team (13 December 2026)
+
+Asked for: let the church team upload its existing data as DOCX, Excel, CSV or PDF and start using the system, export as PDF, DOCX, Excel or CSV, put the relevant updates in the deck, and keep everything in sync.
+
+- **Page.** Desk menu, People, **Import and export** (`#/data`, `src/desk/Data.tsx`). Lead or pastor only (the server checks `canManage`).
+- **Reading files** (`src/desk/fileRead.ts`, in the browser; the file is never uploaded): CSV and text directly; Excel `.xlsx` and Word `.docx` with JSZip (first sheet; the largest table in the document, or one person per line); PDF with PDF.js (`pdfjs-dist`, lazy-loaded with its worker), lining words up under the header row's columns. Old `.xls` and `.doc` files get a plain "save it as .xlsx/.docx" message. Up to 2,000 rows and 8 MB.
+- **Rules** (`shared/dataTransfer.ts`, tested in `test/dataTransfer.test.ts`): column guessing from the headings teams use (the longest alias wins, so "Group name" is a group), header row found under a title, full names split and titles dropped, day-first Nigerian dates, written dates and Excel serial dates, yes/no consent, TWB groups and journey stages by name. Any heading with prayer, note, comment, feedback, counsel, request or remark is locked to "Leave out".
+- **Saving** (`POST /api/admin/people/import`, 25 rows a call, sent in batches under the 8 KB request limit): each row goes through `connectSchema`, then `saveVisitor` with source `import` and consent method `import`. A person already on the desk (same phone or email, same first name) is left exactly as they are: no visit added, consent unchanged. Same contact details under a different first name go to Records for review, as with a welcome card. New records keep the file's first-visit date and stage (default chosen on the page; "Welcomed" puts them in the Mon-Tue calls). Consent to contact comes from the file's column, or the page's checkbox for blanks, default off. No AI runs on imported rows. One audit line per import with the totals. The person page says "Imported from the team's own list".
+- **Exports** (`POST /api/admin/data/export`, `src/desk/tableExport.ts`): People or Follow-ups as Excel (written by hand as OOXML, header row frozen and filtered), CSV (formula cells defused), Word (`docx`) or PDF (`jspdf`, landscape for wide tables, header repeated on each page). First names only; no phone numbers, emails, notes or prayer requests. Each export is in the audit log.
+- **Deck.** Slide 2 gains one line (imports and exports in four formats, the lead adds team members, church games and a Hub Cup) and its speaker notes say the same. `pitch/deliverables` has the rebuilt PDF and PPTX.
+- **Checked:** 142 unit tests, typecheck; in a local browser the same six-row fictional list as .xlsx (real Excel dates), .docx, .pdf and .csv read the same, imported 3, matched 1 and skipped the row with no contact details; re-importing changed nothing; prayer column not stored; the matched person's consent unchanged; all eight exports open in openpyxl, python-docx and pdftotext; the Excel template imports back; page checked at 1280 and 420 px.
+- **Not done:** the imported records do not push to the outside CRM until someone syncs them (their CRM state is "pending"); scanned PDFs (pictures of text) cannot be read, only PDFs with real text.
+
 ## Church games, leaderboard and adding team members (13 December 2026)
 
 Asked for: a way to add a new member to the church team; four church games drawing on ZapX (zapx.verionx.org), in the TWB member app only, that connect people and grow the community; and a leaderboard.

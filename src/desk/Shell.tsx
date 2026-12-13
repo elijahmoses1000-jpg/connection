@@ -18,6 +18,7 @@ import {
   UsersFour,
   UsersThree,
   IdentificationBadge,
+  ArrowsDownUp,
 } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { VOLUNTEERS, applyTeam, volunteerName, type Volunteer } from '../../shared/people';
@@ -42,6 +43,7 @@ const MENU = [
       { key: 'people', label: 'People', icon: UsersThree },
       { key: 'groups', label: 'Ministries', icon: UsersFour },
       { key: 'records', label: 'Records', icon: Files },
+      { key: 'data', label: 'Import and export', icon: ArrowsDownUp },
       { key: 'team', label: 'Team and settings', icon: IdentificationBadge },
     ],
   },

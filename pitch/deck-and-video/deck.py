@@ -104,6 +104,7 @@ slides.append(f'''<section class="slide">
         {I('ArrowsSplit' if 'ArrowsSplit' in ICONS else 'Sparkle', 44, 'var(--yellow)')}
         <span><b>Why not a church database?</b> Tools like Planning Center or Breeze store records. Connection runs the week after Sunday: shared call notes, drafts a person approves, and a one-tap return.</span>
       </div>
+      <div style="display:flex;gap:30px;align-items:center;flex-wrap:wrap;margin-top:4px"><div style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;white-space:nowrap">{I('FileArrowUp', 30, 'var(--yellow)')}Brings in your list: Excel, CSV, Word, PDF</div><div style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;white-space:nowrap">{I('UserPlus', 30, 'var(--yellow)')}Lead adds team members</div><div style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;white-space:nowrap">{I('GameController', 30, 'var(--yellow)')}Church games and a Hub Cup</div></div>
     </div>
   </div>
   {foot('Real screen from the app. Every step updates the same record, so the team, the member app and the leaders see the same thing.')}

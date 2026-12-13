@@ -23,6 +23,7 @@ import {
   attendancePattern,
   cycleFor,
   groupName,
+  stageLabel,
   nextStage,
   attendanceStage,
   contactable,
@@ -46,7 +47,8 @@ import { askCarex, checkPost, dailyDose, draftReport, fetchVerse, type Dose, typ
 import { AREA_CENTRES, LANGUAGES, MOODS, languageName, verseFor, weekStreak } from '../shared/member';
 import { LOCK_AFTER, LOCK_MS, PIN_RULE, checkPin, hashPin, phoneHash } from './auth';
 import { generateVapid, isPushEndpoint, sendPush, type VapidKeys } from './push';
-import { normalizePhone } from '../shared/connect';
+import { GENDERS, normalizePhone } from '../shared/connect';
+import { matchGroup, matchStage, parseDate } from '../shared/dataTransfer';
 import {
   MAZE_SCORED_PER_DAY,
   ROOM_HOURS,
@@ -136,7 +138,8 @@ interface Consents {
   store: boolean;
   contact: boolean;
   push: boolean;
-  method: 'self' | 'verbal' | 'sample';
+  /** v1.10: 'import' means the team brought the person in from their own file and confirmed the consent column. */
+  method: 'self' | 'verbal' | 'sample' | 'import';
   recordedAt: string;
 }
 
@@ -164,7 +167,7 @@ interface VisitorRec {
   capturedBy?: string | null;
   /** The pastor's prayer or context note from the lounge. Private, like prayer requests. */
   pastoralNote?: string | null;
-  source: 'qr_connect' | 'volunteer_scan' | 'sample';
+  source: 'qr_connect' | 'volunteer_scan' | 'sample' | 'import';
   firstEventId: string;
   vcard: string;
   stage: Stage;
@@ -1358,7 +1361,9 @@ async function saveVisitor(
         ? 'volunteer scan'
         : source === 'sample'
           ? 'sample visitor'
-          : 'QR first-timer card';
+          : source === 'import'
+            ? `imported from ${event.name.replace(/^Imported from /, '')}`
+            : 'QR first-timer card';
   const base: VisitorRec = {
     id: crypto.randomUUID(),
     firstName: data.firstName,
@@ -3266,6 +3271,146 @@ export const handler = router({
         last_seen: p.lastSeenAt.slice(0, 10),
       }));
       return json({ filename: `twb-people-${lagosToday()}.csv`, csv: toCsv(rows) });
+    }),
+  ],
+
+  // v1.10: the follow-up team brings in its existing list (CSV, Excel, Word or PDF, read in the browser).
+  // Every row goes through the same checks as the welcome card; someone already on the desk is matched and left as they
+  // are, not added twice. Notes and prayer columns are never sent. No AI runs on imported rows.
+  'POST /api/admin/people/import': [
+    requireAdmin,
+    tooLarge,
+    safe('people-import', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can import people.' }, 403);
+      const body = (ctx.body ?? {}) as { rows?: unknown; fileName?: unknown; stage?: unknown; canContact?: unknown; last?: unknown; totals?: unknown };
+      const rows = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]).slice(0, 25) : [];
+      if (!rows.length) return json({ error: 'There are no rows to import.' }, 400);
+      const fileName = String(body.fileName ?? 'a file').replace(/[^\w .()-]/g, '').slice(0, 60) || 'a file';
+      const defaultStage = matchStage(String(body.stage ?? '')) ?? 'welcomed';
+      const defaultContact = body.canContact === true;
+      const today = lagosToday();
+      const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+      const results: { row: number; status: 'added' | 'matched' | 'skipped'; reason?: string; name?: string }[] = [];
+      const known = (await listAll<VisitorRec>('visitors')).filter(v => !v.mergedInto);
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] ?? {};
+        const gender = text(r.gender, 10);
+        const group = matchGroup(String(r.group ?? ''));
+        const contact = typeof r.canContact === 'boolean' ? r.canContact : defaultContact;
+        const card = connectSchema.safeParse({
+          eventId: 'import',
+          source: 'volunteer_scan',
+          firstName: text(r.firstName, 60) ?? '',
+          lastName: text(r.lastName, 60),
+          phone: text(r.phone, 30),
+          email: text(r.email, 120),
+          area: text(r.area, 60),
+          gender: GENDERS.includes(gender as (typeof GENDERS)[number]) ? gender : undefined,
+          lifeStage: text(r.lifeStage, 60),
+          interests: group ? [group] : [],
+          consents: { store: true, contact },
+        });
+        if (!card.success) {
+          results.push({ row: Number(r.row) || i + 1, status: 'skipped', reason: card.error.issues[0]?.message ?? 'Check this row.' });
+          continue;
+        }
+        // Someone already on the desk is left exactly as they are: an import is not a visit, and never changes consent.
+        if (matchVisitor(card.data, known).kind === 'same') {
+          results.push({ row: Number(r.row) || i + 1, status: 'matched', name: card.data.firstName });
+          continue;
+        }
+        const raw = parseDate(String(r.firstVisit ?? ''));
+        const day = raw && raw <= today ? raw : today;
+        const event: EventRec = { id: `import-${day}`, name: `Imported from ${fileName}`, startsAt: `${day}T09:00:00.000Z`, qrExpiresAt: `${day}T09:00:00.000Z`, createdAt: now() };
+        const { record, created } = await saveVisitor(card.data, event, 'import', 'import');
+        known.push(record);
+        if (created && record.key) {
+          const stage = matchStage(String(r.stage ?? '')) ?? defaultStage;
+          const at = `${day}T09:00:00.000Z`;
+          await save('visitors', { ...record, stage, groupId: stage === 'integrated' ? group : null, createdAt: at, lastSeenAt: at });
+          if (stage !== 'welcomed') await log(record.id, `Journey stage from the import: ${stageLabel(stage)}`, by);
+        }
+        results.push({ row: Number(r.row) || i + 1, status: created ? 'added' : 'matched', name: card.data.firstName });
+      }
+      if (body.last === true) {
+        // The browser sends the totals of the earlier batches; this batch is counted here.
+        const t = (body.totals ?? {}) as { added?: unknown; matched?: unknown; skipped?: unknown };
+        const n = (v: unknown, s: string) => Math.max(0, Math.min(100000, Number(v) || 0)) + results.filter(x => x.status === s).length;
+        await log('import', `Imported people from ${fileName}: ${n(t.added, 'added')} added, ${n(t.matched, 'matched')} already on the desk, ${n(t.skipped, 'skipped')} skipped`, by);
+      }
+      return json({ results });
+    }),
+  ],
+
+  // v1.10: tables for the desk's exports (CSV, Excel, Word, PDF). Never phone numbers, emails, notes or prayer requests.
+  'POST /api/admin/data/export': [
+    requireAdmin,
+    safe('data-export', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can export.' }, 403);
+      const dataset = (ctx.body as { dataset?: unknown } | null)?.dataset;
+      const w = await loadWorld();
+      const date = lagosToday();
+      if (dataset === 'followups') {
+        const names = new Map(w.people.map(p => [p.id, p.firstName]));
+        const rows = [...w.followups]
+          .sort((a, b) => (a.status === b.status ? a.dueAt.localeCompare(b.dueAt) : a.status === 'open' ? -1 : 1))
+          .map(f => ({
+            person: names.get(f.personId) ?? f.personName.split(' ')[0],
+            kind: KIND_LABEL[f.kind],
+            assignee: volunteerName(f.assignee),
+            due: f.dueAt,
+            status: f.status === 'open' ? 'Open' : 'Done',
+            outcome: f.outcome ? { reached: 'Reached', no_answer: 'No answer', not_needed: 'Not needed' }[f.outcome] : '',
+            done: f.doneAt ? f.doneAt.slice(0, 10) : '',
+          }));
+        await log('export', `Exported the follow-up list (${rows.length} rows)`, by);
+        return json({
+          title: 'TWB follow-ups',
+          fileBase: `twb-follow-ups-${date}`,
+          note: `The WaterBrook Church, Ikoyi. Exported ${date}. First names only; no phone numbers, notes or prayer requests.`,
+          columns: [
+            { key: 'person', label: 'Person' },
+            { key: 'kind', label: 'Follow-up' },
+            { key: 'assignee', label: 'Assigned to' },
+            { key: 'due', label: 'Due' },
+            { key: 'status', label: 'Status' },
+            { key: 'outcome', label: 'Outcome' },
+            { key: 'done', label: 'Done on' },
+          ],
+          rows,
+        });
+      }
+      const rows = w.people.map(p => ({
+        name: p.firstName,
+        area: p.area ?? '',
+        kind: p.kind === 'visitor' ? 'First-timer' : 'Member',
+        stage: stageLabel(p.stage),
+        group: p.groupId ? groupName(p.groupId) : '',
+        contact: p.consentContact && !p.optedOut ? 'Yes' : 'No',
+        first: p.createdAt.slice(0, 10),
+        last: p.lastSeenAt.slice(0, 10),
+      }));
+      await log('export', `Exported the people list (${rows.length} rows)`, by);
+      return json({
+        title: 'TWB people',
+        fileBase: `twb-people-${date}`,
+        note: `The WaterBrook Church, Ikoyi. Exported ${date}. First names only; no phone numbers, emails, notes or prayer requests.`,
+        columns: [
+          { key: 'name', label: 'First name' },
+          { key: 'area', label: 'Area' },
+          { key: 'kind', label: 'Type' },
+          { key: 'stage', label: 'Journey stage' },
+          { key: 'group', label: 'Group' },
+          { key: 'contact', label: 'Can contact' },
+          { key: 'first', label: 'First seen' },
+          { key: 'last', label: 'Last seen' },
+        ],
+        rows,
+      });
     }),
   ],
 

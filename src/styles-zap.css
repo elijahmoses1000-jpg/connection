@@ -1535,3 +1535,75 @@ html[data-contrast='more'] .zap .muted {
 .board .pts {
   font-weight: 700;
 }
+
+/* ---------- v1.10: import and export (desk, #/data) ---------- */
+
+.file-drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 1.75rem 1rem;
+  border: 2px dashed var(--line-strong, rgb(18 17 43 / 0.24));
+  border-radius: 16px;
+  text-align: center;
+}
+.file-drop.over {
+  border-color: var(--accent, #4b3fc9);
+  background: var(--accent-soft, rgb(169 155 255 / 0.28));
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent, #4b3fc9);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.map-cols {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.map-cols legend {
+  margin-bottom: 0.5rem;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table-wrap table {
+  min-width: 40rem;
+}
+.table-wrap td.nowrap {
+  white-space: nowrap;
+}
+.data-page .check .hint.block {
+  display: block;
+  margin-top: 0.25rem;
+}
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.preview-table th {
+  font-family: var(--z-mono, monospace);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--ink-3, #555a7a);
+  padding: 0.5rem;
+  border-bottom: 2px solid var(--z-night, #12112b);
+}
+.preview-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line, rgb(18 17 43 / 0.12));
+  vertical-align: top;
+}
