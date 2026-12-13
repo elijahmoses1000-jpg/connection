@@ -1,39 +1,32 @@
 const pptxgen = require('pptxgenjs');
 const pres = new pptxgen(); pres.layout = 'LAYOUT_WIDE'; pres.title = 'Connection: Team JETS pitch'; pres.author = 'Team JETS';
 const notes = [
-`THE PROBLEM (about 40 seconds)
-TWB already welcomes new people well: the lounge, the pastor's prayer, the Red Carpet team and the welcome card.
-Keeping them requires MORE, and the MORE is the secret to retention and church growth. The gap is the week after. The paper card is typed in later, and callers don't see each other's notes, so each one starts from zero. A TWB member who knows the follow-up system told us fewer first-timers are coming back.
-It is common: in one study of 504 church guests, only 1 in 4 heard back within a month (Faith Perceptions, reported by Outreach Magazine).`,
-`OUR SOLUTION (about 30 seconds)
-Connection is one place for the whole welcome team. Guests fill a one-minute card on their phone. The team's overview shows, every week, who still needs a welcome, who to call next and who needs a pastor.
-It works online and offline: with no signal, the guest's card waits on the phone and sends itself when the signal comes back.
-These are real screens from the working app, with sample names.`,
-`HOW IT WORKS (about 60 seconds)
-From first visit to growth, in nine steps. Every step updates the same record, so everyone sees the same thing.
-FIRST TIMER
-1. Show the QR: a Red Carpet member shows the service QR on their phone (Lounge assist, "Show the welcome QR"). The guest scans it.
-2. Guest fills a card: a one-minute card on their own phone. Or the team fills it in for them, or scans the guest's own contact QR.
-3. Pastor's welcome: the pastor can add a private note, typed or spoken. Speech is turned into text on the device itself, never sent to a server.
-FOLLOW-UP AND ENGAGEMENT
-4. Team sees them: the guest appears on the team's This week screen straight away.
-5. Welcome and calls: the app suggests a message; a person checks and sends it. Callers aim for three calls before the Wednesday midweek service and see each other's notes.
-RETENTION
-6. Comes back: next time, the guest scans the service QR again and taps "I am here again". The visit is counted.
-7. Gone quiet: people who stop coming are flagged from attendance, so someone checks in.
-GROWTH
-8. Joins a group: the app suggests a group or ministry and says why. A person decides.
-9. Leaders see growth: live counts and a report for TWB leaders.
-One record per person: the same phone number is the same person, so there are no duplicates. A person always decides, prayer requests stay private, and with no signal it saves on the phone and syncs later.`,
-`THE IMPACT (about 30 seconds)
-Our goal, once fully running, is 75 to 85 percent more first-timers who stay. It is a goal, not a result yet; we will measure it against TWB's own records.
-Next: test with the Red Carpet team for four Sundays; then every service, including current members; then more churches, sharing what we learn.`,
-`TEAM JETS AND WHAT WE NEED (about 30 seconds)
-Emmanuel: user testing. Joshua and Dr. Josephine: product and project leads. Elijah: builds and launches. Chukwudi: design and build.
-What we need: feedback, by following TWB as a case study; a few tools to run it for real; mentors; introductions to churches; and permission to try it in more churches.
-We are not raising money yet. Scan the code to try it now: https://twbconnect.vercel.app`,
+`THE PROBLEM (about 50 seconds). Challenge 02: Connection Matters.
+Meet Adaora, new in Lagos. She is fictional, but her steps are how TWB follows up today, as a TWB member described it to us.
+Sunday: the pastor welcomes her in the lounge and she fills in a paper card. That week: the card is retyped into a sheet, and three callers ring her, each starting from zero. By week six nobody remembers what she shared. She sits at the back, then stops coming.
+TWB welcomes new people well. Keeping them requires MORE, and the MORE is the secret to retention and church growth.
+The numbers: in a study of 504 church guests, only 24 percent heard anything back within 30 days (Faith Perceptions, Outreach Magazine). Speed matters: a study by James Oldroyd with MIT and InsideSales found sales leads called within 5 minutes were 21 times likelier to qualify than at 30 minutes. That is sales, not church, and we found no MIT study on church follow-up. And 80 percent of churches still use printed guest cards (Lifeway Research, 2025).`,
+`OUR SOLUTION (about 45 seconds)
+For TWB's Red Carpet team, Connection keeps every first-timer on one shared record, from the welcome card to a group, so no one who walks in stays a stranger.
+Nine steps in four stages. First timer: scan the QR, fill a one-minute card, and the pastor adds a private note, typed or spoken. Follow-up: the team sees them straight away, and a person sends the welcome and makes the calls. Retention: a returning guest checks in with one tap, and people who go quiet are flagged. Growth: they join a group, and leaders see growth.
+Every step updates the same record. It works online and offline.
+Why not a church database? Tools like Planning Center or Breeze store records. Connection runs the week after Sunday: shared call notes, drafts a person approves, and a one-tap return.`,
+`HOW AI POWERS IT (about 50 seconds)
+AI drafts; a person decides. AI reads the guest's own words on the card, matches them to TWB's real groups with reasons, drafts the welcome and the "we missed you" check-ins, and writes the leaders' report from counts only.
+Built with OpenAI GPT models. If OpenAI is down it uses AppDeploy's built-in model, and if both fail it uses plain rules. Voice notes use the browser's on-device speech recognition, with clean-up ported from the open-source Handy app.
+Human in the loop: the AI suggests, a volunteer checks, edits, approves or rejects, and the volunteer sends it from their own WhatsApp. Nothing goes out on its own.
+Guardrails: prayer and care notes never reach the AI, the CRM, logs or a push. If the AI is unsure or its answer is cut off, the app says so and uses a checked template; groups that do not exist are removed.`,
+`IMPACT AND FEASIBILITY (about 40 seconds)
+Our goal, once fully running, is 75 to 85 percent more first-timers who stay. It is a goal, not a result yet; we will measure it against TWB's own records during the pilot.
+Who benefits: first-timers hear from a person within 36 hours; Red Carpet volunteers stop retyping and see the last caller's note; pastors get care requests privately; leaders see live counts, never names.
+Feasibility: tested with 500 fictional members and 12 weeks of attendance. It runs on the phones the team already has: no new hardware, no app store.
+How it scales: a four-Sunday pilot with the Red Carpet team, then every service, Sunday and midweek, then more churches with their own groups.`,
+`TEAM JETS AND LIVE DEMO (about 30 seconds)
+Emmanuel: user testing; a business professional. Joshua: product lead; an embedded and IoT engineer with more than 5 years of experience. Dr. Josephine: research and venture lead; a medical doctor and founder of an eye-care startup. Elijah Moses: builder, AI and full stack; an agentic engineer and business developer with 10 years of experience. Chukwudi: developer; a full-stack developer and IoT engineer.
+What we need: feedback, tools, mentors, introductions and church pilots. We are not raising money yet.
+Scan the code for the live demo: https://twbconnect.vercel.app`,
 ];
-const alts = ['The problem: TWB welcomes people well, keeping them requires MORE, and the MORE is the secret to retention and church growth', 'Our solution: one place for the whole welcome team, with the guest card, the team overview, and a note that it works online and offline', 'How it works: nine steps in four stages, first timer, follow-up and engagement, retention and growth, all synced to one record per person', 'The impact: goal of 75 to 85 percent more first-timers who stay', 'Team JETS with photos of Emmanuel, Joshua, Dr. Josephine and Elijah, and Chukwudi\'s initial; what we need; and a QR code to try the app'];
+const alts = ['The problem, challenge 02: the story of Adaora, a fictional first-timer, and three facts: 24 percent of guests heard back within 30 days, leads called within 5 minutes were 21 times likelier to qualify, and 80 percent of churches use printed cards', 'Our solution: for TWB\'s Red Carpet team, Connection keeps every first-timer on one shared record; nine steps in four stages; works online and offline; how it differs from church databases', 'How AI powers it: the group suggestion screen, AI suggests, a person checks, a person sends, and three guardrails', 'Impact and feasibility: goal of 75 to 85 percent more first-timers who stay, who benefits, and how it scales', 'Team JETS with photos of Emmanuel, Joshua, Dr. Josephine and Elijah Moses, and Chukwudi\'s initial, their roles, what we need, and a QR code for the live demo'];
 for (let i = 0; i < notes.length; i++) {
   const s = pres.addSlide();
   s.background = { color: '1B1A3F' };

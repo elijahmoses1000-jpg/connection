@@ -1,5 +1,16 @@
 # Handoff: Connection Matters
 
+## Deck rebuilt to the judging outline (13 December 2026)
+
+The 5 slides now follow the organisers' outline:
+1. **Problem**: Adaora's story (fictional, based on TWB's current process), Challenge 02, and three sourced facts: Faith Perceptions 24%, the MIT-linked Oldroyd 21× (sales leads, said on the slide), Lifeway 80%.
+2. **Solution**: a one-line value statement ("For TWB's Red Carpet team, Connection…"), the nine steps as four stages, online and offline badges, and how it differs from church databases (Planning Center, Breeze).
+3. **AI**: the real suggestion screen, "AI suggests, a person checks, a person sends", the tools named (OpenAI GPT live, AppDeploy model and rules as backups, on-device speech with Handy clean-up), and three guardrails.
+4. **Impact and feasibility**: the 75–85% goal (marked as a goal), who benefits, and pilot, then every service, then more churches.
+5. **Team and live demo**: new roles and backgrounds, team photos with backgrounds removed (rembg, BiRefNet portrait model) on yellow discs, and the QR code.
+
+Not changed: the demo video and narration script still follow the earlier deck. There is still no photo of Chukwudi. We have no TWB first-timer counts, so the deck gives none.
+
 ## Voice notes on the device, from Handy (13 December 2026)
 
 Asked for: bring in the important features of [Handy](https://github.com/cjpais/handy) (MIT), and update the deck. Handy is a desktop app (Tauri and Rust, local Whisper or Parakeet models), so it cannot run inside this web app. Its main ideas were brought in instead:

@@ -46,129 +46,158 @@ def steps(items, fill_last=False):
 
 slides = []
 
-# 1. PROBLEM
+def card(inner, style=''):
+    return f'<div style="background:var(--navy2);border-radius:28px;padding:30px 34px;{style}">{inner}</div>'
+
+# 1. THE PROBLEM: one guest's story, then the numbers
+story = [('Armchair', 'Sunday 1', 'The pastor welcomes Adaora in the lounge. She fills in a paper card.'),
+         ('PhoneCall', 'That week', 'The card is retyped into a sheet. Three callers ring her, each starting from zero.'),
+         ('TrendDown', 'Week 6', 'Nobody remembers what she shared. She sits at the back, then stops coming.')]
+story_html = ''.join(f'''<div style="display:flex;gap:24px;align-items:flex-start">
+  <div class="ring" style="width:72px;height:72px;margin:0;flex:none;border-width:3px">{I(ic, 36, 'var(--yellow)')}</div>
+  <div><div style="font-size:22px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow)">{t}</div>
+  <div style="font-size:29px;line-height:1.3;margin-top:4px">{d}</div></div></div>''' for ic, t, d in story)
+stats = [('24%', 'of 504 church guests heard anything back within 30 days.', 'Faith Perceptions study, Outreach Magazine'),
+         ('21×', 'likelier to qualify when a lead is called in 5 minutes, not 30.', 'Oldroyd, MIT and InsideSales (sales leads, not churches)'),
+         ('80%', 'of churches still use printed guest cards.', 'Lifeway Research, 2025')]
+stats_html = ''.join('''<div style="display:flex;gap:26px;align-items:center">
+  <div style="font-size:84px;font-weight:800;color:var(--yellow);line-height:1;width:210px;flex:none;letter-spacing:-.03em">{0}</div>
+  <div><div style="font-size:27px;line-height:1.25">{1}</div><div style="font-size:18px;color:var(--soft);margin-top:6px">{2}</div></div></div>'''.format(*x) for x in stats)
 slides.append(f'''<section class="slide">
-  <div class="kick">The problem</div>
-  <h1 style="font-size:68px">TWB welcomes new people well.<br><span class="y">Keeping them requires MORE</span>, and the MORE<br>is the secret to retention and church growth.</h1>
-  <div style="margin-top:56px">{steps([
-      ('Armchair', 'Welcome', 'in the lounge'),
-      ('IdentificationCard', 'Paper card', 'typed in later'),
-      ('PhoneCall', 'Phone calls', 'no shared notes'),
-      ('TrendDown', 'People drift', 'fewer come back')], fill_last=True)}</div>
-  <div style="margin-top:auto;margin-bottom:40px;display:flex;align-items:baseline;gap:30px">
-    <div style="font-size:110px;font-weight:800;color:var(--yellow);line-height:1">1 in 4</div>
-    <div style="font-size:38px;line-height:1.2">church guests hear back<br>within a month.</div>
+  <div class="kick">The problem · Challenge 02: Connection Matters</div>
+  <h1 style="font-size:64px">TWB welcomes new people well.<br><span class="y">Keeping them requires MORE.</span></h1>
+  <div style="display:flex;gap:56px;margin-top:48px;flex:1;min-height:0;margin-bottom:56px;align-items:center">
+    {card(f'<div style="font-size:40px;font-weight:800;margin-bottom:30px">Meet Adaora, new in Lagos</div><div style="display:flex;flex-direction:column;gap:30px">{story_html}</div>', 'flex:1.05;min-width:0')}
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:40px;min-width:0">{stats_html}</div>
   </div>
-  {foot('Source: Faith Perceptions study of 504 church guests (Outreach Magazine)')}
+  {foot('Adaora is fictional. Her steps are how TWB follows up today, as a member described it to us.')}
 </section>''')
 
-# 2. SOLUTION
-slides.append(f'''<section class="slide" style="position:relative">
-  <div class="kick">Our solution</div>
-  <h1><span class="y">Connection</span>: one place for the<br>whole welcome team.</h1>
-  <div style="position:absolute;right:120px;top:120px;display:flex;flex-direction:column;gap:14px;align-items:flex-start">
-    <div style="display:flex;align-items:center;gap:16px;border:3px solid var(--yellow);border-radius:999px;padding:12px 28px 12px 20px;font-size:30px;font-weight:800">{I('WifiHigh',40,'var(--yellow)')} Works online</div>
-    <div style="display:flex;align-items:center;gap:16px;background:var(--yellow);color:var(--navy);border-radius:999px;padding:12px 28px 12px 20px;font-size:30px;font-weight:800">{I('WifiSlash',40,'var(--navy)')} and offline</div>
-  </div>
-  <div style="display:flex;gap:60px;margin-top:50px;flex:1;min-height:0;margin-bottom:36px">
-    <div style="width:300px;flex:none;display:flex;flex-direction:column">
-      <div class="shot" style="flex:1;border-radius:36px"><img src="img/m-card.png"></div>
-      <div style="font-size:30px;font-weight:800;margin-top:20px;text-align:center">Guests fill a card<br>on their phone</div>
-    </div>
-    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0">
-      <div class="shot" style="aspect-ratio:2560/950;border:3px solid rgba(242,235,221,.18)"><img src="img/desk-overview.png"></div>
-      <div style="font-size:30px;font-weight:800;margin-top:20px;text-align:center">The team's overview: who needs a welcome, a call or a pastor</div>
-    </div>
-  </div>
-  {foot('Real screens, sample names. No signal? The card waits on the phone and sends itself later.')}
-</section>''')
-
-# 3. HOW IT WORKS: nine steps, first visit to growth, all on one record
-phases = [
-  ('First timer', [
-    ('QrCode', 'Show the QR', 'Red Carpet shows it; the guest scans'),
-    ('IdentificationCard', 'Guest fills a card', 'or the team fills it, or scans their contact'),
-    ('Microphone', 'Pastor&#39;s welcome', 'a private note, typed or spoken on the device')]),
-  ('Follow-up and engagement', [
-    ('Users', 'Team sees them', 'on This week, straight away'),
-    ('PhoneCall', 'Welcome and calls', 'a person approves the message; three calls before midweek')]),
-  ('Retention', [
-    ('CalendarCheck', 'Comes back', 'scans again, one tap: the visit counts'),
-    ('BellRinging', 'Gone quiet?', 'flagged from attendance, so someone checks in')]),
-  ('Growth', [
-    ('UsersThree', 'Joins a group', 'a suggested group or ministry, with reasons'),
-    ('ChartLineUp', 'Leaders see growth', 'live counts and a report for TWB leaders')]),
-]
-cols, n = [], 0
-for pi, (name, items) in enumerate(phases):
-    rows = []
-    for ic, a, b in items:
+# 2. THE SOLUTION: value proposition, the nine-step flow, what makes it different
+phases = [('First timer', [('QrCode', 'Scan the QR'), ('IdentificationCard', 'One-minute card'), ('Microphone', 'Pastor&#39;s note')]),
+          ('Follow-up', [('Users', 'Team sees them'), ('PhoneCall', 'Welcome and calls')]),
+          ('Retention', [('CalendarCheck', 'One-tap return'), ('BellRinging', 'Gone-quiet alert')]),
+          ('Growth', [('UsersThree', 'Joins a group'), ('ChartLineUp', 'Leaders see growth')])]
+rows, n = [], 0
+for name, items in phases:
+    chips = []
+    for ic, lab in items:
         n += 1
-        fill = n == 9
-        rows.append(f'''<div style="display:flex;gap:18px;align-items:flex-start">
-        <div class="ring{' fill' if fill else ''}" style="width:78px;height:78px;margin:0;flex:none;position:relative">{I(ic, 40, 'var(--navy)' if fill else 'var(--yellow)')}
-          <span style="position:absolute;top:-8px;left:-8px;width:32px;height:32px;border-radius:50%;background:var(--yellow);color:var(--navy);font-size:19px;font-weight:800;display:grid;place-items:center">{n}</span></div>
-        <div style="min-width:0"><div style="font-size:27px;font-weight:800;line-height:1.15">{a}</div><div style="font-size:21px;color:var(--soft);line-height:1.25;margin-top:4px">{b}</div></div></div>''')
-    cols.append(f'''<div style="flex:1;min-width:0;background:var(--navy2);border-radius:26px;padding:30px 22px;display:flex;flex-direction:column;gap:34px">
-      <div style="font-size:19px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--yellow);white-space:nowrap">{name}</div>{''.join(rows)}</div>''')
-    if pi < len(phases) - 1:
-        cols.append(f'<div style="align-self:center;flex:none">{I("ArrowRight", 34, "var(--soft)")}</div>')
+        chips.append(f'''<div style="display:flex;align-items:center;gap:12px;background:var(--navy2);border-radius:999px;padding:10px 22px 10px 10px">
+          <span style="width:46px;height:46px;border-radius:50%;background:var(--yellow);color:var(--navy);display:grid;place-items:center;font-size:20px;font-weight:800;flex:none">{n}</span>
+          {I(ic, 30, 'var(--yellow)')}<span style="font-size:25px;font-weight:700;white-space:nowrap">{lab}</span></div>''')
+    rows.append(f'''<div style="display:flex;align-items:center;gap:16px">
+      <div style="width:170px;flex:none;font-size:20px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--yellow)">{name}</div>{''.join(chips)}</div>''')
 slides.append(f'''<section class="slide">
-  <div class="kick">How it works</div>
-  <h1 style="font-size:64px">From first visit to <span class="y">growth</span>, in nine steps.</h1>
-  <div style="display:flex;gap:12px;align-items:stretch;margin-top:56px;min-height:500px">{''.join(cols)}</div>
-  <div style="margin-top:auto;margin-bottom:30px;display:flex;gap:24px;align-items:center;font-size:27px;line-height:1.3">
-    {I('CloudCheck', 52, 'var(--yellow)')}<span><b>Everything syncs to one record per person.</b> Same phone number, same person: no duplicates. The team, the member app and the leaders&#39; sheet all see the same thing.</span>
+  <div class="kick">Our solution</div>
+  <h1 style="font-size:54px;line-height:1.12;max-width:1420px">For TWB&#39;s Red Carpet team, <span class="y">Connection</span> keeps every first-timer on one shared record, from the welcome card to a group, so no one who walks in stays a stranger.</h1>
+  <div style="position:absolute;right:120px;top:96px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;border:3px solid var(--yellow);border-radius:999px;padding:8px 22px 8px 16px;font-size:24px;font-weight:800">{I('WifiHigh',32,'var(--yellow)')} Online</div>
+    <div style="display:flex;align-items:center;gap:12px;background:var(--yellow);color:var(--navy);border-radius:999px;padding:8px 22px 8px 16px;font-size:24px;font-weight:800">{I('WifiSlash',32,'var(--navy)')} Offline</div>
   </div>
-  {foot('A person always decides. Prayer requests stay private. No signal? It saves on the phone and syncs later.')}
-</section>''')
-
-# 4. IMPACT
-nexts = [('Users', 'Test with Red Carpet', '4 Sundays'), ('CalendarCheck', 'Every service', 'members too'), ('Buildings', 'More churches', 'share what we learn')]
-next_html = ''.join(f'''<div style="display:flex;gap:28px;align-items:center">
-  <div class="ring" style="width:110px;height:110px;margin:0">{I(ic, 56, 'var(--yellow)')}</div>
-  <div><div style="font-size:38px;font-weight:800">{a}</div><div style="font-size:28px;color:var(--soft)">{b}</div></div></div>''' for ic, a, b in nexts)
-slides.append(f'''<section class="slide">
-  <div class="kick">The impact</div>
-  <div style="display:flex;gap:90px;flex:1;align-items:center;margin-bottom:40px">
-    <div style="flex:none">
-      <div style="font-size:30px;color:var(--soft)">Our goal, once fully running</div>
-      <div style="font-size:200px;font-weight:800;color:var(--yellow);line-height:.95;letter-spacing:-.04em;margin-top:10px;white-space:nowrap">75–85%</div>
-      <div style="font-size:56px;font-weight:800;line-height:1.1;margin-top:18px">more first-timers<br>who stay.</div>
-    </div>
-    <div style="flex:1;display:flex;flex-direction:column;gap:46px">
-      <div style="font-size:30px;color:var(--soft)">What comes next</div>
-      {next_html}
+  <div style="display:flex;gap:56px;margin-top:40px;flex:1;min-height:0;margin-bottom:54px">
+    <div style="width:250px;flex:none;align-self:center"><div class="shot" style="aspect-ratio:1170/2532;border-radius:32px;border:3px solid rgba(242,235,221,.18)"><img src="img/m-card.png" style="object-fit:contain"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:18px;min-width:0;justify-content:center">
+      {''.join(rows)}
+      <div style="display:flex;gap:22px;align-items:center;margin-top:18px;font-size:25px;line-height:1.3">
+        {I('ArrowsSplit' if 'ArrowsSplit' in ICONS else 'Sparkle', 44, 'var(--yellow)')}
+        <span><b>Why not a church database?</b> Tools like Planning Center or Breeze store records. Connection runs the week after Sunday: shared call notes, drafts a person approves, and a one-tap return.</span>
+      </div>
     </div>
   </div>
-  {foot('A goal, not a result yet. We will measure it against TWB’s own records.')}
+  {foot('Real screen from the app. Every step updates the same record, so the team, the member app and the leaders see the same thing.')}
 </section>''')
 
-# 5. TEAM AND ASK
-team = [('emmanuel', 'E', 'Emmanuel', 'User testing'), ('joshua', 'J', 'Joshua', 'Product and project lead'), ('josephine', 'J', 'Dr. Josephine', 'Product and project lead'), ('elijah', 'E', 'Elijah', 'Builds and launches'), (None, 'C', 'Chukwudi', 'Design and build')]
+# 3. HOW AI POWERS IT: in the flow, named tools, a person decides, guardrails
+loop = [('Sparkle', 'AI suggests', 'a real TWB group, with reasons, and a warm welcome'),
+        ('PencilSimple', 'A person checks', 'edits, approves or rejects'),
+        ('WhatsappLogo', 'A person sends', 'from their own WhatsApp')]
+loop_html = []
+for i, (ic, a, b) in enumerate(loop):
+    loop_html.append(f'''<div style="flex:1;min-width:0"><div class="ring{' fill' if i else ''}" style="width:96px;height:96px;margin:0">{I(ic, 48, 'var(--navy)' if i else 'var(--yellow)')}</div>
+      <div style="font-size:30px;font-weight:800;margin-top:16px">{a}</div><div style="font-size:22px;color:var(--soft);line-height:1.25;margin-top:4px">{b}</div></div>''')
+    if i < 2: loop_html.append(f'<div style="padding-top:30px;flex:none">{I("ArrowRight", 34, "var(--soft)")}</div>')
+guards = [('LockSimple', 'Prayer and care notes never reach the AI, the CRM, logs or a push.'),
+          ('Question', 'Unsure or cut off? It says so and falls back to a checked template. Groups that do not exist are removed.'),
+          ('Microphone', 'Voice notes turn into text on the device. Nothing is sent to a speech server.')]
+guard_html = ''.join(f'''<div style="display:flex;gap:20px;align-items:center">{I(ic, 40, 'var(--yellow)')}<span style="font-size:25px;line-height:1.3">{t}</span></div>''' for ic, t in guards)
+slides.append(f'''<section class="slide">
+  <div class="kick">How AI powers it</div>
+  <h1 style="font-size:72px">AI drafts. <span class="y">A person decides.</span></h1>
+  <div style="display:flex;gap:64px;margin-top:44px;flex:1;min-height:0;margin-bottom:54px">
+    <div style="width:600px;flex:none;align-self:center"><div class="shot" style="aspect-ratio:1280/1321;border:3px solid rgba(242,235,221,.18)"><img src="img/suggest_crop.png" style="object-fit:contain"></div></div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:34px;justify-content:center">
+      <div style="font-size:27px;line-height:1.35">AI reads the guest&#39;s own words on the card, matches them to TWB&#39;s real groups, drafts the welcome and the &ldquo;we missed you&rdquo; check-ins, and writes the leaders&#39; report from counts.</div>
+      <div style="display:flex;gap:12px;align-items:flex-start">{''.join(loop_html)}</div>
+      <div style="display:flex;flex-direction:column;gap:16px">{guard_html}</div>
+    </div>
+  </div>
+  {foot('Built with OpenAI GPT models (backup: AppDeploy&#39;s model, then plain rules), and on-device speech with clean-up from the open-source Handy app.')}
+</section>''')
+
+# 4. IMPACT AND FEASIBILITY
+who = [('UserCircle', 'First-timers', 'hear from a person within 36 hours'),
+       ('Users', 'Red Carpet volunteers', 'no retyping; every caller sees the last note'),
+       ('HandHeart', 'Pastors', 'care requests reach them privately'),
+       ('ChartLineUp', 'Leaders', 'live counts, never names')]
+who_html = ''.join(f'''<div style="display:flex;gap:22px;align-items:center">
+  <div class="ring" style="width:76px;height:76px;margin:0;flex:none;border-width:3px">{I(ic, 38, 'var(--yellow)')}</div>
+  <div><div style="font-size:30px;font-weight:800">{a}</div><div style="font-size:24px;color:var(--soft)">{b}</div></div></div>''' for ic, a, b in who)
+path = [('Users', 'Pilot', 'Red Carpet team, 4 Sundays'), ('CalendarCheck', 'Every service', 'Sunday and midweek'), ('Buildings', 'More churches', 'same app, their own groups')]
+path_html = []
+for i, (ic, a, b) in enumerate(path):
+    path_html.append(f'''<div style="display:flex;gap:18px;align-items:center;flex:1;min-width:0">{I(ic, 44, 'var(--yellow)')}<div><div style="font-size:28px;font-weight:800">{a}</div><div style="font-size:22px;color:var(--soft)">{b}</div></div></div>''')
+    if i < 2: path_html.append(I('ArrowRight', 32, 'var(--soft)'))
+slides.append(f'''<section class="slide">
+  <div class="kick">Impact and feasibility</div>
+  <div style="display:flex;gap:90px;flex:1;align-items:center">
+    <div style="flex:none;width:720px">
+      <div style="font-size:28px;color:var(--soft)">Our goal, once fully running</div>
+      <div style="font-size:170px;font-weight:800;color:var(--yellow);line-height:.95;letter-spacing:-.04em;margin-top:8px;white-space:nowrap">75–85%</div>
+      <div style="font-size:48px;font-weight:800;line-height:1.1;margin-top:14px">more first-timers who stay.</div>
+      <div style="font-size:24px;color:var(--soft);margin-top:22px;line-height:1.35">Tested with 500 fictional members and 12 weeks of attendance. Runs on the phones the team already has: no new hardware, no app store.</div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:30px;min-width:0">
+      <div style="font-size:24px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)">Who benefits</div>
+      {who_html}
+    </div>
+  </div>
+  {card(f'<div style="display:flex;align-items:center;gap:26px"><div style="font-size:22px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow);flex:none">How it scales</div>{"".join(path_html)}</div>', 'margin-bottom:60px;padding:26px 34px')}
+  {foot('A goal, not a result yet. We will measure it against TWB&#39;s own records during the pilot.')}
+</section>''')
+
+# 5. TEAM AND LIVE DEMO
+team = [('emmanuel', 'E', 'Emmanuel', 'User testing', 'Business professional'),
+        ('joshua', 'J', 'Joshua', 'Product lead', 'Embedded and IoT engineer, 5+ years'),
+        ('josephine', 'J', 'Dr. Josephine', 'Research and venture lead', 'Medical doctor; founder of an eye-care startup'),
+        ('elijah', 'E', 'Elijah Moses', 'Builder: AI and full stack', 'Agentic engineer and business developer, 10 years'),
+        (None, 'C', 'Chukwudi', 'Developer', 'Full-stack developer and IoT engineer')]
 def face(img, ini):
-    box = 'width:200px;height:200px;border-radius:50%;border:6px solid var(--yellow);margin:0 auto;overflow:hidden;box-sizing:border-box'
+    disc = 'position:absolute;left:0;right:0;bottom:0;height:250px;border-radius:50%;background:var(--yellow)'
     if img:
-        return f'<div style="{box}"><img src="img/team/{img}.jpg" alt="" style="width:100%;height:100%;object-fit:cover;display:block"></div>'
-    return f'<div style="{box};display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:800;color:var(--yellow)">{ini}</div>'
+        return f'''<div style="position:relative;width:250px;height:296px;margin:0 auto"><div style="{disc}"></div>
+          <div style="position:absolute;left:0;right:0;bottom:0;height:296px;border-radius:0 0 125px 125px;overflow:hidden"><img src="img/team/{img}.png" alt="" style="position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:296px;width:auto"></div></div>'''
+    return f'<div style="position:relative;width:250px;height:296px;margin:0 auto"><div style="{disc};display:grid;place-items:center;font-size:84px;font-weight:800;color:var(--navy)">{ini}</div></div>'
 team_html = ''.join(f'''<div style="flex:1;min-width:0;text-align:center">
   {face(img, ini)}
-  <div style="font-size:32px;font-weight:800;margin-top:16px;white-space:nowrap">{n}</div><div style="font-size:24px;color:var(--soft);margin-top:4px">{r}</div></div>''' for img, ini, n, r in team)
+  <div style="font-size:32px;font-weight:800;margin-top:20px;white-space:nowrap">{n}</div>
+  <div style="font-size:21px;font-weight:800;color:var(--yellow);margin-top:4px">{r}</div>
+  <div style="font-size:20px;color:var(--soft);margin-top:6px;line-height:1.3">{bg}</div></div>''' for img, ini, n, r, bg in team)
 asks = [('MagnifyingGlass', 'Feedback'), ('Plug', 'Tools'), ('ChalkboardTeacher', 'Mentors'), ('Handshake', 'Introductions'), ('Church', 'Church pilots')]
-ask_html = ''.join(f'''<div style="text-align:center;width:210px;white-space:nowrap"><div class="ring" style="width:110px;height:110px">{I(ic, 58, 'var(--yellow)')}</div><div style="font-size:30px;font-weight:700;margin-top:14px">{a}</div></div>''' for ic, a in asks)
+ask_html = ''.join(f'''<div style="display:flex;align-items:center;gap:12px;font-size:26px;font-weight:700;white-space:nowrap">{I(ic, 38, 'var(--yellow)')}{a}</div>''' for ic, a in asks)
 slides.append(f'''<section class="slide">
   <div class="kick">Team JETS</div>
-  <div style="display:flex;gap:20px;margin-top:36px">{team_html}</div>
-  <div style="display:flex;gap:80px;margin-top:auto;margin-bottom:46px;align-items:center">
+  <div style="display:flex;gap:24px;margin-top:34px">{team_html}</div>
+  <div style="display:flex;gap:70px;margin-top:auto;margin-bottom:52px;align-items:center">
     <div style="flex:1">
-      <div style="font-size:46px;font-weight:800">What we need</div>
-      <div style="display:flex;gap:20px;margin-top:30px">{ask_html}</div>
-      <div style="font-size:30px;color:var(--soft);margin-top:34px">We are not raising money yet.</div>
+      <div style="font-size:40px;font-weight:800">What we need</div>
+      <div style="display:flex;gap:34px;margin-top:22px;flex-wrap:wrap">{ask_html}</div>
+      <div style="font-size:24px;color:var(--soft);margin-top:22px">We are not raising money yet.</div>
     </div>
-    <div style="text-align:center;flex:none">
-      <div style="background:#fff;border-radius:26px;padding:16px;display:inline-block"><img src="img/qr.png" style="width:250px;height:250px;display:block;image-rendering:pixelated"></div>
-      <div style="font-size:34px;font-weight:800;margin-top:16px">Scan to try it</div>
-      <div style="font-size:28px;color:var(--yellow);margin-top:4px;font-weight:700">https://twbconnect.vercel.app</div>
+    <div style="display:flex;gap:30px;align-items:center;flex:none">
+      <div style="background:#fff;border-radius:24px;padding:14px"><img src="img/qr.png" style="width:220px;height:220px;display:block;image-rendering:pixelated"></div>
+      <div><div style="font-size:36px;font-weight:800">Scan for the<br>live demo</div>
+      <div style="font-size:24px;color:var(--yellow);margin-top:8px;font-weight:700">twbconnect.vercel.app</div></div>
     </div>
   </div>
   {foot()}
