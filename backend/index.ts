@@ -3,6 +3,9 @@
 import { db, increment, isAppDatabaseError, json, router, secrets, storage, type RouterContext } from '@appdeploy/sdk';
 import { findDuplicates, mergeFields, retentionCohorts, toCsv, weeklyDates } from './records';
 import { RANGES, auditView, crmMetrics, type RangeKey } from './crm-metrics';
+import { DESK_SETTINGS, TEAM_ROLES, canWrite, effectiveRole, isRole, leadsGroup, readSettings, roleChangeError, settingsChange, type DeskSettings, type RoleRow } from './team';
+import { applyMembership, capacityLeft, groupsOf, membershipError, rosterOf, sessionStats, type GroupSessionRec, type GroupSettingRec, type MembershipOp, type MembershipRec } from './groups';
+import { matchVisitor } from './identity';
 import { aiStatus, aiTest, generate, makeImage } from './llm';
 import { audienceOf, parseBroadcastDraft } from './broadcast-rules';
 import { canManage, inQuietHours, recordKey, seesPastoral, signStaff, staffRole, verifyStaff, type StaffRole } from './staff';
@@ -14,14 +17,17 @@ import {
   GROUPS,
   STAGES,
   VOLUNTEERS,
+  activeVolunteers,
+  applyTeam,
+  newVolunteerId,
   attendancePattern,
   cycleFor,
   groupName,
+  stageLabel,
   nextStage,
   attendanceStage,
   contactable,
   cycleId,
-  TOUCH_TARGET,
   type ServiceKind,
   normalizeStage,
   simulatedMembers,
@@ -41,7 +47,30 @@ import { askCarex, checkPost, dailyDose, draftReport, fetchVerse, type Dose, typ
 import { AREA_CENTRES, LANGUAGES, MOODS, languageName, verseFor, weekStreak } from '../shared/member';
 import { LOCK_AFTER, LOCK_MS, PIN_RULE, checkPin, hashPin, phoneHash } from './auth';
 import { generateVapid, isPushEndpoint, sendPush, type VapidKeys } from './push';
-import { normalizePhone } from '../shared/connect';
+import { GENDERS, normalizePhone } from '../shared/connect';
+import { matchGroup, matchStage, parseDate } from '../shared/dataTransfer';
+import {
+  MAZE_SCORED_PER_DAY,
+  ROOM_HOURS,
+  ROOM_QUESTIONS,
+  ROOM_SECONDS,
+  DAILY_GAMES,
+  bingoPoints,
+  cupMonth,
+  dailyScore,
+  gameName,
+  hubStreak,
+  isRoomCode,
+  makeMaze,
+  mazePoints,
+  quizFor,
+  quizScore,
+  roomCode,
+  roomPoints,
+  seedOf,
+  shortestRun,
+  type GameId,
+} from '../shared/games';
 import { cryptoApi as crypto, safeEqual, signQrToken, verifyQrToken } from './qr-token';
 
 const CHURCH = 'The WaterBrook Church';
@@ -111,7 +140,8 @@ interface Consents {
   store: boolean;
   contact: boolean;
   push: boolean;
-  method: 'self' | 'verbal' | 'sample';
+  /** v1.10: 'import' means the team brought the person in from their own file and confirmed the consent column. */
+  method: 'self' | 'verbal' | 'sample' | 'import';
   recordedAt: string;
 }
 
@@ -139,7 +169,7 @@ interface VisitorRec {
   capturedBy?: string | null;
   /** The pastor's prayer or context note from the lounge. Private, like prayer requests. */
   pastoralNote?: string | null;
-  source: 'qr_connect' | 'volunteer_scan' | 'sample';
+  source: 'qr_connect' | 'volunteer_scan' | 'sample' | 'import';
   firstEventId: string;
   vcard: string;
   stage: Stage;
@@ -153,6 +183,10 @@ interface VisitorRec {
   visits: string[];
   /** v1.4: set when this record was merged into another; it stays for the trail and is hidden everywhere. */
   mergedInto?: string | null;
+  /** v1.6: the record this one shares a phone or email with, under a different first name. Reviewed on Records. */
+  possibleMatchOf?: string | null;
+  /** v1.6: the date the lead or pastor recorded them as a member of the church. Stages and history are kept. */
+  memberSince?: string | null;
   lastSeenAt: string;
   createdAt: string;
 }
@@ -293,6 +327,72 @@ interface MemberProfileRec {
   lockedUntil?: string | null;
   inviteCode?: string;
   invitedBy?: string | null;
+  /** v1.9: keep my first name off the games leaderboard. My points still count for my hub. */
+  hideOnBoard?: boolean;
+}
+
+/** v1.9: a team member the lead added on the Team page, or a built-in one marked as having left. */
+interface TeamMemberRec {
+  id: string; // volunteer id
+  name: string;
+  title: string;
+  area: string;
+  pastoral: boolean;
+  builtIn: boolean;
+  left: boolean;
+  addedBy: string;
+  addedAt: string;
+  leftBy?: string | null;
+  leftAt?: string | null;
+}
+
+/** v1.9: one finished game. Points are worked out by the server from shared/games.ts, never taken from the phone. */
+interface GamePlayRec {
+  id: string;
+  memberId: string;
+  personId: string | null;
+  firstName: string;
+  hubId: string | null;
+  game: GameId;
+  points: number;
+  /** Lagos date the game was played (a play saved offline keeps its own day). */
+  day: string;
+  week: string;
+  detail: string;
+  demo: boolean;
+  at: string;
+}
+
+/** v1.9: a live Hub Room. Only the host changes this record; players and answers are separate rows. */
+interface GameRoomRec {
+  id: string; // the five-letter code
+  hostId: string;
+  hostName: string;
+  hubId: string | null;
+  seed: string;
+  status: 'lobby' | 'question' | 'reveal' | 'done';
+  qIndex: number;
+  qStartedAt: string | null;
+  createdAt: string;
+}
+
+interface RoomPlayerRec {
+  id: string; // code|memberId
+  code: string;
+  memberId: string;
+  firstName: string;
+  hubId: string | null;
+  at: string;
+}
+
+interface RoomAnswerRec {
+  id: string; // code|q|memberId
+  code: string;
+  q: number;
+  memberId: string;
+  choice: number;
+  ms: number;
+  at: string;
 }
 
 interface PushSubRec {
@@ -330,7 +430,8 @@ interface UsageRec {
     | 'share'
     | 'invite_open'
     | 'push_on'
-    | 'push_sent';
+    | 'push_sent'
+    | 'game';
   hubId: string | null;
   day: string;
 }
@@ -491,7 +592,17 @@ function givenCode(ctx: RouterContext): string | undefined {
   return auth?.startsWith('Bearer ') ? auth.slice(7) : undefined;
 }
 
+/** Admin routes that only read. Leadership viewers may use these and nothing else. */
+async function requireAdminRead(ctx: RouterContext) {
+  return adminCheck(ctx, true);
+}
+
 async function requireAdmin(ctx: RouterContext) {
+  return adminCheck(ctx, false);
+}
+
+async function adminCheck(ctx: RouterContext, readOnly: boolean) {
+  await syncTeam();
   const expected = await readSecret('ADMIN_TOKEN');
   if (!expected) {
     return json(
@@ -505,7 +616,37 @@ async function requireAdmin(ctx: RouterContext) {
   }
   // v1.2: who is acting comes from a signed staff session (PIN sign-in), never from a name in the request.
   const vid = await verifyStaff(expected, (ctx.body as { staff?: unknown } | null)?.staff);
-  if (vid && VOLUNTEERS.some(v => v.id === vid)) staffOf.set(ctx, vid);
+  const v = VOLUNTEERS.find(x => x.id === vid && !x.left);
+  if (v) {
+    staffOf.set(ctx, v.id);
+    // v1.6: the lead's role assignment, read on every request; the browser never says what role it has.
+    const row = (await listAll<RoleRow>('team_roles', 1)).find(r => r.id === v.id);
+    roleCache.set(ctx, effectiveRole(staffRole(v), row));
+    ledGroups.set(ctx, row?.groups ?? []);
+    if (!readOnly && !canWrite(roleCache.get(ctx)!)) {
+      return json({ error: 'Leadership viewers can read the desk but cannot change records. Ask the lead.' }, 403);
+    }
+  }
+}
+
+const roleCache = new WeakMap<RouterContext, StaffRole>();
+const ledGroups = new WeakMap<RouterContext, string[]>();
+
+let teamLoadedAt = 0;
+
+/** v1.9: loads the team members the lead added (and anyone who left) into VOLUNTEERS. Cached for 15 seconds. */
+async function syncTeam(force = false) {
+  if (!force && Date.now() - teamLoadedAt < 15_000) return;
+  const rows = await listAll<TeamMemberRec>('team_members', 1);
+  applyTeam(rows.map(r => ({ id: r.id, name: r.name, role: r.title, area: r.area, pastoral: r.pastoral, left: r.left })));
+  teamLoadedAt = Date.now();
+}
+
+/** Effective roles for the people still on the team, for the Team page and role-change checks. */
+async function teamRoles(): Promise<{ rows: Stored<RoleRow>[]; current: Record<string, StaffRole> }> {
+  const rows = await listAll<RoleRow>('team_roles', 1);
+  const current = Object.fromEntries(activeVolunteers().map(v => [v.id, effectiveRole(staffRole(v), rows.find(r => r.id === v.id))]));
+  return { rows, current };
 }
 
 /** The volunteer acting, from the body. Every decision is recorded against a named person. */
@@ -516,8 +657,7 @@ function actingVolunteer(ctx: RouterContext): string | null {
 const staffOf = new WeakMap<RouterContext, string>();
 
 function roleOf(ctx: RouterContext): StaffRole | null {
-  const v = VOLUNTEERS.find(x => x.id === staffOf.get(ctx));
-  return v ? staffRole(v) : null;
+  return roleCache.get(ctx) ?? null;
 }
 
 function tooLarge(ctx: RouterContext) {
@@ -549,6 +689,61 @@ function safe(route: string, handler: (ctx: RouterContext) => Promise<ReturnType
 }
 
 // ---------- Domain helpers ----------
+
+/** v1.6: a team member's phone, for desk reminders. Kept apart from members' push subscriptions. */
+interface StaffPushRec {
+  id: string; // hash of the endpoint
+  volunteerId: string;
+  endpoint: string;
+  createdAt: string;
+}
+
+const teamAddSchema = z.object({
+  name: z.string().trim().min(2, 'Add their full name.').max(60),
+  title: z.string().trim().max(40).default(''),
+  area: z.string().trim().min(2, 'Add the area of Lagos they live in.').max(40),
+  role: z.enum(TEAM_ROLES.map(r => r.id) as [StaffRole, ...StaffRole[]]),
+  groups: z.array(z.string().max(60)).max(12).default([]),
+});
+
+const DESK_SETTING_RULES = Object.entries(DESK_SETTINGS).map(([id, r]) => ({ id, ...r }));
+
+const groupSettingSchema = z.object({
+  leaderId: z.string().max(40).nullable().optional(),
+  meets: z.string().trim().max(120).optional(),
+  capacity: z.number().int().min(1, 'Capacity is at least 1.').max(2000).nullable().optional(),
+  open: z.boolean(),
+});
+
+const sessionSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the session date.'),
+  present: z.array(z.string().max(64)).max(500),
+});
+
+const membershipSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('join'), groupId: z.string().max(60) }),
+  z.object({ op: z.literal('leave'), groupId: z.string().max(60) }),
+  z.object({ op: z.literal('transfer'), from: z.string().max(60), to: z.string().max(60) }),
+]);
+
+/** A group as the desk shows it: the configured details with the lead's changes on top. */
+function groupJson(g: (typeof GROUPS)[number], setting: GroupSettingRec | undefined, members: number) {
+  return {
+    id: g.id,
+    name: g.name,
+    kind: g.kind,
+    area: g.area,
+    meets: setting?.meets ?? g.meets,
+    leader: setting?.leaderId ? volunteerName(setting.leaderId) : g.leader,
+    leaderId: setting?.leaderId ?? null,
+    capacity: setting?.capacity ?? null,
+    open: setting?.open ?? true,
+    spaces: capacityLeft(members, setting?.capacity ?? null),
+    description: g.description,
+    official: g.official,
+    members,
+  };
+}
 
 const QR_MESSAGES = {
   invalid: 'This QR code is not valid. Please ask a welcome volunteer for help.',
@@ -677,11 +872,71 @@ interface World {
   claims: Stored<ClaimRec>[];
   people: Person[];
   demoMembers: boolean;
+  settings: DeskSettings;
+}
+
+// v1.6 desk settings (follow-up target, quiet threshold, retention review). One row, changed by the lead.
+interface DeskConfigRec {
+  id: 'desk';
+  values: Partial<DeskSettings>;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+/** Weeks away before someone counts as gone quiet; refreshed from the desk settings on every loadWorld. */
+let QUIET_AFTER = 3;
+
+async function deskSettings(): Promise<DeskSettings> {
+  const row = (await listAll<DeskConfigRec>('desk_config', 1)).find(r => r.id === 'desk');
+  const s = readSettings(row?.values);
+  QUIET_AFTER = s.quietWeeks;
+  return s;
+}
+
+/**
+ * What CareX may know about a member, so its replies fit them. Only non-private facts: no prayer or pastoral
+ * notes, no care flags, no gender, marital status, phone or email. Each line is plain text for the prompt.
+ */
+async function carexAbout(m: MemberProfileRec): Promise<string[]> {
+  const about: string[] = [];
+  if (m.profession) about.push(`Works as: ${m.profession}`);
+  if (m.interests.length) about.push(`Interested in: ${m.interests.slice(0, 6).join(', ')}`);
+  const joined = m.hubs.map(id => GROUPS.find(g => g.id === id)?.name).filter(Boolean);
+  about.push(joined.length ? `Hubs joined: ${joined.join(', ')}` : 'Has not joined a hub yet');
+  if (m.weeks.length) about.push(`Has opened the app in ${m.weeks.length} week${m.weeks.length === 1 ? '' : 's'}`);
+  try {
+    const games = gameSummary((await listAll<GamePlayRec>('game_plays', 8)).filter(p => p.memberId === m.id));
+    if (games) about.push(`Church games: ${games.plays30} played in the last 30 days, favourite ${games.favourite}`);
+  } catch {
+    // Games are a nice-to-know, never a blocker.
+  }
+  try {
+    if (m.personId) {
+      const w = await loadWorld();
+      const p = w.people.find(x => x.id === m.personId);
+      if (p) {
+        about.push(`Journey so far: ${STAGES.find(s => s.id === p.stage)?.label ?? p.stage}`);
+        if (p.visits) about.push(`Has visited TWB ${p.visits} time${p.visits === 1 ? '' : 's'}`);
+        if (p.groupId) about.push(`Connected to: ${groupName(p.groupId)}`);
+      }
+    }
+    const events = (await allEvents())
+      .filter(e => !e.cancelled && e.id !== DEMO_EVENT.id && e.startsAt > new Date().toISOString())
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .slice(0, 3);
+    for (const e of events) {
+      const when = new Date(e.startsAt).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      about.push(`Coming up: ${e.name}, ${when}`);
+    }
+  } catch {
+    // CareX still answers without the extra facts.
+  }
+  return about;
 }
 
 /** Everything the desk needs, read once per request. Demo scale: hundreds of records, not millions. */
 async function loadWorld(): Promise<World> {
-  const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers, optouts] = await Promise.all([
+  const [visitors, suggestions, followups, memberStates, touchpoints, claims, demoMembers, optouts, settings] = await Promise.all([
     listAll<VisitorRec>('visitors'),
     listAll<SuggestionRec>('suggestions'),
     listAll<FollowupRec>('followups'),
@@ -690,6 +945,7 @@ async function loadWorld(): Promise<World> {
     loadLeases(),
     demoMembersOn(),
     listAll<{ id: string; personId: string }>('optouts'),
+    deskSettings(),
   ]);
   const people = visitors.filter(v => !v.mergedInto).map(visitorPerson);
   if (demoMembers) {
@@ -698,7 +954,7 @@ async function loadWorld(): Promise<World> {
   }
   const out = new Set(optouts.map(o => o.personId));
   for (const p of people) if (out.has(p.id)) p.optedOut = true;
-  return { visitors, suggestions, followups, memberStates, touchpoints, claims, people, demoMembers };
+  return { visitors, suggestions, followups, memberStates, touchpoints, claims, people, demoMembers, settings };
 }
 
 function latestSuggestion(all: SuggestionRec[], personId: string, kind?: SuggestionRec['kind']) {
@@ -733,7 +989,7 @@ function openLoad(followups: FollowupRec[]): Record<string, number> {
 
 function personRow(p: Person, w: World) {
   const welcome = latestSuggestion(w.suggestions, p.id, 'welcome');
-  const pattern = p.attended ? attendancePattern(p.attended) : null;
+  const pattern = p.attended ? attendancePattern(p.attended, QUIET_AFTER) : null;
   const open = w.followups.filter(f => f.personId === p.id && f.status === 'open');
   return {
     id: p.id,
@@ -794,7 +1050,7 @@ function inWindow(p: Person, c: CycleWindow): boolean {
   if (c === 'mon_tue_pre_midweek') return p.stage === 'welcomed' || p.stage === 'mon_tue_active';
   // Missing Wednesday never blocks the Sunday invitation (Update 001).
   if (c === 'sat_sun_pre_sunday') return p.stage === 'mon_tue_active' || p.stage === 'midweek_attended' || p.stage === 'sat_sun_active';
-  return p.careFlag || Boolean(p.attended && attendancePattern(p.attended).quiet);
+  return p.careFlag || Boolean(p.attended && attendancePattern(p.attended, QUIET_AFTER).quiet);
 }
 
 function rotationQueue(w: World, c: CycleWindow) {
@@ -864,8 +1120,8 @@ function attention(w: World) {
     );
 
   const quietAll = w.people
-    .filter(p => p.attended && attendancePattern(p.attended).quiet && !recentlyContacted(p.id))
-    .map(p => ({ person: personRow(p, w), pattern: attendancePattern(p.attended!) as Pattern }))
+    .filter(p => p.attended && attendancePattern(p.attended, QUIET_AFTER).quiet && !recentlyContacted(p.id))
+    .map(p => ({ person: personRow(p, w), pattern: attendancePattern(p.attended!, QUIET_AFTER) as Pattern }))
     .sort((a, b) => b.pattern.before - a.pattern.before || b.pattern.missed - a.pattern.missed);
 
   const care = w.people
@@ -943,7 +1199,7 @@ function attention(w: World) {
       doneThisWeek,
       stageCounts: Object.fromEntries(STAGES.map(s => [s.id, w.people.filter(p => p.stage === s.id).length])),
     },
-    team: VOLUNTEERS.map(v => ({ ...v, open: load[v.id] ?? 0 })),
+    team: activeVolunteers().map(v => ({ ...v, open: load[v.id] ?? 0 })),
   };
 }
 
@@ -1003,7 +1259,7 @@ const decisionSchema = z.discriminatedUnion('decision', [
 
 const followupSchema = z.object({
   personId: z.string().min(1).max(64),
-  assignee: z.string().refine(id => VOLUNTEERS.some(v => v.id === id), 'Choose who will follow up.'),
+  assignee: z.string().refine(id => activeVolunteers().some(v => v.id === id), 'Choose who will follow up.'),
   kind: z.enum(['whatsapp', 'call', 'coffee', 'visit', 'pastoral']),
   dueAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
   note: z.string().trim().max(300).optional(),
@@ -1061,10 +1317,11 @@ async function saveVisitor(
     method,
     recordedAt: at,
   };
-  const visitors = await listAll<VisitorRec>('visitors');
-  const existing = visitors.find(
-    v => (data.phoneE164 && v.phoneE164 === data.phoneE164) || (data.email && v.email === data.email)
-  );
+  const visitors = (await listAll<VisitorRec>('visitors')).filter(v => !v.mergedInto);
+  // v1.6: same contact details under a different first name is not merged; it goes to review on the Records page.
+  const match = matchVisitor(data, visitors);
+  const existing = match.kind === 'same' ? match.record : undefined;
+  const reviewOf = match.kind === 'review' ? match.record : undefined;
   const care = checkText(data.hopingToFind)?.category === 'care';
   if (existing) {
     // Merge: fill only missing fields, so a repeat or mistaken scan never overwrites what is already known.
@@ -1106,7 +1363,9 @@ async function saveVisitor(
         ? 'volunteer scan'
         : source === 'sample'
           ? 'sample visitor'
-          : 'QR first-timer card';
+          : source === 'import'
+            ? `imported from ${event.name.replace(/^Imported from /, '')}`
+            : 'QR first-timer card';
   const base: VisitorRec = {
     id: crypto.randomUUID(),
     firstName: data.firstName,
@@ -1141,12 +1400,17 @@ async function saveVisitor(
     crmError: null,
     consents,
     visits: [event.id],
+    possibleMatchOf: reviewOf?.id ?? null,
     lastSeenAt: at,
     createdAt: at,
   };
   base.vcard = visitorVCard(base, `First visit ${event.startsAt.slice(0, 10)} (${event.name}). Source: ${label}.`);
   await insert('visitors', base);
   await log(base.id, `Filled in the welcome card: ${event.name}`, null);
+  if (reviewOf) {
+    await log(base.id, 'Shares a phone number or email with another record under a different first name. Check it on the Records page.', null);
+    await log(reviewOf.id, 'Another record was made with the same phone number or email and a different first name. Check it on the Records page.', null);
+  }
   const saved = (await listAll<VisitorRec>('visitors')).find(v => v.id === base.id);
   return { record: saved ?? { ...base, key: '' }, created: true };
 }
@@ -1362,7 +1626,7 @@ async function repoint(fromId: string, toId: string) {
 
 /** Every record about one person, for a data request (NDPA access right). */
 async function personData(id: string) {
-  const [visitors, touchpoints, attendance, followups, activity, children, profiles] = await Promise.all([
+  const [visitors, touchpoints, attendance, followups, activity, children, profiles, games] = await Promise.all([
     listAll<VisitorRec>('visitors'),
     listAll<TouchpointRec>('touchpoints'),
     listAll<AttendanceRec>('attendance'),
@@ -1370,6 +1634,7 @@ async function personData(id: string) {
     listAll<ActivityRec>('activity'),
     listAll<ChildRec>('children'),
     listAll<MemberProfileRec>('member_profiles'),
+    listAll<GamePlayRec>('game_plays', 8),
   ]);
   const strip = <T extends { key?: string }>(r: T) => {
     const { key: _key, ...rest } = r;
@@ -1383,6 +1648,7 @@ async function personData(id: string) {
     activity: activity.filter(a => a.personId === id).map(strip),
     children: children.filter(c => c.guardianId === id).map(strip),
     memberProfiles: profiles.filter(m => m.personId === id).map(m => ({ id: m.id, firstName: m.firstName, area: m.area, hubs: m.hubs, language: m.language })),
+    gamePlays: games.filter(g => g.personId === id).map(g => ({ game: g.game, hub: g.hubId, points: g.points, day: g.day })),
   };
 }
 
@@ -1391,6 +1657,227 @@ const aiCall = async (system: string, prompt: string) => {
   const res = await generate({ task: 'suggest', system, prompt, maxTokens: 2000, temperature: 0.4 });
   return res.text;
 };
+
+
+// ---------- v1.9: church games, the Hub Cup and the leaderboard ----------
+
+const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A day a play may be saved for: today, or up to two days back (a play saved on a phone with no signal). */
+function playDay(raw: unknown): string {
+  const today = lagosToday();
+  if (typeof raw !== 'string' || !dayRe.test(raw)) return today;
+  return raw <= today && raw >= addDays(today, -2) ? raw : today;
+}
+
+const hubLabel = (id: string | null) => (id ? (GROUPS.find(g => g.id === id)?.name ?? id) : 'No hub');
+
+/** Fictional players for the leaderboard while the demo members are on, so the board is not empty in a demo.
+ *  Worked out from the week, never stored, and marked as samples on screen. */
+function samplePlayers(week: string): { name: string; hubId: string; week: number; month: number }[] {
+  const rand = (n: number) => (seedOf(`${week}|${n}`) % 1000) / 1000;
+  return simulatedMembers(500)
+    .filter(m => m.groupId)
+    .slice(0, 36)
+    .map((m, i) => ({ name: m.firstName, hubId: m.groupId!, week: Math.round(15 + rand(i) * 120), month: Math.round(60 + rand(i + 99) * 380) }));
+}
+
+/** v1.9: what the desk and CareX see of someone's games: counts and points, never answers or times. */
+function gameSummary(plays: GamePlayRec[]) {
+  if (!plays.length) return null;
+  const since = addDays(lagosToday(), -30);
+  const recent = plays.filter(p => p.day >= since);
+  const counts = new Map<string, number>();
+  for (const p of plays) counts.set(p.game, (counts.get(p.game) ?? 0) + 1);
+  const favourite = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  return {
+    plays30: recent.length,
+    points30: recent.reduce((n, p) => n + p.points, 0),
+    total: plays.length,
+    favourite: gameName(favourite),
+    hubs: [...new Set(plays.map(p => p.hubId).filter((h): h is string => Boolean(h)))].map(hubLabel),
+    last: plays.map(p => p.day).sort().pop()!,
+  };
+}
+
+async function gamesView(m: Stored<MemberProfileRec>) {
+  const today = lagosToday();
+  const week = weekKey(today);
+  const month = cupMonth(today);
+  const [plays, profiles, sample] = await Promise.all([listAll<GamePlayRec>('game_plays', 8), listAll<MemberProfileRec>('member_profiles'), demoMembersOn()]);
+  const live = plays.filter(p => p.demo === m.demo);
+  const mine = live.filter(p => p.memberId === m.id);
+  const sum = (list: GamePlayRec[]) => list.reduce((n, p) => n + p.points, 0);
+  const hidden = new Set(profiles.filter(p => p.hideOnBoard).map(p => p.id));
+
+  // Players: points this week and this month, first names only.
+  const byPlayer = new Map<string, { name: string; hubId: string | null; week: number; month: number; me: boolean; sample: boolean }>();
+  for (const p of live.filter(x => cupMonth(x.day) === month || x.week === week)) {
+    const row = byPlayer.get(p.memberId) ?? { name: p.firstName, hubId: p.hubId, week: 0, month: 0, me: p.memberId === m.id, sample: false };
+    if (p.week === week) row.week += p.points;
+    if (cupMonth(p.day) === month) row.month += p.points;
+    if (p.hubId) row.hubId = p.hubId;
+    byPlayer.set(p.memberId, row);
+  }
+  const players = [...byPlayer.entries()].filter(([id]) => id === m.id || !hidden.has(id)).map(([, r]) => r);
+  if (sample) for (const s of samplePlayers(week)) players.push({ ...s, me: false, sample: true });
+  const board = (key: 'week' | 'month') => {
+    const ranked = players.filter(p => p[key] > 0).sort((a, b) => b[key] - a[key] || a.name.localeCompare(b.name));
+    const rows = ranked.map((p, i) => ({ rank: i + 1, name: p.me ? `${p.name} (you)` : p.name, hub: hubLabel(p.hubId), points: p[key], me: p.me, sample: p.sample }));
+    const meRow = rows.find(r => r.me);
+    return { top: rows.slice(0, 10), me: meRow && meRow.rank > 10 ? meRow : null, players: rows.length };
+  };
+
+  // Hub Cup: every hub's points this month, and its streak of days with someone playing.
+  const cupRows = new Map<string, { points: number; players: Set<string>; days: Set<string> }>();
+  for (const p of live) {
+    if (!p.hubId) continue;
+    const row = cupRows.get(p.hubId) ?? { points: 0, players: new Set<string>(), days: new Set<string>() };
+    row.days.add(p.day);
+    if (cupMonth(p.day) === month) {
+      row.points += p.points;
+      row.players.add(p.memberId);
+    }
+    cupRows.set(p.hubId, row);
+  }
+  if (sample) {
+    for (const s of samplePlayers(week)) {
+      const row = cupRows.get(s.hubId) ?? { points: 0, players: new Set<string>(), days: new Set<string>() };
+      row.points += s.month;
+      row.players.add(`sample-${s.name}`);
+      cupRows.set(s.hubId, row);
+    }
+  }
+  const cup = [...cupRows.entries()]
+    .map(([id, r]) => ({ id, name: hubLabel(id), points: r.points, players: r.players.size, streak: hubStreak(r.days, today), mine: m.hubs.includes(id) }))
+    .filter(r => r.points > 0 || r.mine)
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+  const myHubs = m.hubs
+    .filter(id => GROUPS.some(g => g.id === id))
+    .map(id => {
+      const r = cupRows.get(id);
+      return { id, name: hubLabel(id), streak: r ? hubStreak(r.days, today) : 0, playedToday: Boolean(r?.days.has(today)) };
+    });
+
+  const quiz = mine.find(p => p.game === 'quiz' && p.week === week);
+  const bingo = mine.filter(p => p.game === 'bingo' && p.week === week).sort((a, b) => b.at.localeCompare(a.at))[0];
+  return {
+    today,
+    week,
+    month,
+    hubs: myHubs,
+    me: {
+      week: sum(mine.filter(p => p.week === week)),
+      month: sum(mine.filter(p => cupMonth(p.day) === month)),
+      plays: mine.length,
+      mazeToday: mine.filter(p => p.game === 'maze' && p.day === today).length,
+      mazeScoredPerDay: MAZE_SCORED_PER_DAY,
+      quiz: quiz ? JSON.parse(quiz.detail) as { correct: number } : null,
+      bingoTicks: bingo ? (JSON.parse(bingo.detail) as { ticks: string[] }).ticks : [],
+      // v1.12: which daily games I have played today, with what I kept of the first go.
+      daily: Object.fromEntries(
+        DAILY_GAMES.map(g => {
+          const first = mine.filter(p => p.game === g && p.day === today).sort((a, b) => a.at.localeCompare(b.at))[0];
+          return [g, first ? { points: first.points, ...(JSON.parse(first.detail) as Record<string, number | boolean>) } : null];
+        })
+      ),
+      hideOnBoard: Boolean(m.hideOnBoard),
+    },
+    cup: cup.slice(0, 12),
+    board: { week: board('week'), month: board('month') },
+    sample,
+  };
+}
+
+async function savePlay(m: Stored<MemberProfileRec>, game: GameId, hubId: string | null, day: string, points: number, detail: unknown) {
+  await insert<GamePlayRec>('game_plays', {
+    id: crypto.randomUUID(),
+    memberId: m.id,
+    personId: m.personId,
+    firstName: m.firstName,
+    hubId,
+    game,
+    points,
+    day,
+    week: weekKey(day),
+    detail: JSON.stringify(detail).slice(0, 600),
+    demo: m.demo,
+    at: now(),
+  });
+  await usage('game', hubId);
+}
+
+const playSchema = z.object({
+  game: z.enum(['maze', 'quiz', 'bingo', ...DAILY_GAMES]),
+  hubId: z.string().max(60).nullable().optional(),
+  day: z.string().max(10).optional(),
+  seed: z.string().max(10).optional(),
+  seconds: z.number().min(0).max(3600).optional(),
+  answers: z.array(z.number().int().min(-1).max(3)).max(10).optional(),
+  ticks: z.array(z.string().max(30)).max(9).optional(),
+  // v1.12: the daily games. Orders, guesses and cards turned; the server rebuilds the day's game and scores them.
+  order: z.array(z.number().int().min(0).max(20)).max(12).optional(),
+  guess: z.number().int().min(-1).max(3).optional(),
+  clues: z.number().int().min(1).max(3).optional(),
+  flips: z.array(z.number().int().min(0).max(23)).max(240).optional(),
+});
+
+/** A live room, if the code is open: made in the last few hours. */
+async function openRoom(code: unknown): Promise<Stored<GameRoomRec> | null> {
+  if (!isRoomCode(code)) return null;
+  const since = new Date(Date.now() - ROOM_HOURS * 3600_000).toISOString();
+  return (await listAll<GameRoomRec>('game_rooms', 2)).filter(r => r.id === code && r.createdAt >= since).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+const roomQuestions = (r: GameRoomRec) => quizFor(`room|${r.seed}`, ROOM_QUESTIONS);
+
+/** The room as everyone in it sees it. Who answered what stays hidden until the reveal; scores come from answers. */
+async function roomView(r: Stored<GameRoomRec>, me: string) {
+  const [players, answers] = await Promise.all([listAll<RoomPlayerRec>('room_players', 2), listAll<RoomAnswerRec>('room_answers', 4)]);
+  const here = [...new Map(players.filter(p => p.code === r.id).map(p => [p.memberId, p])).values()];
+  const mine = new Map<string, RoomAnswerRec>();
+  for (const a of answers.filter(a => a.code === r.id).sort((a, b) => a.at.localeCompare(b.at))) {
+    const k = `${a.q}|${a.memberId}`;
+    if (!mine.has(k)) mine.set(k, a);
+  }
+  const qs = roomQuestions(r);
+  const elapsed = r.qStartedAt ? Date.now() - Date.parse(r.qStartedAt) : 0;
+  const status = r.status === 'question' && elapsed > ROOM_SECONDS * 1000 ? 'reveal' : r.status;
+  const scoreOf = (memberId: string) => {
+    let n = 0;
+    for (let q = 0; q < qs.length; q++) {
+      if (q > r.qIndex || (q === r.qIndex && status === 'question')) break;
+      const a = mine.get(`${q}|${memberId}`);
+      if (a) n += roomPoints(a.choice === qs[q].answer, a.ms);
+    }
+    return n;
+  };
+  const q = qs[r.qIndex];
+  const showQ = status === 'question' || status === 'reveal';
+  return {
+    code: r.id,
+    host: r.hostId === me,
+    hostName: r.hostName,
+    hub: r.hubId ? hubLabel(r.hubId) : null,
+    status,
+    qIndex: r.qIndex,
+    total: qs.length,
+    seconds: ROOM_SECONDS,
+    secondsLeft: status === 'question' ? Math.max(0, Math.ceil(ROOM_SECONDS - elapsed / 1000)) : 0,
+    question: showQ && q ? { q: q.q, options: q.options, answer: status === 'reveal' ? q.answer : null, note: status === 'reveal' ? q.note : null } : null,
+    myChoice: mine.get(`${r.qIndex}|${me}`)?.choice ?? null,
+    answered: here.filter(p => mine.has(`${r.qIndex}|${p.memberId}`)).length,
+    players: here
+      .map(p => ({ name: p.firstName, score: scoreOf(p.memberId), me: p.memberId === me }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)),
+    joined: here.some(p => p.memberId === me),
+    /** Not sent to phones: used to award Hub Cup points when the room ends. */
+    scores: here.map(p => ({ memberId: p.memberId, hubId: p.hubId, score: scoreOf(p.memberId) })),
+  };
+}
+
+const roomJson = ({ scores: _scores, ...rest }: Awaited<ReturnType<typeof roomView>>) => rest;
 
 // ---------- Routes ----------
 
@@ -1440,6 +1927,7 @@ async function newMemberProfile(
 
 /** Checks the member link from the body: { memberId, token }. */
 async function memberFrom(ctx: RouterContext): Promise<Stored<MemberProfileRec> | null> {
+  await syncTeam().catch(() => undefined);
   const body = (ctx.body ?? {}) as { memberId?: unknown; token?: unknown };
   if (typeof body.memberId !== 'string' || typeof body.token !== 'string' || body.memberId.length > 64) return null;
   const check = await verifyQrToken(await qrKey(), `member:${body.memberId}`, body.token);
@@ -1513,6 +2001,7 @@ const memberJson = (m: MemberProfileRec) => ({
   hubs: m.hubs,
   language: m.language,
   mapVisible: m.mapVisible,
+  hideOnBoard: Boolean(m.hideOnBoard),
   demo: m.demo,
 });
 
@@ -1520,6 +2009,7 @@ const memberPrefsSchema = z.object({
   language: z.enum(LANGUAGES.map(l => l.id) as [string, ...string[]]).optional(),
   mapVisible: z.boolean().optional(),
   area: z.string().max(60).optional(),
+  hideOnBoard: z.boolean().optional(),
 });
 
 const carexSchema = z.object({
@@ -1631,7 +2121,7 @@ async function analytics() {
   const second = w.people.filter(p => p.kind === 'visitor' && ['second_visit_completed', 'integrated'].includes(p.stage)).length;
   const integrated = w.people.filter(p => p.kind === 'visitor' && p.stage === 'integrated').length;
   const members = w.people.filter(p => p.kind === 'member');
-  const quiet = members.filter(p => p.attended && attendancePattern(p.attended).quiet).length;
+  const quiet = members.filter(p => p.attended && attendancePattern(p.attended, QUIET_AFTER).quiet).length;
   const hubCounts = GROUPS.map(g => ({
     id: g.id,
     name: g.name,
@@ -1680,7 +2170,7 @@ async function analytics() {
     areas: count([...visitors.map(v => v.area), ...members.map(m => m.area)], a => a),
     visiting: count(visitors, v => v.visiting),
     hubs: hubCounts,
-    teamLoad: VOLUNTEERS.map(v => ({ id: v.id, name: v.name, open: load[v.id] ?? 0 })),
+    teamLoad: activeVolunteers().map(v => ({ id: v.id, name: v.name, open: load[v.id] ?? 0 })),
   };
 }
 
@@ -1809,30 +2299,66 @@ export const handler = router({
       if (byVolunteer) {
         return json({ status: created ? 'created' : 'merged', visitorId: record.id }, created ? 201 : 200);
       }
-      const member = await newMemberProfile(data, record.id);
+      // One personal link per person: a returning visitor who fills in the card again keeps their existing one.
+      const mine = created ? null : (await listAll<MemberProfileRec>('member_profiles')).find(m => m.personId === record.id && !m.demo);
+      const member = mine ? { id: mine.id, token: await memberToken(mine.id) } : await newMemberProfile(data, record.id);
       return json({ status: 'received', firstName: data.firstName, member }, 201);
+    }),
+  ],
+
+  // A returning visitor on the same phone: scan this service's QR, tap once, and the visit is recorded.
+  'POST /api/connect/again': [
+    rateLimit('connect-again', 20),
+    tooLarge,
+    safe('connect-again', async ctx => {
+      const body = (ctx.body ?? {}) as { eventId?: unknown; qr?: unknown };
+      if (typeof body.eventId !== 'string' || typeof body.qr !== 'string' || body.eventId.length > 80) {
+        return json({ error: QR_MESSAGES.invalid, code: 'invalid' }, 403);
+      }
+      const check = await verifyQrToken(await qrKey(), body.eventId, body.qr);
+      if (check !== 'valid') return json({ error: QR_MESSAGES[check], code: check }, 403);
+      const unknown = json({ error: 'We could not find your card from this phone. Please fill in the card.', code: 'unknown' }, 404);
+      const m = await memberFrom(ctx);
+      if (!m?.personId) return unknown;
+      const event = await getEvent(body.eventId);
+      if (!event) return json({ error: 'That event was not found.' }, 404);
+      const p = (await listAll<VisitorRec>('visitors')).find(v => v.id === m.personId);
+      if (!p) return unknown;
+      const fresh = !p.visits.includes(event.id);
+      if (fresh) {
+        const updated = { ...p, visits: [...p.visits, event.id], lastSeenAt: now(), crmStatus: 'pending' as const };
+        await save('visitors', updated);
+        await log(p.id, `Came again: ${event.name} (checked in with one tap)`, null);
+        try {
+          await runCrmSync(updated);
+        } catch {
+          // The visit is saved; the desk shows the CRM state and offers a retry.
+        }
+      }
+      await eventAttendance(p.id, event.startsAt).catch(() => undefined);
+      return json({ status: fresh ? 'checked_in' : 'already', firstName: p.firstName });
     }),
   ],
 
   // ---------- Volunteers ----------
 
   'POST /api/admin/check': [
-    requireAdmin,
+    requireAdminRead,
     safe('check', async ctx => {
-      const pins = await listAll<StaffPinRec>('staff_pins');
+      const [pins, team] = await Promise.all([listAll<StaffPinRec>('staff_pins'), teamRoles()]);
       const me = VOLUNTEERS.find(v => v.id === actingVolunteer(ctx));
       return json({
         ok: true,
-        volunteers: VOLUNTEERS.map(v => ({ ...v, staffRole: staffRole(v), pinSet: pins.some(p => p.id === v.id) })),
-        me: me ? { id: me.id, name: me.name, role: staffRole(me) } : null,
+        volunteers: VOLUNTEERS.map(v => ({ ...v, staffRole: team.current[v.id], pinSet: pins.some(p => p.id === v.id) })),
+        me: me ? { id: me.id, name: me.name, role: team.current[me.id] } : null,
       });
     }),
   ],
 
-  'POST /api/admin/overview': [requireAdmin, safe('overview', async () => json(attention(await loadWorld())))],
+  'POST /api/admin/overview': [requireAdminRead, safe('overview', async () => json(attention(await loadWorld())))],
 
   'POST /api/admin/people': [
-    requireAdmin,
+    requireAdminRead,
     safe('people', async ctx => {
       const body = (ctx.body ?? {}) as { stage?: string; q?: string; filter?: string };
       const w = await loadWorld();
@@ -1860,7 +2386,7 @@ export const handler = router({
   ],
 
   'POST /api/admin/person/:id': [
-    requireAdmin,
+    requireAdminRead,
     safe('person', async ctx => {
       const w = await loadWorld();
       const p = w.people.find(x => x.id === ctx.params.id);
@@ -1882,6 +2408,13 @@ export const handler = router({
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(touchJson);
       const pastoralOk = seesPastoral(roleOf(ctx));
+      const memberships = await listAll<MembershipRec>('memberships', 8);
+      const myGroups = groupsOf(p.id, p.groupId, memberships);
+      const groupHistory = memberships
+        .filter(m => m.personId === p.id)
+        .flatMap(m => m.history.map(h => ({ groupId: m.groupId, groupName: groupName(m.groupId), joinedAt: h.joinedAt, leftAt: h.leftAt })))
+        .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+      const possible = v?.possibleMatchOf ? w.visitors.find(x => x.id === v.possibleMatchOf && !x.mergedInto) : undefined;
       const attendance = (await listAll<AttendanceRec>('attendance'))
         .filter(a => a.personId === p.id)
         .sort((a, b) => b.serviceDate.localeCompare(a.serviceDate))
@@ -1907,17 +2440,23 @@ export const handler = router({
           pastoralHidden: !pastoralOk && Boolean(v?.prayerRequest || v?.pastoralNote),
           optedOut: Boolean(p.optedOut),
           feedback: v?.feedback ?? null,
+          memberSince: v?.memberSince ?? null,
+          possibleMatch: possible ? { id: possible.id, name: [possible.firstName, possible.lastName].filter(Boolean).join(' ') } : null,
         },
+        groups: myGroups.map(id => ({ id, name: groupName(id) })),
+        groupHistory,
+        role: roleOf(ctx),
         touchpoints,
         attendance,
         openWindow: cycleFor(lagosToday()),
-        pattern: p.attended ? attendancePattern(p.attended) : null,
+        pattern: p.attended ? attendancePattern(p.attended, QUIET_AFTER) : null,
         suggestion: suggestion ? suggestionJson(suggestion) : null,
         whatsappUrl: whatsappUrl(p, suggestion),
         followups,
         activity,
         suggestedAssignee: suggestAssignee(p.area, openLoad(w.followups), care),
         defaultDue: addDays(lagosToday(), 2),
+        games: gameSummary((await listAll<GamePlayRec>('game_plays', 8)).filter(g => g.personId === p.id && !g.demo)),
       });
     }),
   ],
@@ -1940,7 +2479,7 @@ export const handler = router({
               {
                 firstName: p.firstName,
                 groupName: groupName(p.groupId) || null,
-                missed: p.attended ? attendancePattern(p.attended).missed : 0,
+                missed: p.attended ? attendancePattern(p.attended, QUIET_AFTER).missed : 0,
               },
               CHURCH,
               aiCall
@@ -2129,7 +2668,7 @@ export const handler = router({
   // ---------- Rotational follow-up (Update 001) ----------
 
   'POST /api/admin/rotation': [
-    requireAdmin,
+    requireAdminRead,
     safe('rotation', async ctx => {
       const asked = (ctx.body as { cycle?: string } | null)?.cycle;
       const offset = Math.max(0, Math.min(5000, Number((ctx.body as { offset?: unknown } | null)?.offset) || 0));
@@ -2144,7 +2683,7 @@ export const handler = router({
         people: queue.slice(offset, offset + 60),
         total: queue.length,
         offset,
-        target: TOUCH_TARGET,
+        target: w.settings.touchTarget,
         cycleId: cycleId(cycle, weekKey(today)),
       });
     }),
@@ -2255,11 +2794,11 @@ export const handler = router({
           throw e;
         }
         const label = CYCLES.find(c => c.id === cycleWindow)!.label;
-        await log(p.id, `${label} touchpoint ${Math.min(number, TOUCH_TARGET)}/${TOUCH_TARGET}: ${d.channel.replace('_', ' ')}, ${d.outcome.replace(/_/g, ' ')}`, by);
+        await log(p.id, `${label} touchpoint ${Math.min(number, w.settings.touchTarget)}/${w.settings.touchTarget}: ${d.channel.replace('_', ' ')}, ${d.outcome.replace(/_/g, ' ')}`, by);
         // Outreach only: "confirmed attending" is a promise, so the journey moves on a check-in, not here.
         const stage = nextStage(p.stage, cycleWindow, number, d.outcome);
         if (stage !== p.stage) await setStage(w, p, stage, undefined, by);
-        return json({ touchpoint: touchJson(rec), stage, outreachComplete: number >= TOUCH_TARGET }, 201);
+        return json({ touchpoint: touchJson(rec), stage, outreachComplete: number >= w.settings.touchTarget }, 201);
       }
       return json({ error: 'Several people logged at once. Please try again.' }, 409);
     }),
@@ -2389,11 +2928,11 @@ export const handler = router({
   // First use sets the person's PIN; after that it checks it. Five wrong PINs lock that person for 15 minutes.
   'POST /api/admin/staff/signin': [
     rateLimit('staff-signin', 10),
-    requireAdmin,
+    requireAdminRead,
     tooLarge,
     safe('staff-signin', async ctx => {
       const body = (ctx.body ?? {}) as { who?: unknown; pin?: unknown };
-      const v = VOLUNTEERS.find(x => x.id === body.who);
+      const v = VOLUNTEERS.find(x => x.id === body.who && !x.left);
       if (!v) return json({ error: 'Choose who you are.' }, 400);
       const pin = typeof body.pin === 'string' ? body.pin : '';
       if (!PIN_RULE.test(pin)) return json({ error: 'Your PIN is 4 to 6 digits.' }, 400);
@@ -2418,7 +2957,8 @@ export const handler = router({
         }
       }
       const token = await signStaff((await readSecret('ADMIN_TOKEN'))!, v.id);
-      return json({ token, staff: { id: v.id, name: v.name, role: staffRole(v) }, created });
+      const role = (await teamRoles()).current[v.id];
+      return json({ token, staff: { id: v.id, name: v.name, role }, created });
     }),
   ],
 
@@ -2437,7 +2977,7 @@ export const handler = router({
 
   // ---------- AI provider (v1.2) ----------
 
-  'POST /api/admin/ai/status': [requireAdmin, safe('ai-status', async () => json(await aiStatus()))],
+  'POST /api/admin/ai/status': [requireAdminRead, safe('ai-status', async () => json(await aiStatus()))],
 
   'POST /api/admin/ai/test': [
     requireAdmin,
@@ -2450,7 +2990,7 @@ export const handler = router({
   // ---------- Broadcasts (v1.2) ----------
 
   'POST /api/admin/broadcasts/list': [
-    requireAdmin,
+    requireAdminRead,
     safe('broadcasts', async () => {
       const all = (await listAll<BroadcastRec>('broadcasts')).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50);
       return json({ broadcasts: await Promise.all(all.map(broadcastJson)), quietHours: inQuietHours(), hubs: GROUPS.map(g => ({ id: g.id, name: g.name })) });
@@ -2582,7 +3122,13 @@ export const handler = router({
 
   // What a push notification says. Pushes carry no data, so the phone asks here; nothing personal is returned.
   'GET /api/push/latest': [
-    safe('push-latest', async () => {
+    safe('push-latest', async ctx => {
+      // v1.6: a team member's phone gets the desk reminder: a count, never a name.
+      // The phone sends only a hash of its push address, the same hash kept as the subscription's id.
+      const e = ctx.query?.e;
+      if (typeof e === 'string' && /^[0-9a-f]{32}$/.test(e) && (await listAll<StaffPushRec>('staff_push', 2)).some(r => r.id === e)) {
+        return json(await deskReminder());
+      }
       const since = new Date(Date.now() - 3 * 3600_000).toISOString();
       const last = (await listAll<BroadcastRec>('broadcasts'))
         .filter(b => b.status === 'sent' && (b.sentAt ?? '') > since)
@@ -2598,7 +3144,7 @@ export const handler = router({
   // ---------- Records (v1.4): duplicates, editing, export, deletion, children ----------
 
   'POST /api/admin/duplicates': [
-    requireAdmin,
+    requireAdminRead,
     safe('duplicates', async () => {
       const w = await loadWorld();
       const active = w.visitors.filter(v => !v.mergedInto);
@@ -2712,6 +3258,7 @@ export const handler = router({
         children: await gone<ChildRec>('children', r => r.guardianId === id),
         optouts: await gone<{ id: string; personId: string }>('optouts', r => r.personId === id),
         pushSubs: await gone<PushSubRec>('push_subs', r => profiles.includes(r.memberId)),
+        gamePlays: await gone<GamePlayRec>('game_plays', r => profiles.includes(r.memberId) || r.personId === id),
         memberProfiles: await gone<MemberProfileRec>('member_profiles', r => r.personId === id),
         visitor: await gone<VisitorRec>('visitors', r => r.id === id || r.mergedInto === id),
       };
@@ -2738,6 +3285,146 @@ export const handler = router({
         last_seen: p.lastSeenAt.slice(0, 10),
       }));
       return json({ filename: `twb-people-${lagosToday()}.csv`, csv: toCsv(rows) });
+    }),
+  ],
+
+  // v1.10: the follow-up team brings in its existing list (CSV, Excel, Word or PDF, read in the browser).
+  // Every row goes through the same checks as the welcome card; someone already on the desk is matched and left as they
+  // are, not added twice. Notes and prayer columns are never sent. No AI runs on imported rows.
+  'POST /api/admin/people/import': [
+    requireAdmin,
+    tooLarge,
+    safe('people-import', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can import people.' }, 403);
+      const body = (ctx.body ?? {}) as { rows?: unknown; fileName?: unknown; stage?: unknown; canContact?: unknown; last?: unknown; totals?: unknown };
+      const rows = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]).slice(0, 25) : [];
+      if (!rows.length) return json({ error: 'There are no rows to import.' }, 400);
+      const fileName = String(body.fileName ?? 'a file').replace(/[^\w .()-]/g, '').slice(0, 60) || 'a file';
+      const defaultStage = matchStage(String(body.stage ?? '')) ?? 'welcomed';
+      const defaultContact = body.canContact === true;
+      const today = lagosToday();
+      const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
+      const results: { row: number; status: 'added' | 'matched' | 'skipped'; reason?: string; name?: string }[] = [];
+      const known = (await listAll<VisitorRec>('visitors')).filter(v => !v.mergedInto);
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i] ?? {};
+        const gender = text(r.gender, 10);
+        const group = matchGroup(String(r.group ?? ''));
+        const contact = typeof r.canContact === 'boolean' ? r.canContact : defaultContact;
+        const card = connectSchema.safeParse({
+          eventId: 'import',
+          source: 'volunteer_scan',
+          firstName: text(r.firstName, 60) ?? '',
+          lastName: text(r.lastName, 60),
+          phone: text(r.phone, 30),
+          email: text(r.email, 120),
+          area: text(r.area, 60),
+          gender: GENDERS.includes(gender as (typeof GENDERS)[number]) ? gender : undefined,
+          lifeStage: text(r.lifeStage, 60),
+          interests: group ? [group] : [],
+          consents: { store: true, contact },
+        });
+        if (!card.success) {
+          results.push({ row: Number(r.row) || i + 1, status: 'skipped', reason: card.error.issues[0]?.message ?? 'Check this row.' });
+          continue;
+        }
+        // Someone already on the desk is left exactly as they are: an import is not a visit, and never changes consent.
+        if (matchVisitor(card.data, known).kind === 'same') {
+          results.push({ row: Number(r.row) || i + 1, status: 'matched', name: card.data.firstName });
+          continue;
+        }
+        const raw = parseDate(String(r.firstVisit ?? ''));
+        const day = raw && raw <= today ? raw : today;
+        const event: EventRec = { id: `import-${day}`, name: `Imported from ${fileName}`, startsAt: `${day}T09:00:00.000Z`, qrExpiresAt: `${day}T09:00:00.000Z`, createdAt: now() };
+        const { record, created } = await saveVisitor(card.data, event, 'import', 'import');
+        known.push(record);
+        if (created && record.key) {
+          const stage = matchStage(String(r.stage ?? '')) ?? defaultStage;
+          const at = `${day}T09:00:00.000Z`;
+          await save('visitors', { ...record, stage, groupId: stage === 'integrated' ? group : null, createdAt: at, lastSeenAt: at });
+          if (stage !== 'welcomed') await log(record.id, `Journey stage from the import: ${stageLabel(stage)}`, by);
+        }
+        results.push({ row: Number(r.row) || i + 1, status: created ? 'added' : 'matched', name: card.data.firstName });
+      }
+      if (body.last === true) {
+        // The browser sends the totals of the earlier batches; this batch is counted here.
+        const t = (body.totals ?? {}) as { added?: unknown; matched?: unknown; skipped?: unknown };
+        const n = (v: unknown, s: string) => Math.max(0, Math.min(100000, Number(v) || 0)) + results.filter(x => x.status === s).length;
+        await log('import', `Imported people from ${fileName}: ${n(t.added, 'added')} added, ${n(t.matched, 'matched')} already on the desk, ${n(t.skipped, 'skipped')} skipped`, by);
+      }
+      return json({ results });
+    }),
+  ],
+
+  // v1.10: tables for the desk's exports (CSV, Excel, Word, PDF). Never phone numbers, emails, notes or prayer requests.
+  'POST /api/admin/data/export': [
+    requireAdmin,
+    safe('data-export', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can export.' }, 403);
+      const dataset = (ctx.body as { dataset?: unknown } | null)?.dataset;
+      const w = await loadWorld();
+      const date = lagosToday();
+      if (dataset === 'followups') {
+        const names = new Map(w.people.map(p => [p.id, p.firstName]));
+        const rows = [...w.followups]
+          .sort((a, b) => (a.status === b.status ? a.dueAt.localeCompare(b.dueAt) : a.status === 'open' ? -1 : 1))
+          .map(f => ({
+            person: names.get(f.personId) ?? f.personName.split(' ')[0],
+            kind: KIND_LABEL[f.kind],
+            assignee: volunteerName(f.assignee),
+            due: f.dueAt,
+            status: f.status === 'open' ? 'Open' : 'Done',
+            outcome: f.outcome ? { reached: 'Reached', no_answer: 'No answer', not_needed: 'Not needed' }[f.outcome] : '',
+            done: f.doneAt ? f.doneAt.slice(0, 10) : '',
+          }));
+        await log('export', `Exported the follow-up list (${rows.length} rows)`, by);
+        return json({
+          title: 'TWB follow-ups',
+          fileBase: `twb-follow-ups-${date}`,
+          note: `The WaterBrook Church, Ikoyi. Exported ${date}. First names only; no phone numbers, notes or prayer requests.`,
+          columns: [
+            { key: 'person', label: 'Person' },
+            { key: 'kind', label: 'Follow-up' },
+            { key: 'assignee', label: 'Assigned to' },
+            { key: 'due', label: 'Due' },
+            { key: 'status', label: 'Status' },
+            { key: 'outcome', label: 'Outcome' },
+            { key: 'done', label: 'Done on' },
+          ],
+          rows,
+        });
+      }
+      const rows = w.people.map(p => ({
+        name: p.firstName,
+        area: p.area ?? '',
+        kind: p.kind === 'visitor' ? 'First-timer' : 'Member',
+        stage: stageLabel(p.stage),
+        group: p.groupId ? groupName(p.groupId) : '',
+        contact: p.consentContact && !p.optedOut ? 'Yes' : 'No',
+        first: p.createdAt.slice(0, 10),
+        last: p.lastSeenAt.slice(0, 10),
+      }));
+      await log('export', `Exported the people list (${rows.length} rows)`, by);
+      return json({
+        title: 'TWB people',
+        fileBase: `twb-people-${date}`,
+        note: `The WaterBrook Church, Ikoyi. Exported ${date}. First names only; no phone numbers, emails, notes or prayer requests.`,
+        columns: [
+          { key: 'name', label: 'First name' },
+          { key: 'area', label: 'Area' },
+          { key: 'kind', label: 'Type' },
+          { key: 'stage', label: 'Journey stage' },
+          { key: 'group', label: 'Group' },
+          { key: 'contact', label: 'Can contact' },
+          { key: 'first', label: 'First seen' },
+          { key: 'last', label: 'Last seen' },
+        ],
+        rows,
+      });
     }),
   ],
 
@@ -2784,7 +3471,7 @@ export const handler = router({
   // ---------- Retention (v1.4) ----------
 
   'POST /api/admin/retention': [
-    requireAdmin,
+    requireAdminRead,
     safe('retention', async () => {
       const [visitors, attendance] = await Promise.all([listAll<VisitorRec>('visitors'), listAll<AttendanceRec>('attendance')]);
       const people = visitors
@@ -2798,14 +3485,15 @@ export const handler = router({
 
   // Aggregates only: counts, rates and staff names. No first-timer names, numbers or notes leave this route.
   'POST /api/admin/crm-metrics': [
-    requireAdmin,
+    requireAdminRead,
     safe('crm-metrics', async ctx => {
       const asked = String((ctx.body as { range?: unknown } | null)?.range ?? '90d');
       const range: RangeKey = asked in RANGES ? (asked as RangeKey) : '90d';
-      const [visitors, touches, attendance] = await Promise.all([
+      const [visitors, touches, attendance, settings] = await Promise.all([
         listAll<VisitorRec>('visitors'),
         listAll<TouchpointRec>('touchpoints'),
         listAll<AttendanceRec>('attendance'),
+        deskSettings(),
       ]);
       return json(
         crmMetrics({
@@ -2818,6 +3506,7 @@ export const handler = router({
           today: lagosToday(),
           nowMs: Date.now(),
           range,
+          target: settings.touchTarget,
         })
       );
     }),
@@ -2825,7 +3514,7 @@ export const handler = router({
 
   // Who did what and when, across every record. Lead and pastor only. Log lines never hold note text.
   'POST /api/admin/audit': [
-    requireAdmin,
+    requireAdminRead,
     safe('audit', async ctx => {
       if (!actingVolunteer(ctx)) return json({ error: 'Sign in with your PIN first.' }, 401);
       if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can read the audit trail.' }, 403);
@@ -2833,7 +3522,373 @@ export const handler = router({
       const [rows, visitors] = await Promise.all([listAll<ActivityRec>('activity', 8), listAll<VisitorRec>('visitors')]);
       const names = new Map(visitors.map(v => [v.id, v.firstName]));
       for (const m of simulatedMembers()) names.set(m.id, m.firstName);
+      names.set('desk-settings', 'Desk settings');
+      for (const v of VOLUNTEERS) names.set(`team-${v.id}`, `Team: ${v.name}`);
+      for (const g of GROUPS) names.set(`group-${g.id}`, `Group: ${g.name}`);
       return json({ rows: auditView(rows, names, volunteerName, 300, query), total: rows.length });
+    }),
+  ],
+
+  // ---------- v1.6: team roles, desk settings, groups as records, membership, retention review ----------
+
+  'POST /api/admin/team': [
+    requireAdminRead,
+    safe('team', async () => {
+      const [{ rows, current }, pins, subs] = await Promise.all([teamRoles(), listAll<StaffPinRec>('staff_pins'), listAll<StaffPushRec>('staff_push', 2)]);
+      return json({
+        roles: TEAM_ROLES,
+        groups: GROUPS.map(g => ({ id: g.id, name: g.name })),
+        team: VOLUNTEERS.map(v => {
+          const row = rows.find(r => r.id === v.id);
+          return {
+            id: v.id,
+            name: v.name,
+            title: v.role,
+            area: v.area,
+            added: Boolean(v.added),
+            left: Boolean(v.left),
+            defaultRole: staffRole(v),
+            role: current[v.id] ?? effectiveRole(staffRole(v), row),
+            groups: row?.groups ?? [],
+            changedBy: row ? volunteerName(row.updatedBy) : null,
+            changedAt: row?.updatedAt ?? null,
+            pinSet: pins.some(p => p.id === v.id),
+            reminders: subs.some(s => s.volunteerId === v.id),
+          };
+        }),
+      });
+    }),
+  ],
+
+  'POST /api/admin/team/role': [
+    requireAdmin,
+    tooLarge,
+    safe('team-role', async ctx => {
+      const body = (ctx.body ?? {}) as { who?: unknown; role?: unknown; groups?: unknown };
+      if (typeof body.who !== 'string' || !isRole(body.role)) return json({ error: 'Choose a team member and a role.' }, 400);
+      const { rows, current } = await teamRoles();
+      const by = actingVolunteer(ctx);
+      const error = roleChangeError({ actor: by, actorRole: roleOf(ctx), target: body.who, next: body.role, current });
+      if (error) return json({ error }, by ? 403 : 401);
+      const groups = body.role === 'group_leader' && Array.isArray(body.groups) ? body.groups.filter((g): g is string => typeof g === 'string' && GROUPS.some(x => x.id === g)).slice(0, 12) : [];
+      if (body.role === 'group_leader' && !groups.length) return json({ error: 'Choose at least one group for a group leader.' }, 400);
+      const record = { id: body.who, role: body.role, groups, updatedBy: by!, updatedAt: now() };
+      const existing = rows.find(r => r.id === body.who);
+      if (existing) await save('team_roles', { ...record, key: existing.key });
+      else await insert<RoleRow>('team_roles', record);
+      const label = TEAM_ROLES.find(r => r.id === body.role)!.label;
+      await log(`team-${body.who}`, `${volunteerName(body.who)} is now ${label}${groups.length ? ` for ${groups.map(groupName).join(', ')}` : ''}`, by);
+      return json({ ok: true });
+    }),
+  ],
+
+  // v1.9: the lead adds a new team member. They choose their own PIN the first time they sign in at the desk.
+  'POST /api/admin/team/add': [
+    requireAdmin,
+    tooLarge,
+    safe('team-add', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (roleOf(ctx) !== 'lead') return json({ error: 'Only the lead can add team members.' }, 403);
+      const parsed = teamAddSchema.safeParse(ctx.body);
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the details.' }, 400);
+      const d = parsed.data;
+      await syncTeam(true);
+      if (activeVolunteers().some(v => v.name.toLowerCase() === d.name.toLowerCase())) return json({ error: `${d.name} is already on the team.` }, 409);
+      if (activeVolunteers().length >= 60) return json({ error: 'The desk holds up to 60 team members.' }, 400);
+      const groups = d.role === 'group_leader' ? d.groups.filter(g => GROUPS.some(x => x.id === g)).slice(0, 12) : [];
+      if (d.role === 'group_leader' && !groups.length) return json({ error: 'Choose at least one group for a group leader.' }, 400);
+      const id = newVolunteerId(d.name, VOLUNTEERS.map(v => v.id));
+      const label = TEAM_ROLES.find(r => r.id === d.role)!.label;
+      await insert<TeamMemberRec>('team_members', {
+        id,
+        name: d.name,
+        title: d.title || label,
+        area: d.area,
+        pastoral: d.role === 'pastor',
+        builtIn: false,
+        left: false,
+        addedBy: by,
+        addedAt: now(),
+      });
+      await insert<RoleRow>('team_roles', { id, role: d.role, groups, updatedBy: by, updatedAt: now() });
+      await syncTeam(true);
+      await log(`team-${id}`, `${d.name} joined the team as ${label}${groups.length ? ` for ${groups.map(groupName).join(', ')}` : ''}`, by);
+      return json({ ok: true, id });
+    }),
+  ],
+
+  // v1.9: someone leaves the team (or comes back). Their name stays on past work; their open follow-ups move on.
+  'POST /api/admin/team/leave': [
+    requireAdmin,
+    tooLarge,
+    safe('team-leave', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (roleOf(ctx) !== 'lead') return json({ error: 'Only the lead can change who is on the team.' }, 403);
+      const body = (ctx.body ?? {}) as { who?: unknown; back?: unknown };
+      const v = VOLUNTEERS.find(x => x.id === body.who);
+      if (!v) return json({ error: 'That team member was not found.' }, 404);
+      if (v.id === by) return json({ error: 'Ask another lead to take you off the team.' }, 403);
+      const back = body.back === true;
+      const { current } = await teamRoles();
+      if (!back) {
+        const leads = Object.entries(current).filter(([id, r]) => r === 'lead' && id !== v.id).length;
+        if (!leads) return json({ error: 'The desk needs at least one lead.' }, 400);
+        if (v.pastoral && !activeVolunteers().some(x => x.pastoral && x.id !== v.id)) {
+          return json({ error: 'Add another pastor first: pastoral follow-ups need someone to go to.' }, 400);
+        }
+      }
+      const rows = await listAll<TeamMemberRec>('team_members', 1);
+      const row = rows.find(r => r.id === v.id);
+      const change = { left: !back, leftBy: back ? null : by, leftAt: back ? null : now() };
+      if (row) await save('team_members', { ...row, ...change });
+      else await insert<TeamMemberRec>('team_members', { id: v.id, name: v.name, title: v.role, area: v.area, pastoral: Boolean(v.pastoral), builtIn: true, addedBy: by, addedAt: now(), ...change });
+      await syncTeam(true);
+      let moved = 0;
+      if (!back) {
+        const followups = await listAll<FollowupRec>('followups');
+        const load = openLoad(followups);
+        for (const f of followups.filter(x => x.status === 'open' && x.assignee === v.id)) {
+          const to = suggestAssignee(null, load, f.kind === 'pastoral');
+          load[to] = (load[to] ?? 0) + 1;
+          await save('followups', { ...f, assignee: to });
+          await log(f.personId, `${KIND_LABEL[f.kind]} moved from ${v.name} to ${volunteerName(to)} (left the team)`, by);
+          moved++;
+        }
+        const pins = (await listAll<StaffPinRec>('staff_pins')).filter(p => p.id === v.id).map(p => p.key);
+        if (pins.length) await db.delete('staff_pins', pins);
+      }
+      await log(`team-${v.id}`, back ? `${v.name} is back on the team` : `${v.name} left the team${moved ? `; ${moved} open follow-up${moved === 1 ? '' : 's'} moved on` : ''}`, by);
+      return json({ ok: true, moved });
+    }),
+  ],
+
+  'POST /api/admin/settings': [requireAdminRead, safe('settings', async () => json({ settings: await deskSettings(), rules: DESK_SETTING_RULES }))],
+
+  'POST /api/admin/settings/save': [
+    requireAdmin,
+    tooLarge,
+    safe('settings-save', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (roleOf(ctx) !== 'lead') return json({ error: 'Only the lead can change desk settings.' }, 403);
+      const change = settingsChange((ctx.body as { settings?: unknown } | null)?.settings);
+      if ('error' in change) return json({ error: change.error }, 400);
+      const rows = await listAll<DeskConfigRec>('desk_config', 1);
+      const existing = rows.find(r => r.id === 'desk');
+      const values = { ...(existing?.values ?? {}), ...change.value };
+      const record: DeskConfigRec = { id: 'desk', values, updatedBy: by, updatedAt: now() };
+      if (existing) await save('desk_config', { ...record, key: existing.key });
+      else await insert('desk_config', record);
+      await log('desk-settings', `Changed desk settings: ${Object.entries(change.value).map(([k, v]) => `${k} ${v}`).join(', ')}`, by);
+      return json({ settings: await deskSettings() });
+    }),
+  ],
+
+  // One group: its settings, roster (names, stage and sessions attended) and past sessions.
+  'POST /api/admin/groups/:id': [
+    requireAdminRead,
+    safe('group', async ctx => {
+      const g = GROUPS.find(x => x.id === ctx.params.id);
+      if (!g) return json({ error: 'That group was not found.' }, 404);
+      const [w, memberships, sessions, settings] = await Promise.all([
+        loadWorld(),
+        listAll<MembershipRec>('memberships', 8),
+        listAll<GroupSessionRec>('group_sessions', 4),
+        listAll<GroupSettingRec>('group_settings', 1),
+      ]);
+      const roster = rosterOf(g.id, memberships, w.people);
+      const mine = sessions.filter(s => s.groupId === g.id).sort((a, b) => b.date.localeCompare(a.date));
+      const stats = sessionStats(mine, roster);
+      const setting = settings.find(s => s.id === g.id);
+      const byId = new Map(w.people.map(p => [p.id, p]));
+      const role = roleOf(ctx);
+      return json({
+        group: groupJson(g, setting, roster.length),
+        canEdit: canManage(role),
+        canTakeAttendance: leadsGroup(role, g.id, ledGroups.get(ctx) ?? []) || setting?.leaderId === actingVolunteer(ctx),
+        stats: { sessions: stats.sessions, lastDate: stats.lastDate, averagePresent: stats.averagePresent, rate: stats.rate },
+        roster: roster
+          .map(id => byId.get(id))
+          .filter((p): p is Person => Boolean(p))
+          .map(p => ({ id: p.id, name: [p.firstName, p.lastName].filter(Boolean).join(' '), stage: p.stage, area: p.area, simulated: p.simulated, attended: stats.perMember[p.id] ?? 0 }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        sessions: mine.slice(0, 20).map(s => ({ id: s.id, date: s.date, present: s.present.length, by: volunteerName(s.by) })),
+        team: activeVolunteers().map(v => ({ id: v.id, name: v.name })),
+      });
+    }),
+  ],
+
+  'POST /api/admin/groups/:id/settings': [
+    requireAdmin,
+    tooLarge,
+    safe('group-settings', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can change a group.' }, 403);
+      const g = GROUPS.find(x => x.id === ctx.params.id);
+      if (!g) return json({ error: 'That group was not found.' }, 404);
+      const parsed = groupSettingSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the group details.' }, 400);
+      const d = parsed.data;
+      if (d.leaderId && !activeVolunteers().some(v => v.id === d.leaderId)) return json({ error: 'Choose a leader from the team.' }, 400);
+      const rows = await listAll<GroupSettingRec>('group_settings', 1);
+      const existing = rows.find(r => r.id === g.id);
+      const record: GroupSettingRec = { id: g.id, leaderId: d.leaderId ?? null, meets: d.meets || null, capacity: d.capacity ?? null, open: d.open, updatedBy: by, updatedAt: now() };
+      if (existing) await save('group_settings', { ...record, key: existing.key });
+      else await insert('group_settings', record);
+      await log(`group-${g.id}`, `Updated ${g.name}: leader ${d.leaderId ? volunteerName(d.leaderId) : 'none'}, capacity ${d.capacity ?? 'open'}, ${d.open ? 'taking members' : 'closed to new members'}`, by);
+      return json({ ok: true });
+    }),
+  ],
+
+  // A group session and who was there. Being present at a group is the evidence that moves someone to Integrated.
+  'POST /api/admin/groups/:id/session': [
+    requireAdmin,
+    tooLarge,
+    safe('group-session', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const g = GROUPS.find(x => x.id === ctx.params.id);
+      if (!g) return json({ error: 'That group was not found.' }, 404);
+      const setting = (await listAll<GroupSettingRec>('group_settings', 1)).find(s => s.id === g.id);
+      if (!leadsGroup(roleOf(ctx), g.id, ledGroups.get(ctx) ?? []) && setting?.leaderId !== by) {
+        return json({ error: 'Only this group’s leader, the lead or the pastor can take its attendance.' }, 403);
+      }
+      const parsed = sessionSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: parsed.error.issues[0]?.message ?? 'Check the session.' }, 400);
+      const { date, present } = parsed.data;
+      if (date > lagosToday()) return json({ error: 'A session cannot be in the future.' }, 400);
+      const [w, memberships] = await Promise.all([loadWorld(), listAll<MembershipRec>('memberships', 8)]);
+      const roster = new Set(rosterOf(g.id, memberships, w.people));
+      const unknown = present.filter(id => !roster.has(id));
+      if (unknown.length) return json({ error: 'Some of those people are not in this group. Add them to the group first.' }, 400);
+      const id = await recordKey('gs', `${g.id}|${date}`);
+      const at = now();
+      const [added] = await db.tx.add('group_sessions', [{ id, groupId: g.id, date, present, by, createdAt: at, updatedAt: at }]);
+      if (!added) await db.tx.update('group_sessions', [{ id, record: { present, by, updatedAt: at } }], { patch: true });
+      let integrated = 0;
+      for (const pid of present) {
+        const p = w.people.find(x => x.id === pid);
+        if (!p) continue;
+        if (p.stage !== 'integrated') {
+          await setStage(w, p, 'integrated', p.groupId ?? g.id, by);
+          integrated++;
+        }
+        await log(pid, `Came to ${g.name} on ${date}`, by);
+      }
+      await log(`group-${g.id}`, `${added ? 'Took' : 'Corrected'} attendance for ${g.name} on ${date}: ${present.length} present`, by);
+      return json({ ok: true, corrected: !added, present: present.length, integrated });
+    }),
+  ],
+
+  // Join, leave or move between groups. A person can be in several groups; each spell is kept as history.
+  'POST /api/admin/person/:id/groups': [
+    requireAdmin,
+    tooLarge,
+    safe('person-groups', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const parsed = membershipSchema.safeParse(withoutAccess(ctx.body));
+      if (!parsed.success) return json({ error: 'Choose what to change.' }, 400);
+      const change = parsed.data as MembershipOp;
+      const [w, memberships, settings] = await Promise.all([loadWorld(), listAll<MembershipRec>('memberships', 8), listAll<GroupSettingRec>('group_settings', 1)]);
+      const p = w.people.find(x => x.id === ctx.params.id);
+      if (!p) return json({ error: 'That person was not found.' }, 404);
+      const personGroups = groupsOf(p.id, p.groupId, memberships);
+      const error = membershipError(change, {
+        personGroups,
+        rosterSize: gid => rosterOf(gid, memberships, w.people).length,
+        setting: gid => settings.find(s => s.id === gid),
+        known: gid => GROUPS.some(g => g.id === gid),
+      });
+      if (error) return json({ error }, 409);
+      const at = now();
+      const write = async (groupId: string, op: 'join' | 'leave') => {
+        const id = await recordKey('mem', `${p.id}|${groupId}`);
+        const row = memberships.find(m => m.id === id);
+        const next = applyMembership(row, { id, personId: p.id, groupId }, op, by, at);
+        if (row) await save('memberships', { ...next, key: (row as Stored<MembershipRec>).key });
+        else await insert('memberships', next);
+      };
+      if (change.op === 'join') await write(change.groupId, 'join');
+      if (change.op === 'leave') await write(change.groupId, 'leave');
+      if (change.op === 'transfer') {
+        await write(change.from, 'leave');
+        await write(change.to, 'join');
+      }
+      // Keep the older single "group" field pointing at a group they are still in.
+      const after = groupsOf(p.id, null, (await listAll<MembershipRec>('memberships', 8)));
+      const primary = p.groupId && after.includes(p.groupId) ? p.groupId : (after[0] ?? null);
+      if (primary !== p.groupId) await setStage(w, p, p.stage, primary, by);
+      const text =
+        change.op === 'join' ? `Joined ${groupName(change.groupId)}` : change.op === 'leave' ? `Left ${groupName(change.groupId)}` : `Moved from ${groupName(change.from)} to ${groupName(change.to)}`;
+      await log(p.id, text, by);
+      return json({ ok: true, groups: after });
+    }),
+  ],
+
+  // Visitor to member: the lead or the pastor records it. The same record keeps every visit, call and stage.
+  'POST /api/admin/person/:id/membership': [
+    requireAdmin,
+    safe('membership', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can record membership.' }, 403);
+      const body = (ctx.body ?? {}) as { member?: unknown; since?: unknown };
+      const v = (await listAll<VisitorRec>('visitors')).find(x => x.id === ctx.params.id && !x.mergedInto);
+      if (!v) return json({ error: 'Only a visitor record can be made a member here.' }, 404);
+      if (body.member === false) {
+        await save('visitors', { ...v, memberSince: null });
+        await log(v.id, 'Membership record removed', by);
+        return json({ memberSince: null });
+      }
+      const since = typeof body.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.since) ? body.since : lagosToday();
+      if (since > lagosToday() || since < v.createdAt.slice(0, 10)) return json({ error: 'Choose a date between their first visit and today.' }, 400);
+      await save('visitors', { ...v, memberSince: since });
+      await log(v.id, `Became a member of the church on ${since}`, by);
+      return json({ memberSince: since });
+    }),
+  ],
+
+  // Records with no visit or contact for the set number of months and no membership, for the lead to review.
+  // Nothing is deleted automatically: deletion stays a person's decision on the person's page.
+  'POST /api/admin/retention/review': [
+    requireAdminRead,
+    safe('retention-review', async ctx => {
+      if (!canManage(roleOf(ctx))) return json({ error: 'Only the lead or the pastor can review old records.' }, 403);
+      const [visitors, touches, settings] = await Promise.all([listAll<VisitorRec>('visitors'), listAll<TouchpointRec>('touchpoints'), deskSettings()]);
+      const lastTouch = new Map<string, string>();
+      for (const t of touches) if ((lastTouch.get(t.personId) ?? '') < t.createdAt) lastTouch.set(t.personId, t.createdAt);
+      const cutoff = new Date(Date.now() - settings.retentionMonths * 30.44 * 86400_000).toISOString();
+      const rows = visitors
+        .filter(v => !v.mergedInto && v.source !== 'sample' && !v.memberSince)
+        .map(v => ({ v, last: [v.lastSeenAt, lastTouch.get(v.id) ?? ''].sort().at(-1)! }))
+        .filter(r => r.last < cutoff)
+        .sort((a, b) => a.last.localeCompare(b.last))
+        .slice(0, 200)
+        .map(r => ({ id: r.v.id, name: [r.v.firstName, r.v.lastName].filter(Boolean).join(' '), firstVisit: r.v.createdAt.slice(0, 10), lastContact: r.last.slice(0, 10) }));
+      return json({ months: settings.retentionMonths, rows });
+    }),
+  ],
+
+  // Desk reminders on a team member's own phone: they say how many people wait in the rotation, never who.
+  'POST /api/admin/staff/push': [
+    requireAdmin,
+    tooLarge,
+    safe('staff-push', async ctx => {
+      const by = actingVolunteer(ctx);
+      if (!by) return json({ error: 'Sign in with your PIN first.' }, 401);
+      const body = (ctx.body ?? {}) as { endpoint?: unknown; off?: unknown };
+      if (typeof body.endpoint !== 'string' || !isPushEndpoint(body.endpoint)) return json({ error: 'That push address is not valid.' }, 400);
+      const id = await endpointId(body.endpoint);
+      const rows = await listAll<StaffPushRec>('staff_push', 2);
+      const existing = rows.filter(r => r.id === id);
+      if (existing.length) await db.delete('staff_push', existing.map(r => r.key));
+      if (body.off === true) return json({ ok: true, on: false });
+      await insert<StaffPushRec>('staff_push', { id, volunteerId: by, endpoint: body.endpoint, createdAt: now() });
+      return json({ ok: true, on: true });
     }),
   ],
 
@@ -3220,6 +4275,7 @@ export const handler = router({
           firstName: m.firstName,
           area: m.area,
           languageName: languageName(m.language),
+          about: await carexAbout(m),
           message: parsed.data.message,
           history: parsed.data.history,
         });
@@ -3276,6 +4332,7 @@ export const handler = router({
         if (!parsed.success) return json({ error: 'Check your settings.' }, 400);
         const d = parsed.data;
         if (d.language) m.language = d.language;
+        if (d.hideOnBoard !== undefined) m.hideOnBoard = d.hideOnBoard;
         if (d.area !== undefined && (d.area === '' || d.area in AREA_CENTRES)) m.area = d.area || null;
         if (d.mapVisible !== undefined) {
           if (d.mapVisible && !m.mapVisible) await usage('map_on');
@@ -3283,6 +4340,159 @@ export const handler = router({
         }
         await save('member_profiles', m);
         return json({ member: memberJson(m) });
+      })
+    ),
+  ],
+
+
+  // ---------- v1.9: church games, the Hub Cup and the leaderboard ----------
+
+  'POST /api/member/games': [safe('member-games', requireMember(async (_ctx, m) => json(await gamesView(m))))],
+
+  'POST /api/member/games/play': [
+    tooLarge,
+    safe(
+      'member-play',
+      requireMember(async (ctx, m) => {
+        const parsed = playSchema.safeParse(ctx.body);
+        if (!parsed.success) return json({ error: 'That game could not be saved. Try again.' }, 400);
+        const d = parsed.data;
+        const hubId = d.hubId && m.hubs.includes(d.hubId) && GROUPS.some(g => g.id === d.hubId) ? d.hubId : null;
+        const day = playDay(d.day);
+        const week = weekKey(day);
+        const mine = (await listAll<GamePlayRec>('game_plays', 8)).filter(p => p.memberId === m.id);
+        if (d.game === 'maze') {
+          const seed = d.seed && dayRe.test(d.seed) && d.seed <= lagosToday() && d.seed >= addDays(lagosToday(), -7) ? d.seed : day;
+          const maze = makeMaze(seed);
+          const scored = mine.filter(p => p.game === 'maze' && p.day === day && p.points > 0).length;
+          const earned = mazePoints(d.seconds ?? 0, shortestRun(maze));
+          const points = scored < MAZE_SCORED_PER_DAY ? earned : 0;
+          await savePlay(m, 'maze', hubId, day, points, { seed, seconds: Math.round(d.seconds ?? 0) });
+          return json({ points, note: earned && !points ? `Only ${MAZE_SCORED_PER_DAY} runs a day count for points. Play on for fun.` : null, view: await gamesView(m) });
+        }
+        if (d.game !== 'quiz' && d.game !== 'bingo') {
+          // v1.12: a daily game. Built from the day it was played; only the first go that day scores.
+          const { points, detail } = dailyScore(d.game, day, d);
+          const done = mine.some(p => p.game === d.game && p.day === day);
+          await savePlay(m, d.game, hubId, day, done ? 0 : points, detail);
+          return json({ points: done ? 0 : points, note: done ? 'Only your first go each day counts for points. A new one comes tomorrow.' : null, view: await gamesView(m) });
+        }
+        if (d.game === 'quiz') {
+          const { correct, points } = quizScore(week, d.answers);
+          const done = mine.some(p => p.game === 'quiz' && p.week === week);
+          await savePlay(m, 'quiz', hubId, day, done ? 0 : points, { correct });
+          return json({ points: done ? 0 : points, correct, note: done ? 'Only your first go each week counts for points.' : null, view: await gamesView(m) });
+        }
+        const total = bingoPoints(week, d.ticks).points;
+        const before = mine.filter(p => p.game === 'bingo' && p.week === week).reduce((n, p) => n + p.points, 0);
+        const points = Math.max(0, total - before);
+        await savePlay(m, 'bingo', hubId, day, points, { ticks: (d.ticks ?? []).slice(0, 9) });
+        return json({ points, view: await gamesView(m) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/new': [
+    tooLarge,
+    rateLimit('room-new', 10),
+    safe(
+      'room-new',
+      requireMember(async (ctx, m) => {
+        const hub = (ctx.body as { hubId?: unknown } | null)?.hubId;
+        const hubId = typeof hub === 'string' && m.hubs.includes(hub) ? hub : null;
+        const taken = new Set((await listAll<GameRoomRec>('game_rooms', 2)).map(r => r.id));
+        let code = roomCode();
+        for (let i = 0; i < 10 && taken.has(code); i++) code = roomCode();
+        const room: GameRoomRec = { id: code, hostId: m.id, hostName: m.firstName, hubId, seed: crypto.randomUUID().slice(0, 8), status: 'lobby', qIndex: 0, qStartedAt: null, createdAt: now() };
+        await insert('game_rooms', room);
+        await insert<RoomPlayerRec>('room_players', { id: `${code}|${m.id}`, code, memberId: m.id, firstName: m.firstName, hubId, at: now() });
+        const r = await openRoom(code);
+        return json({ room: roomJson(await roomView(r!, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/join': [
+    tooLarge,
+    rateLimit('room-join', 30),
+    safe(
+      'room-join',
+      requireMember(async (ctx, m) => {
+        const code = String((ctx.body as { code?: unknown } | null)?.code ?? '').trim().toUpperCase();
+        const r = await openRoom(code);
+        if (!r) return json({ error: 'No open room has that code. Check the five letters with the host.' }, 404);
+        if (r.status === 'done') return json({ error: 'That room has finished. Ask the host to start a new one.' }, 410);
+        const players = (await listAll<RoomPlayerRec>('room_players', 2)).filter(p => p.code === r.id);
+        if (!players.some(p => p.memberId === m.id)) {
+          if (players.length >= 60) return json({ error: 'That room is full (60 players).' }, 400);
+          await insert<RoomPlayerRec>('room_players', { id: `${r.id}|${m.id}`, code: r.id, memberId: m.id, firstName: m.firstName, hubId: m.hubs.includes(r.hubId ?? '') ? r.hubId : null, at: now() });
+        }
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/state': [
+    safe(
+      'room-state',
+      requireMember(async (ctx, m) => {
+        const r = await openRoom((ctx.body as { code?: unknown } | null)?.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/answer': [
+    tooLarge,
+    safe(
+      'room-answer',
+      requireMember(async (ctx, m) => {
+        const body = (ctx.body ?? {}) as { code?: unknown; choice?: unknown };
+        const r = await openRoom(body.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        const choice = Number(body.choice);
+        if (!Number.isInteger(choice) || choice < 0 || choice > 3) return json({ error: 'Choose an answer.' }, 400);
+        const ms = r.qStartedAt ? Date.now() - Date.parse(r.qStartedAt) : Infinity;
+        if (r.status !== 'question' || ms > ROOM_SECONDS * 1000 + 1500) return json({ error: 'Time is up for that question.' }, 409);
+        const players = await listAll<RoomPlayerRec>('room_players', 2);
+        if (!players.some(p => p.code === r.id && p.memberId === m.id)) return json({ error: 'Join the room first.' }, 403);
+        const answers = await listAll<RoomAnswerRec>('room_answers', 4);
+        if (!answers.some(a => a.code === r.id && a.q === r.qIndex && a.memberId === m.id)) {
+          await insert<RoomAnswerRec>('room_answers', { id: `${r.id}|${r.qIndex}|${m.id}`, code: r.id, q: r.qIndex, memberId: m.id, choice, ms, at: now() });
+        }
+        return json({ room: roomJson(await roomView(r, m.id)) });
+      })
+    ),
+  ],
+
+  'POST /api/member/room/next': [
+    tooLarge,
+    safe(
+      'room-next',
+      requireMember(async (ctx, m) => {
+        const r = await openRoom((ctx.body as { code?: unknown } | null)?.code);
+        if (!r) return json({ error: 'That room has closed.' }, 404);
+        if (r.hostId !== m.id) return json({ error: 'Only the host moves the room on.' }, 403);
+        const total = roomQuestions(r).length;
+        const view = await roomView(r, m.id);
+        if (r.status === 'lobby') Object.assign(r, { status: 'question', qIndex: 0, qStartedAt: now() });
+        else if (view.status === 'question') Object.assign(r, { status: 'reveal' });
+        else if (r.qIndex + 1 < total) Object.assign(r, { status: 'question', qIndex: r.qIndex + 1, qStartedAt: now() });
+        else if (r.status !== 'done') {
+          r.status = 'done';
+          // Points go to each player's hub in the Hub Cup, once per room.
+          const final = await roomView({ ...r, qIndex: total - 1, status: 'reveal' }, m.id);
+          const [profiles, plays] = await Promise.all([listAll<MemberProfileRec>('member_profiles'), listAll<GamePlayRec>('game_plays', 8)]);
+          const day = lagosToday();
+          for (const p of final.scores) {
+            const who = profiles.find(x => x.id === p.memberId);
+            if (!who || plays.some(x => x.memberId === p.memberId && x.detail.includes(`"room":"${r.id}"`))) continue;
+            await savePlay(who, 'room', p.hubId, day, Math.min(50, p.score), { room: r.id, score: p.score });
+          }
+        }
+        await save('game_rooms', r);
+        return json({ room: roomJson(await roomView(r, m.id)) });
       })
     ),
   ],
@@ -3306,7 +4516,7 @@ export const handler = router({
 
   // ---------- Leaders (v0.9) ----------
 
-  'POST /api/admin/analytics': [requireAdmin, safe('analytics', async () => json(await analytics()))],
+  'POST /api/admin/analytics': [requireAdminRead, safe('analytics', async () => json(await analytics()))],
 
   'POST /api/admin/report': [
     requireAdmin,
@@ -3319,23 +4529,16 @@ export const handler = router({
   ],
 
   'POST /api/admin/groups': [
-    requireAdmin,
+    requireAdminRead,
     safe('groups', async () => {
-      const w = await loadWorld();
+      const [w, memberships, settings] = await Promise.all([loadWorld(), listAll<MembershipRec>('memberships', 8), listAll<GroupSettingRec>('group_settings', 1)]);
+      const byId = new Map(w.people.map(p => [p.id, p]));
       return json({
         groups: GROUPS.map(g => {
-          const members = w.people.filter(p => p.groupId === g.id);
+          const members = rosterOf(g.id, memberships, w.people).map(id => byId.get(id)).filter((p): p is Person => Boolean(p));
           return {
-            id: g.id,
-            name: g.name,
-            kind: g.kind,
-            area: g.area,
-            meets: g.meets,
-            leader: g.leader,
-            description: g.description,
-            official: g.official,
-            members: members.length,
-            quiet: members.filter(p => p.attended && attendancePattern(p.attended).quiet).length,
+            ...groupJson(g, settings.find(s => s.id === g.id), members.length),
+            quiet: members.filter(p => p.attended && attendancePattern(p.attended, QUIET_AFTER).quiet).length,
             joining: w.suggestions.filter(s => s.status === 'approved' && s.finalGroupId === g.id).length,
           };
         }),
@@ -3344,7 +4547,7 @@ export const handler = router({
   ],
 
   'POST /api/admin/events/list': [
-    requireAdmin,
+    requireAdminRead,
     safe('events-list', async () => {
       const rsvps = await listAll<RsvpRec>('rsvps');
       const events = (await allEvents()).slice(0, 50).map(e => ({ ...e, going: rsvps.filter(r => r.eventId === e.id).length }));
@@ -3441,7 +4644,7 @@ export const handler = router({
       if (body.action === 'reset') {
         if (body.confirm !== 'RESET') return json({ error: 'Type RESET to confirm.' }, 400);
         let removed = 0;
-        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'children', 'rsvps', 'member_profiles', 'posts', 'usage']) {
+        for (const t of ['visitors', 'suggestions', 'followups', 'activity', 'member_state', 'touchpoints', 'claims', 'claim_leases', 'touch_receipts', 'attendance', 'optouts', 'broadcasts', 'children', 'rsvps', 'member_profiles', 'posts', 'usage', 'game_plays', 'game_rooms', 'room_players', 'room_answers']) {
           removed += await clearTable(t);
         }
         const flags = (await listAll<Setting>('settings', 1)).filter(s => s.id === 'demo-members').map(s => s.key);
@@ -3499,6 +4702,58 @@ async function syncLeadershipSheet(): Promise<{ status: 'sent' | 'skipped' | 'fa
 
 export const leadershipSheetSync = async () => {
   await syncLeadershipSheet();
+  return { statusCode: 200 };
+};
+
+/** What a desk reminder says: how many people wait in today's follow-up wave. Counts only. */
+async function deskReminder(): Promise<{ title: string; body: string; url: string }> {
+  const w = await loadWorld();
+  const c = cycleFor(lagosToday());
+  const waiting = rotationQueue(w, c).length;
+  const label = CYCLES.find(x => x.id === c)?.label ?? 'follow-up';
+  return {
+    title: waiting ? `${waiting} ${waiting === 1 ? 'person' : 'people'} to call today` : 'The follow-up list is clear',
+    body: waiting ? `${label}: open the rotation to claim the next person.` : 'Nobody is waiting in the rotation right now.',
+    url: '#/rotation',
+  };
+}
+
+// Monday and Saturday mornings (cron.json): a nudge to team members who turned reminders on, when people wait.
+export const teamReminders = async () => {
+  try {
+    await syncTeam(true);
+    const { title } = await deskReminder();
+    if (/clear/.test(title)) return { statusCode: 200 };
+    const keys = await vapidKeys();
+    const subs = await listAll<StaffPushRec>('staff_push', 2);
+    const gone: string[] = [];
+    for (const s of subs) if ((await sendPush(s.endpoint, keys, APP_URL)) === 'gone') gone.push(s.key);
+    if (gone.length) await db.delete('staff_push', gone);
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'team_reminders_failed', kind: e instanceof Error ? e.name : 'unknown' }));
+  }
+  return { statusCode: 200 };
+};
+
+// Sunday night (cron.json): clears working data that has done its job. Never touches a person's record.
+export const housekeeping = async () => {
+  try {
+    const dayAgo = new Date(Date.now() - 86400_000).toISOString();
+    const rate = (await listAll<{ id: string; at?: string }>('rate', 8)).filter(r => (r.at ?? '') < dayAgo).map(r => r.key);
+    const leases = (await listAll<LeaseRec>('claim_leases', 4)).filter(l => l.expiresAt < dayAgo).map(l => l.key);
+    for (let i = 0; i < rate.length; i += 400) await db.delete('rate', rate.slice(i, i + 400));
+    for (let i = 0; i < leases.length; i += 400) await db.delete('claim_leases', leases.slice(i, i + 400));
+    // v1.9: live rooms last a few hours; their players and answers are cleared once the room is a day old.
+    const rooms = (await listAll<GameRoomRec>('game_rooms', 2)).filter(r => r.createdAt < dayAgo);
+    const codes = new Set(rooms.map(r => r.id));
+    const roomRows = async <T extends { id: string; code: string }>(table: string) => (await listAll<T>(table, 4)).filter(r => codes.has(r.code)).map(r => r.key);
+    for (const [table, keys] of [['game_rooms', rooms.map(r => r.key)], ['room_players', await roomRows<RoomPlayerRec>('room_players')], ['room_answers', await roomRows<RoomAnswerRec>('room_answers')]] as const) {
+      for (let i = 0; i < keys.length; i += 400) await db.delete(table, keys.slice(i, i + 400));
+    }
+    console.log(JSON.stringify({ event: 'housekeeping', rate: rate.length, leases: leases.length, rooms: rooms.length }));
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'housekeeping_failed', kind: e instanceof Error ? e.name : 'unknown' }));
+  }
   return { statusCode: 200 };
 };
 

@@ -51,11 +51,19 @@ export function RecordsPage() {
   const [error, setError] = useState<string>();
   const [note, setNote] = useState<string>();
   const [busy, setBusy] = useState('');
+  const [review, setReview] = useState<{ months: number; rows: { id: string; name: string; firstVisit: string; lastContact: string }[] } | null>(null);
+  const [reviewError, setReviewError] = useState<string>();
 
   const load = () =>
     api<{ pairs: Pair[] }>('/api/admin/duplicates', { admin: true })
       .then(r => setPairs(r.pairs))
       .catch(e => setError(deskError(e)));
+
+  useEffect(() => {
+    api<{ months: number; rows: { id: string; name: string; firstVisit: string; lastContact: string }[] }>('/api/admin/retention/review', { admin: true })
+      .then(setReview)
+      .catch(e => setReviewError((e as Error).message));
+  }, []);
 
   useEffect(() => {
     void load();
@@ -141,6 +149,45 @@ export function RecordsPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+      <section className="panel" aria-labelledby="keep-title" style={{ marginTop: '1.25rem' }}>
+        <h2 id="keep-title">Records to review for deletion</h2>
+        <p className="small muted" style={{ marginTop: '0.35rem' }}>
+          People who are not members and have had no visit or contact for {review?.months ?? 18} months (the lead sets this on Team and
+          settings). Nothing is deleted on its own: open the person and use "Delete this record" if they should go. Lead and pastor only.
+        </p>
+        {reviewError ? (
+          <p className="small muted" style={{ marginTop: '0.75rem' }}>
+            {reviewError}
+          </p>
+        ) : !review ? (
+          <Skeleton lines={2} />
+        ) : review.rows.length === 0 ? (
+          <p className="muted" style={{ marginTop: '0.75rem' }}>
+            Nothing to review.
+          </p>
+        ) : (
+          <table className="people-table compact" style={{ marginTop: '0.75rem' }}>
+            <thead>
+              <tr>
+                <th scope="col">Person</th>
+                <th scope="col">First visit</th>
+                <th scope="col">Last visit or contact</th>
+              </tr>
+            </thead>
+            <tbody>
+              {review.rows.map(r => (
+                <tr key={r.id}>
+                  <th scope="row">
+                    <a href={`#/person?id=${encodeURIComponent(r.id)}`}>{r.name}</a>
+                  </th>
+                  <td>{r.firstVisit}</td>
+                  <td>{r.lastContact}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </section>
     </>

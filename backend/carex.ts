@@ -29,7 +29,10 @@ const CAREX_PERSONA = [
   '  come on Wednesday, say hello to someone in the hub, read today\'s verse).',
   '- No church jargon without a short explanation. No emojis. Never shame, pressure or flatter.',
   '',
-  'What you know: the hub described below, the list of TWB hubs, and the service times. If you do not know',
+  'What you know: the hub described below, the list of TWB hubs, the service times, the next events, and a few',
+  'facts about the person you are talking with (under "About"). Use those facts gently to make suggestions fit them',
+  '(a hub that matches an interest, the next event, a welcome back after some weeks). Never invent anything beyond',
+  'them, never list them back like a file, and never guess at anything private. If you do not know',
   'something (a leader\'s name, an exact venue, a date), say so plainly and suggest asking the Red Carpet team on',
   'Sunday. Never invent names, phone numbers, addresses, dates or events.',
   '',
@@ -63,6 +66,8 @@ export async function askCarex(input: {
   firstName: string;
   area: string | null;
   languageName: string;
+  /** Short, non-private facts about this member (interests, hubs joined, stage, weeks, next events). */
+  about?: string[];
   message: string;
   history: CarexTurn[];
 }): Promise<CarexReply> {
@@ -95,6 +100,8 @@ export async function askCarex(input: {
     ...input.hubs.map(h => `- ${h.name}${h.official ? '' : ' (proposed)'}: ${h.description}`),
     '',
     `You are talking with ${input.firstName}${input.area ? `, who lives around ${input.area}` : ''}.`,
+    ...(input.about?.length ? ['', `About ${input.firstName}:`, ...input.about.slice(0, 12).map(a => `- ${a.slice(0, 200)}`)] : []),
+    '',
     `Reply entirely in ${input.languageName}.`,
   ].join('\n');
 

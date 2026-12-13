@@ -42,20 +42,5 @@ export async function turnOffPush(): Promise<void> {
   await sub.unsubscribe();
 }
 
-/** "Add to Home Screen": Chrome and Edge offer a prompt we can show; Safari needs the Share menu. */
-let deferred: (Event & { prompt: () => Promise<void> }) | null = null;
-window.addEventListener('beforeinstallprompt', e => {
-  e.preventDefault();
-  deferred = e as typeof deferred;
-  window.dispatchEvent(new Event('install-ready'));
-});
-
-export const canPromptInstall = () => Boolean(deferred);
-export const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as { standalone?: boolean }).standalone);
-
-export async function promptInstall(): Promise<boolean> {
-  if (!deferred) return false;
-  await deferred.prompt();
-  deferred = null;
-  return true;
-}
+// Installing lives in src/install.ts, shared by the site, the member app and the desk.
+export { canPromptInstall, isInstalled, promptInstall } from '../install';

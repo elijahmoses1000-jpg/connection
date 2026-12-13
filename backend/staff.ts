@@ -7,7 +7,8 @@ import { cryptoApi as crypto, safeEqual } from './qr-token';
 const enc = new TextEncoder();
 export const STAFF_SESSION_MS = 12 * 3600_000;
 
-export type StaffRole = 'lead' | 'pastor' | 'specialist';
+/** v1.6 adds group leaders (their own groups' rosters and attendance) and read-only leadership viewers. */
+export type StaffRole = 'lead' | 'pastor' | 'specialist' | 'group_leader' | 'viewer';
 
 /** Role by team member. The lead runs the desk and broadcasts; the pastor sees pastoral notes. */
 export function staffRole(v: { role: string; pastoral?: boolean }): StaffRole {

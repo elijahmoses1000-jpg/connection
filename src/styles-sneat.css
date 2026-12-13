@@ -207,7 +207,8 @@
 }
 
 .menu-foot {
-  padding: 1rem 1.625rem 1.25rem;
+  margin: 1.25rem 0 0;
+  padding: 1rem 1.625rem 0.25rem;
   border-top: 1px solid var(--line);
   color: var(--ink-3);
   font-size: 0.8125rem;

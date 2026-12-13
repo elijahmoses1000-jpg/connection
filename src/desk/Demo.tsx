@@ -40,7 +40,7 @@ export function DemoPage() {
           { admin: true }
         ),
       ]);
-      setS({ visitors: people.people, ...overview.stats });
+      setS({ ...overview.stats, visitors: people.people });
     } catch (e) {
       setError(deskError(e));
     }

@@ -1,13 +1,15 @@
-import { House, MapPin, UserCircle, UsersThree } from '@phosphor-icons/react';
+import { GameController, House, MapPin, UserCircle, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Tour, MEMBER_TOUR } from '../Tour';
 import { Logo } from '../ui';
+import { InstallApp } from '../InstallApp';
 import { MemberGate } from './Gate';
 import { applyPrefs, memberLink, t } from './session';
 
 const TABS = [
   { key: 'app', icon: House, label: () => t().home },
   { key: 'app/hubs', icon: UsersThree, label: () => t().hubs },
+  { key: 'app/play', icon: GameController, label: () => t().play },
   { key: 'app/near', icon: MapPin, label: () => t().map },
   { key: 'app/me', icon: UserCircle, label: () => t().me },
 ];
@@ -48,6 +50,7 @@ export function MemberShell({ current, children }: { current: string; children: 
             </a>
           ))}
         </nav>
+        <InstallApp className="btn quiet small side-install" label="Install the app" />
         <p className="side-foot">
           The WaterBrook Church, Ikoyi
           <br />
@@ -59,6 +62,7 @@ export function MemberShell({ current, children }: { current: string; children: 
           <a className="wordmark" href="#/app">
             <Logo label="TWB" />
           </a>
+          <InstallApp className="btn quiet small" label="Install" />
         </header>
         <main id="main-content" tabIndex={-1} className="member-main" key={current}>
           {children}

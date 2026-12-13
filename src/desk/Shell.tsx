@@ -17,12 +17,16 @@ import {
   SignOut,
   UsersFour,
   UsersThree,
+  IdentificationBadge,
+  ArrowsDownUp,
 } from '@phosphor-icons/react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { VOLUNTEERS, volunteerName } from '../../shared/people';
+import { VOLUNTEERS, applyTeam, volunteerName, type Volunteer } from '../../shared/people';
 import { ApiError, adminToken, api, deskVolunteer, staffToken } from '../api';
+import { clearOffline, queued } from '../offline';
 import { DESK_TOUR, Tour } from '../Tour';
 import { Avatar, Logo } from '../ui';
+import { InstallApp } from '../InstallApp';
 
 /** Sneat's vertical menu, grouped under section headers. */
 const MENU = [
@@ -40,6 +44,8 @@ const MENU = [
       { key: 'people', label: 'People', icon: UsersThree },
       { key: 'groups', label: 'Ministries', icon: UsersFour },
       { key: 'records', label: 'Records', icon: Files },
+      { key: 'data', label: 'Import and export', icon: ArrowsDownUp },
+      { key: 'team', label: 'Team and settings', icon: IdentificationBadge },
     ],
   },
   {
@@ -92,7 +98,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     adminToken.set(code.trim());
     sessionStorage.removeItem('connection.locked');
     try {
-      await api('/api/admin/check', { admin: true });
+      await api('/api/admin/check', { admin: true, fresh: true });
       onDone();
     } catch (err) {
       adminToken.clear();
@@ -139,9 +145,15 @@ function SignIn({ onDone }: { onDone: () => void }) {
   );
 }
 
-interface TeamMember {
-  id: string;
+interface TeamMember extends Volunteer {
   pinSet: boolean;
+}
+
+/** v1.9: the team as the server has it (members the lead added, and anyone who left), loaded into VOLUNTEERS. */
+export async function syncDeskTeam(): Promise<TeamMember[]> {
+  const r = await api<{ volunteers: TeamMember[] }>('/api/admin/check', { admin: true });
+  applyTeam(r.volunteers);
+  return r.volunteers;
 }
 
 /** Who is at the desk, proved with their own 4 to 6 digit PIN. The first sign-in sets it. */
@@ -154,8 +166,8 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
-    api<{ volunteers: TeamMember[] }>('/api/admin/check', { admin: true })
-      .then(r => setTeam(r.volunteers))
+    syncDeskTeam()
+      .then(setTeam)
       .catch(e => setError(deskError(e)));
   }, []);
 
@@ -231,7 +243,7 @@ function WhoIsHere({ onPick }: { onPick: (id: string) => void }) {
           </p>
         )}
         <div className="who">
-          {VOLUNTEERS.map(v => (
+          {(team.length ? team : VOLUNTEERS).filter(v => !v.left).map(v => (
             <button key={v.id} type="button" onClick={() => setWho(v.id)}>
               <Avatar first={v.name.replace('Pastor ', '')} last={v.name.split(' ').pop()} />
               <span>
@@ -252,6 +264,16 @@ export function DeskShell({ current, children }: { current: string; children: Re
   const [signedIn, setSignedIn] = useState(Boolean(adminToken.get()));
   const [volunteer, setVolunteer] = useState(deskVolunteer.get());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [, setTeamVersion] = useState(0);
+
+  // v1.9: load the current team once signed in, so names, pickers and assignees include new team members.
+  useEffect(() => {
+    if (!signedIn) return;
+    const again = () => void syncDeskTeam().then(() => setTeamVersion(n => n + 1)).catch(() => undefined);
+    again();
+    window.addEventListener('desk-team', again);
+    return () => window.removeEventListener('desk-team', again);
+  }, [signedIn]);
 
   // The tour renders on <body>, so the body carries the desk theme while the desk is open.
   useEffect(() => {
@@ -304,7 +326,10 @@ export function DeskShell({ current, children }: { current: string; children: Re
     );
 
   const name = volunteerName(volunteer);
-  const signOut = () => {
+  const signOut = async () => {
+    const waiting = (await queued()).length;
+    if (waiting && !window.confirm(`${waiting} change${waiting === 1 ? ' is' : 's are'} still waiting for a signal. Signing out deletes ${waiting === 1 ? 'it' : 'them'} from this phone. Sign out anyway?`)) return;
+    await clearOffline();
     adminToken.clear();
     deskVolunteer.clear();
     setVolunteer('');
@@ -350,8 +375,8 @@ export function DeskShell({ current, children }: { current: string; children: Re
               ))}
             </div>
           ))}
+          <p className="menu-foot">Sundays 10:00am, Wednesdays 6:30pm. The WaterBrook Church, Ikoyi.</p>
         </nav>
-        <p className="menu-foot">Sundays 10:00am, Wednesdays 6:30pm. The WaterBrook Church, Ikoyi.</p>
       </aside>
       <div className="layout-overlay" onClick={close} aria-hidden="true" />
 
@@ -364,6 +389,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
             <span>Desk / </span>
             {page}
           </p>
+          <InstallApp className="btn quiet small" label="Install app" compact />
           <details className="user-menu">
             <summary aria-label={`Signed in as ${name}`}>
               <span className="who-line">
@@ -383,7 +409,7 @@ export function DeskShell({ current, children }: { current: string; children: Re
                 <UserSwitch size={18} />
                 Not you? Switch person
               </button>
-              <button type="button" className="dropdown-item" onClick={signOut}>
+              <button type="button" className="dropdown-item" onClick={() => void signOut()}>
                 <SignOut size={18} />
                 Sign out
               </button>

@@ -1,9 +1,10 @@
 import { HandHeart, LockSimple, LockSimpleOpen } from '@phosphor-icons/react';
 import { useState, type FormEvent } from 'react';
 import { CHANNELS, CYCLES, OUTCOMES, type CycleWindow, type TouchChannel, type TouchOutcome } from '../../shared/people';
-import { api, deskVolunteer } from '../api';
+import { api, deskVolunteer, type ApiError } from '../api';
 import { TouchBadge, ago, claimLabel, type PersonRow, type Touchpoint } from '../ui';
 import { deskError } from './Shell';
+import { DictateArea } from '../components/Dictate';
 
 interface Props {
   person: PersonRow;
@@ -32,6 +33,7 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
   const [nextAngle, setNextAngle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState<string>();
   // One id per log attempt: a retry after a dropped connection is recognised and never saved twice.
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const lock = claimLabel(p.claim, me);
@@ -56,6 +58,7 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
     e.preventDefault();
     setBusy(true);
     setError(undefined);
+    setSaved(undefined);
     try {
       await api(`/api/admin/person/${encodeURIComponent(p.id)}/touchpoints`, {
         admin: true,
@@ -66,7 +69,12 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
       setNextAngle('');
       await reload();
     } catch (err) {
-      setError(deskError(err));
+      if ((err as ApiError).queued) {
+        setRequestId(crypto.randomUUID());
+        setSummary('');
+        setNextAngle('');
+        setSaved((err as ApiError).message);
+      } else setError(deskError(err));
     } finally {
       setBusy(false);
     }
@@ -87,6 +95,11 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
       {error && (
         <p className="notice error" role="alert" style={{ marginTop: '1rem' }}>
           {error}
+        </p>
+      )}
+      {saved && (
+        <p className="notice" role="status" style={{ marginTop: '1rem' }}>
+          Call logged. {saved}
         </p>
       )}
 
@@ -180,7 +193,7 @@ export function TouchPanel({ person: p, touchpoints, openWindow, startWith, relo
           </div>
           <label className="field">
             <span>What was discussed</span>
-            <textarea rows={2} maxLength={500} value={summary} onChange={e => setSummary(e.target.value)} placeholder="Warm chat, new to Ikeja, works in banking" />
+            <DictateArea rows={2} maxLength={500} value={summary} onChange={setSummary} placeholder="Warm chat, new to Ikeja, works in banking" />
           </label>
           <label className="field">
             <span>Next angle, for the next volunteer (optional)</span>

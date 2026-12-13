@@ -61,3 +61,29 @@ Values are entered in AppDeploy's secret form only, never in code, chat or the r
 ## 6. v1.5 (12 December 2026)
 
 Phase 5 (analytics) and phase 6 (hardening) work: the Command centre answers the master prompt's section 13 list (time to first contact, cycle completion, attempted vs successful touches, verified midweek and second-Sunday attendance, registration modes) with stated denominators, ranges and timezone; an audit view closes the section 15 gap; PNG icons close the PWA icon gap. Hosting: Vercel added as a second front door over the same AppDeploy backend (`docs/deployment.md`), so no second database or sync job exists. Sneat Pro assets are still not copied into the app (licence not verifiable from the zip); the desk keeps the Sneat-style CSS from v1.3.
+
+## 7. v1.6 (12 December 2026)
+
+Scope taken from the traceability gaps: roles, groups, membership, identity review, settings, retention review,
+team reminders, Background Sync, CI scanning, and a three.js view.
+
+Decisions:
+
+- **No Next.js or Vue rewrite.** The app is React 19 + Vite on AppDeploy, and the master prompt (section 1) says not
+  to replace working infrastructure to match a preferred framework. A second framework would split the codebase and
+  break the AppDeploy build. three.js was added inside the existing React app instead.
+- **three.js** (`three` from npm, the mrdoob/three.js project) for one feature that earns it: a turnable 3D map of
+  neighbourhoods around the church (`src/three/CityMap.tsx`). It is built only from code primitives, following the
+  img2threejs approach (procedural, code-only, checked by screenshot); no models or textures are downloaded. It loads
+  as a separate chunk only on the two pages that use it, respects reduced motion, falls back to text without WebGL,
+  and stops drawing when off screen. Only `three` core and `OrbitControls` are used.
+- **Roles live in the database, defaults in code.** The lead assigns roles on `#/team`; the server reads them on every
+  request. A leadership viewer is refused on every write route by default (`requireAdmin`); read routes opt in with
+  `requireAdminRead`, so a new route is safe unless it is marked read-only.
+- **Identity:** same contact under a different first name is never merged automatically (shared family phones).
+- **Groups:** coming to a group meeting is the evidence for Integrated; adding someone to a roster is not.
+- **Retention:** records are offered for review; nothing is deleted by a timer.
+
+New tables (additive): `team_roles`, `desk_config`, `group_settings`, `memberships`, `group_sessions`, `staff_push`.
+New crons: `team-reminders`, `housekeeping`. No existing table changed shape; `visitors` gains two optional fields
+(`possibleMatchOf`, `memberSince`).

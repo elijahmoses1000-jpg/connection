@@ -1,3 +1,5 @@
+import { TeamPage } from './desk/Team';
+import { GroupPage } from './desk/Group';
 import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react';
 import { currentRoute } from './api';
 import { DemoPage } from './desk/Demo';
@@ -12,12 +14,14 @@ import { WeekPage } from './desk/Week';
 import { LeadersPage } from './desk/Leaders';
 import { BroadcastsPage } from './desk/Broadcasts';
 import { RecordsPage, RetentionPage } from './desk/Records';
+import { DataPage } from './desk/Data';
 import { CrmPage } from './desk/Crm';
 import { AuditPage } from './desk/Audit';
 import { MemberHome } from './member/Home';
 import { MemberHub } from './member/Hub';
 import { MemberHubs } from './member/Hubs';
 import { MemberMe } from './member/Me';
+import { MemberPlay } from './member/Play';
 import { MemberShell } from './member/Shell';
 import { captureLinkFromHash } from './member/session';
 import { Skeleton } from './ui';
@@ -37,6 +41,7 @@ const MEMBER: Record<string, () => ReactElement> = {
     </Suspense>
   ),
   'app/me': () => <MemberMe />,
+  'app/play': () => <MemberPlay />,
 };
 import { ConnectPage } from './pages/Connect';
 import { HomePage } from './pages/Home';
@@ -56,9 +61,12 @@ const DESK: Record<string, () => ReactElement> = {
   leaders: () => <LeadersPage />,
   broadcasts: () => <BroadcastsPage />,
   records: () => <RecordsPage />,
+  data: () => <DataPage />,
   retention: () => <RetentionPage />,
   crm: () => <CrmPage />,
   audit: () => <AuditPage />,
+  team: () => <TeamPage />,
+  group: () => <GroupPage />,
 };
 
 function route(path: string) {
@@ -69,7 +77,7 @@ function route(path: string) {
   if (MEMBER[path]) return <MemberShell current={path}>{MEMBER[path]()}</MemberShell>;
   const key = path === 'admin' ? 'desk' : path;
   const page = DESK[key];
-  if (page) return <DeskShell current={key === 'person' ? 'people' : key}>{page()}</DeskShell>;
+  if (page) return <DeskShell current={key === 'person' ? 'people' : key === 'group' ? 'groups' : key}>{page()}</DeskShell>;
   return <HomePage />;
 }
 

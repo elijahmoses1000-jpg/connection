@@ -1,4 +1,5 @@
 import { api as client } from '@appdeploy/client';
+import { actionLabel, enqueue, flushQueue, isQueueRoute, isReadRoute, loadRead, markOffline, markOnline, readKey, saveRead, withoutSecrets, type QueuedItem } from './offline';
 
 const ADMIN_KEY = 'connection.adminToken';
 const VOLUNTEER_KEY = 'connection.volunteer';
@@ -30,11 +31,15 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly fields: Record<string, string> = {}
+    readonly fields: Record<string, string> = {},
+    /** True when the action was saved on this phone and will be sent once there is a signal. */
+    readonly queued = false
   ) {
     super(message);
   }
 }
+
+export const QUEUED_MESSAGE = 'Saved on this phone. It will send by itself when you are back online.';
 
 interface Options {
   method?: 'GET' | 'POST';
@@ -42,10 +47,62 @@ interface Options {
   query?: Record<string, string>;
   /** Volunteer routes: the access code travels in the request body, never in the address. */
   admin?: boolean;
+  /** Network only: never answer from the copy saved on this phone (used to check an access code). */
+  fresh?: boolean;
 }
 
+/**
+ * Calls the backend. Online it behaves as a plain call. When the network is down, a read route answers from the copy
+ * saved on this phone (see offline.ts), and an everyday action is queued and reported as ApiError with queued=true.
+ */
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const method = options.admin ? 'POST' : (options.method ?? 'GET');
+  const read = !options.fresh && isReadRoute(method, path);
+  const key = read ? readKey(path, options.body, options.query) : '';
+  try {
+    const data = await send<T>(path, method, options);
+    if (read) void saveRead(key, data);
+    markOnline();
+    return data;
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 0) throw e;
+    if (read) {
+      const hit = await loadRead(key);
+      if (hit) {
+        markOffline(hit.at);
+        return hit.data as T;
+      }
+      markOffline(null);
+      throw new ApiError('You are offline, and this page has not been opened on this phone before. It will load once you have a signal.', 0);
+    }
+    if (method === 'POST' && isQueueRoute(path)) {
+      await enqueue({ path, body: withoutSecrets(options.body ?? {}), admin: Boolean(options.admin), label: actionLabel(path), at: new Date().toISOString() });
+      markOffline(null);
+      throw new ApiError(QUEUED_MESSAGE, 0, {}, true);
+    }
+    markOffline(null);
+    throw new ApiError('You are offline. This needs a signal, so try again when you are back online.', 0);
+  }
+}
+
+/** Sends the actions saved while offline, with the desk's current session added at send time. */
+export function sendQueued(): Promise<void> {
+  return flushQueue(async (item: QueuedItem) => {
+    // A call logged offline: hold the person first, as the desk does online. If someone else holds them, the
+    // server refuses the call log and the offline bar says so.
+    const person = /^\/api\/admin\/person\/([^/]+)\/touchpoints$/.exec(item.path);
+    if (person && item.admin) {
+      try {
+        await send(`/api/admin/person/${person[1]}/claim`, 'POST', { admin: true, body: {} });
+      } catch (e) {
+        if ((e as ApiError).status === 0 || (e as ApiError).status === 401) throw e;
+      }
+    }
+    await send(item.path, 'POST', { admin: item.admin, body: item.body });
+  });
+}
+
+async function send<T>(path: string, method: 'GET' | 'POST', options: Options): Promise<T> {
   try {
     const response =
       method === 'GET'

@@ -1,0 +1,27 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const tok = fs.readFileSync('tok', 'utf8').trim();
+const qr = fs.readFileSync('qrtok', 'utf8').trim();
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  await ctx.addInitScript(t => { sessionStorage.setItem('connection.adminToken','demo-desk'); sessionStorage.setItem('connection.staff',t); sessionStorage.setItem('connection.volunteer','bisi'); for (const k of ['desk','app','member','lounge','rotation','crm','leaders','home','person','connect','communities']) localStorage.setItem('connection.tour.'+k,'1'); }, tok);
+  const p = await ctx.newPage();
+  const shot = async (route, name, sel, y = 0) => { await p.goto('http://localhost:4174/#/' + route); if (sel) await p.waitForSelector(sel, { timeout: 20000 }); await p.waitForTimeout(2500); if (y) { await p.mouse.wheel(0, y); await p.waitForTimeout(800); } await p.screenshot({ path: `stills/${name}.png` }); };
+  fs.mkdirSync('stills', { recursive: true });
+  await shot('desk', 'desk', '#welcome li.item');
+  await shot('rotation', 'rotation', 'text=Claim and follow up');
+  await shot('lounge', 'lounge', 'text=Register guest');
+  await p.goto('http://localhost:4174/#/crm'); await p.waitForTimeout(2500); await p.getByText('Last 90 days', { exact: true }).click(); await p.waitForTimeout(2000);
+  await p.screenshot({ path: 'stills/crm.png' }); await p.mouse.wheel(0, 380); await p.waitForTimeout(800); await p.screenshot({ path: 'stills/crm2.png' });
+  await p.mouse.wheel(0, 1500); await p.waitForTimeout(1500); await p.screenshot({ path: 'stills/crm3.png' });
+  await shot('leaders', 'insights', null);
+  await shot('communities', 'communities', null);
+  await shot('group?id=kidstone', 'group', null);
+  const m = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true });
+  const q = await m.newPage();
+  await q.goto(`http://localhost:4174/#/connect?e=sun-2026-12-13-2nd&t=${encodeURIComponent(qr)}`); await q.waitForTimeout(2500); await q.screenshot({ path: 'stills/m-card.png' });
+  await q.goto('http://localhost:4174/#/'); await q.waitForTimeout(3000); await q.screenshot({ path: 'stills/m-home.png' });
+  await q.goto('http://localhost:4174/#/app'); await q.waitForTimeout(2500); await q.screenshot({ path: 'stills/m-app.png' });
+  await b.close();
+})();

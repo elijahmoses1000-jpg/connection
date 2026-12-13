@@ -59,6 +59,7 @@ export const languageName = (id: string) => LANGUAGES.find(l => l.id === id)?.ai
 const EN = {
   home: 'Home',
   hubs: 'Hubs',
+  play: 'Play',
   map: 'Near me',
   me: 'Me',
   welcomeBack: 'Welcome back',
@@ -128,6 +129,7 @@ const PCM: Partial<Strings> = {
 const YO: Partial<Strings> = {
   home: 'Ilé',
   hubs: 'Àwọn ẹgbẹ́',
+  play: 'Eré',
   welcomeBack: 'Ẹ káàbọ̀ padà',
   youBelong: 'Àyè wà fún ọ níbí.',
   nextService: 'Ìsìn tó kàn',
