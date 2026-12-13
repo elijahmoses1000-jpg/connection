@@ -10,3 +10,12 @@ dist/
 .DS_Store
 worker-configuration.d.ts
 exports/
+# pitch build output (rebuilt by the scripts in pitch/)
+pitch/deck-and-video/out/
+pitch/deck-and-video/vid/
+pitch/deck-and-video/seg/
+pitch/deck-and-video/deck.html
+pitch/deck-and-video/video.html
+pitch/deck-and-video/scenes.json
+pitch/voice/*.onnx
+pitch/voice/*.bin

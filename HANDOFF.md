@@ -10,7 +10,7 @@ Asked for: an animation of people coming together, no clashing boxes anywhere, a
 - Fixed a real bug on `#/demo`: the overview's `stats.visitors` (a number) overwrote the visitors list (`e.visitors.find is not a function`).
 - twbconnect.vercel.app is the Vercel project's main domain; connection-sepia.vercel.app redirects to it.
 
-Pitch pack (outside the repo, shared as `connection-project.zip`): the deck has the QR code and https://twbconnect.vercel.app on slide 6; the 3:17 demo video now has a voice-over made locally with the open-source Kokoro voice (no paid service), timed to each scene. The zip holds the app source at v1.8.0, the deck, the video, the narration script, the QR code and the scripts that rebuild them.
+Pitch pack, now in `pitch/` (see `pitch/README.md`; also shared as `connection-project.zip`, which is not committed): the deck has the QR code and https://twbconnect.vercel.app on slide 6; the 3:17 demo video now has a voice-over made locally with the open-source Kokoro voice (no paid service), timed to each scene. The zip holds the app source at v1.8.0, the deck, the video, the narration script, the QR code and the scripts that rebuild them.
 
 Checked: an overlap and overflow audit (Playwright, every route, 1440px and 390px) against the local full-stack harness came back clean with no page errors; the home hero and circle were checked by eye on desktop and phone.
 
