@@ -802,8 +802,13 @@ html[data-calm='on'] *::after {
 
 .charts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin-top: 1.25rem;
+}
+
+.charts > * {
+  min-width: 0;
 }
 
 @media (min-width: 64rem) {

@@ -69,6 +69,7 @@ const HONEST: [string, string, string][] = [
 ];
 
 // The live neighbourhood scene beside the front door (three.js, loaded after the page shows).
+import { CircleOfPeople } from '../CircleOfPeople';
 const CityMap = lazy(() => import('../three/CityMap'));
 const HERO_AREAS = GROUPS.filter(g => !g.official && g.area).map(g => ({ area: g.area as string, count: 1 }));
 
@@ -230,6 +231,20 @@ export function HomePage() {
                   <span className="who">{f.who}</span>
                 </article>
               ))}
+            </div>
+          </section>
+
+          <section className="section" id="circle" aria-labelledby="circle-title">
+            <div className="circle-section">
+              <div className="section-head">
+                <span className="eyebrow">Everyone in the loop</span>
+                <h2 id="circle-title">One circle around every first-timer.</h2>
+                <p className="muted" style={{ marginTop: '0.75rem' }}>
+                  TWB already has the people: Red Carpet, pastors, callers, group leaders and friends. Connection keeps them joined up, so
+                  each one knows what the last one did. Tap a person to see their part.
+                </p>
+              </div>
+              <CircleOfPeople />
             </div>
           </section>
 

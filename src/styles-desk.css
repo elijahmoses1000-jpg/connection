@@ -520,17 +520,28 @@
     display: none;
   }
 
+  .people-table:not(.compact),
+  .people-table:not(.compact) tbody {
+    display: block;
+  }
+
   .people-table tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(45%);
     gap: 0.35rem 1rem;
     padding: 0.85rem 0;
     border-bottom: 1px solid var(--line);
   }
 
   .people-table td {
+    min-width: 0;
     padding: 0;
     border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .people-table td.nowrap {
+    white-space: normal;
   }
 
   .people-table td.hide-sm {
@@ -913,6 +924,19 @@
   display: grid;
   gap: 1.1rem;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+/* v1.8: fields never spill out of their grid column (date inputs have a wide intrinsic size) */
+.pair > *,
+.field {
+  min-width: 0;
+}
+
+.field input,
+.field select,
+.field textarea {
+  max-width: 100%;
+  min-width: 0;
 }
 
 details summary {

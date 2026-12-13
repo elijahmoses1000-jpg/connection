@@ -1,5 +1,17 @@
 # Handoff: Connection Matters
 
+## v1.8.0 (12 December 2026): circle of people, layout clean-up, scan-to-try QR
+
+Asked for: an animation of people coming together, no clashing boxes anywhere, and a QR code for https://twbconnect.vercel.app on the deck. Done:
+
+- `src/CircleOfPeople.tsx`: a new home section ("One circle around every first-timer"). Ten roles fly in and the links between them draw one by one. It then walks through each person in turn; hover, focus or tap shows that person's part. Reduced motion and calm mode show the finished circle with no movement. Styles are at the end of `src/styles-zap.css`.
+- Home hero: the map labels now avoid each other (`placeLabels` in `src/three/CityMap.tsx`), and the preview card sits below the map instead of over it.
+- Desk: the sidebar footer now scrolls with the menu, so it no longer covers the last links. Form fields stay inside their grid column (date inputs were spilling 4px). On phones, wide tables scroll inside their card, and the People, Command centre and Team pages no longer overflow sideways.
+- Fixed a real bug on `#/demo`: the overview's `stats.visitors` (a number) overwrote the visitors list (`e.visitors.find is not a function`).
+- twbconnect.vercel.app is the Vercel project's main domain; connection-sepia.vercel.app redirects to it.
+
+Checked: an overlap and overflow audit (Playwright, every route, 1440px and 390px) against the local full-stack harness came back clean with no page errors; the home hero and circle were checked by eye on desktop and phone.
+
 ## v1.7.0 (12 December 2026): one Zap theme across the whole app
 
 Asked for: a more engaging, consistent interface, learning from ZapX. Done: `src/styles-zap.css` (indigo ground, bone paper cards with a solid lip, pressable buttons, tilted signal-colour tickets, Bricolage Grotesque and Azeret Mono), loaded last and switched on by `body.zap` in `index.html`. The home hero now has ZapX-style tickets (app, first-timer card, ministries, desk) beside the live three.js neighbourhood map; the map uses the theme palette. Theme colour and manifest moved to indigo. Rules in docs/design.md ("v1.7").

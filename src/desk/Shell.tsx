@@ -352,8 +352,8 @@ export function DeskShell({ current, children }: { current: string; children: Re
               ))}
             </div>
           ))}
+          <p className="menu-foot">Sundays 10:00am, Wednesdays 6:30pm. The WaterBrook Church, Ikoyi.</p>
         </nav>
-        <p className="menu-foot">Sundays 10:00am, Wednesdays 6:30pm. The WaterBrook Church, Ikoyi.</p>
       </aside>
       <div className="layout-overlay" onClick={close} aria-hidden="true" />
 

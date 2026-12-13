@@ -909,7 +909,8 @@ body.zap {
 }
 
 .zap .hero-stage .preview {
-  margin: -4.5rem 1.25rem 0 auto;
+  /* v1.8: sits below the map instead of over it, so no pillar or label is hidden. */
+  margin: 0 1.25rem 0 auto;
   max-width: 24rem;
   position: relative;
   transform: rotate(1.2deg);
@@ -917,7 +918,7 @@ body.zap {
 
 @media (max-width: 52rem) {
   .zap .hero-stage .preview {
-    margin: -3rem 0.5rem 0;
+    margin: 0 0.5rem;
   }
 }
 
@@ -1065,4 +1066,151 @@ html[data-calm='on'] .zap .m-card.dose {
 html[data-contrast='more'] .zap .ink-3,
 html[data-contrast='more'] .zap .muted {
   color: var(--ink-2);
+}
+
+/* ---------- v1.8: one circle around every first-timer ---------- */
+
+.zap .circle-people {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+.zap .circle-people svg {
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  overflow: visible;
+}
+.zap .cp-ring {
+  fill: none;
+  stroke: rgb(242 235 221 / 0.16);
+  stroke-width: 2;
+  stroke-dasharray: 6 10;
+}
+.zap .cp-spoke {
+  stroke: rgb(242 235 221 / 0.1);
+  stroke-width: 2;
+}
+.zap .cp-link {
+  fill: none;
+  stroke: var(--z-bio, #3fe0c5);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.75;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: cp-draw 0.9s ease forwards;
+  transition: stroke 0.25s, stroke-width 0.25s, opacity 0.25s;
+}
+.zap .cp-link.on {
+  stroke: #ffc914;
+  stroke-width: 5;
+  opacity: 1;
+}
+.zap .cp-link.dim {
+  opacity: 0.15;
+}
+.zap .cp-centre circle {
+  fill: #ffc914;
+  stroke: #1b1a3f;
+  stroke-width: 5;
+}
+.zap .cp-centre text {
+  fill: #1b1a3f;
+  font-family: var(--z-display);
+  font-weight: 800;
+  font-size: 30px;
+}
+.zap .cp-person {
+  cursor: pointer;
+  outline: none;
+}
+.zap .cp-body {
+  animation: cp-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.zap .cp-body > circle:first-child {
+  stroke: #1b1a3f;
+  stroke-width: 4;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+.zap .cp-person.on .cp-body > circle:first-child {
+  stroke: #f2472b;
+  stroke-width: 7;
+}
+.zap .cp-person:focus-visible .cp-body > circle:first-child {
+  stroke: #f2ebdd;
+  stroke-width: 7;
+}
+.zap .cp-glyph {
+  fill: #1b1a3f;
+}
+.zap .cp-name {
+  fill: rgb(242 235 221 / 0.78);
+  font-family: var(--z-mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  paint-order: stroke;
+  stroke: #1b1a3f;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.zap .cp-person.on .cp-name {
+  fill: var(--z-volt);
+}
+.zap .circle-people figcaption {
+  display: grid;
+  gap: 0.25rem;
+  text-align: center;
+  max-width: 26rem;
+  min-height: 4.5rem;
+}
+.zap .circle-people figcaption b {
+  font-family: var(--z-mono);
+  font-weight: 500;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffc914;
+}
+.zap .circle-people figcaption span {
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.zap .circle-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2.5rem;
+  align-items: center;
+}
+@media (max-width: 52rem) {
+  .zap .circle-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+@keyframes cp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes cp-in {
+  from {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
+  }
+}
+.zap .circle-people.still .cp-link,
+.zap .circle-people.still .cp-body {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zap .cp-link,
+  .zap .cp-body {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
 }

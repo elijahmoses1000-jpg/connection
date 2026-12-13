@@ -115,7 +115,7 @@ export default function CityMap({ areas, churchLabel = 'TWB, Ikoyi', label, heig
     const pillarGeo = keep(new THREE.CylinderGeometry(0.32, 0.38, 1, 12));
     const capGeo = keep(new THREE.SphereGeometry(0.22, 16, 12));
 
-    const labels: { el: HTMLSpanElement; at: THREE.Vector3 }[] = [];
+    const labels: { el: HTMLSpanElement; at: THREE.Vector3; w?: number; h?: number }[] = [];
     const sparks: { mesh: THREE.Mesh; curve: THREE.QuadraticBezierCurve3; t: number; speed: number }[] = [];
     const addLabel = (text: string, at: THREE.Vector3, cls = '') => {
       const span = document.createElement('span');
@@ -173,12 +173,36 @@ export default function CityMap({ areas, churchLabel = 'TWB, Ikoyi', label, heig
     const placeLabels = () => {
       const w = el.clientWidth;
       const hgt = el.clientHeight;
-      for (const l of labels) {
-        v.copy(l.at).project(camera);
-        const hidden = v.z > 1;
-        l.el.style.display = hidden ? 'none' : '';
-        l.el.style.left = `${((v.x + 1) / 2) * w}px`;
-        l.el.style.top = `${((1 - v.y) / 2) * hgt}px`;
+      // v1.8: labels never sit on top of each other. The church label is placed first, then the
+      // nearer neighbourhoods; a label that would overlap one already placed moves up until it is clear.
+      const placed: { l: number; r: number; t: number; b: number }[] = [];
+      const order = labels
+        .map((l, i) => {
+          v.copy(l.at).project(camera);
+          return { l, i, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * hgt, hidden: v.z > 1 };
+        })
+        .sort((a, b) => (a.i === 0 ? -1 : b.i === 0 ? 1 : b.y - a.y));
+      for (const o of order) {
+        o.l.el.style.display = o.hidden ? 'none' : '';
+        if (o.hidden) continue;
+        if (!o.l.w) {
+          o.l.w = o.l.el.offsetWidth;
+          o.l.h = o.l.el.offsetHeight;
+        }
+        const lw = o.l.w ?? 0;
+        const lh = o.l.h ?? 0;
+        let top = o.y;
+        for (let tries = 0; tries < 6; tries++) {
+          const box = { l: o.x - lw / 2 - 3, r: o.x + lw / 2 + 3, t: top - lh * 1.3 - 3, b: top - lh * 0.3 + 3 };
+          const hit = placed.find(p => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
+          if (!hit) {
+            placed.push(box);
+            break;
+          }
+          top -= box.b - hit.t + 1;
+        }
+        o.l.el.style.left = `${o.x}px`;
+        o.l.el.style.top = `${top}px`;
       }
     };
 
