@@ -15,3 +15,10 @@ describe('privacy page', () => {
     expect(page.replace(/\s+/g, ' ')).toMatch(/Never:<\/strong> your prayer requests/);
   });
 });
+
+describe('home page', () => {
+  it('has no hackathon or judges wording', () => {
+    const home = readFileSync(new URL('../src/pages/Home.tsx', import.meta.url), 'utf8');
+    expect(home).not.toMatch(/hackathon|judges|challenge 0?2|simulated/i);
+  });
+});

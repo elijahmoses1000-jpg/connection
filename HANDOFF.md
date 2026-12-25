@@ -1,5 +1,12 @@
 # Handoff: Connection Matters
 
+## Home page without the hackathon wording (v1.15, 25 December 2026)
+
+- The "For the judges" section (the hackathon line and the "What is real and what is simulated" table) and the "fictional data is used for the demo" line are gone from `src/pages/Home.tsx`. The table is in git history before this commit.
+- Sample people are still marked inside the app (the desk, Insights, the leaderboard, People near you). Load no sample members once real guests use it.
+- `test/privacy.test.ts` fails if the wording comes back to either page.
+- **Row alignment** (`src/styles-zap.css`): a card with less text than its neighbours had its lines stretched apart, so headings and numbers in a row did not line up. Fixed for trust cards, desk tiles, game tiles and hub rows; 24 screens checked at 820 and 1440px.
+
 ## Privacy page and landscape video (v1.14, 25 December 2026)
 
 - **Privacy page** (`src/pages/Privacy.tsx`): the draft wording and the "[CONFIRM WITH CHURCH]" placeholder are gone. It was rewritten from what the code does: the card, the app, the desk, who sees what, what the AI sees, the companies that run the app, and how to ask for changes (in person at a service). `test/privacy.test.ts` fails if a placeholder comes back.
