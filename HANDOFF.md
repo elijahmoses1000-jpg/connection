@@ -1,5 +1,9 @@
 # Handoff: Connection Matters
 
+## Play page spacing (v1.16, 25 December 2026)
+
+- The hub streak box had no border and its own line spacing, so it sat 3 to 6px off the two score boxes beside it. All three now match, and on phones the streak box and the "My points go to" list fill the row (`src/styles-zap.css`). Measured at 320, 390, 600, 820, 1024 and 1440px; the 24-screen alignment scan reports nothing.
+
 ## Home page without the hackathon wording (v1.15, 25 December 2026)
 
 - The "For the judges" section (the hackathon line and the "What is real and what is simulated" table) and the "fictional data is used for the demo" line are gone from `src/pages/Home.tsx`. The table is in git history before this commit.

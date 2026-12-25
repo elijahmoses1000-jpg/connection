@@ -2220,3 +2220,21 @@ main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; col
 .sneat.zap .wave {
   align-content: start;
 }
+
+/* v1.16: the hub streak box lines up with the two score boxes beside it, and fills its row on phones. */
+.zap .play-stats > div {
+  align-content: start;
+}
+.sneat.zap .play-stats > .streak {
+  border: 2px solid rgb(255 201 20 / 0.28);
+  font-size: inherit;
+  font-weight: inherit;
+}
+@media (max-width: 30.49rem) {
+  .play-stats > .streak {
+    grid-column: 1 / -1;
+  }
+  .hub-pick {
+    max-width: none;
+  }
+}
