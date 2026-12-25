@@ -3,6 +3,7 @@
 ## Privacy page and landscape video (v1.14, 25 December 2026)
 
 - **Privacy page** (`src/pages/Privacy.tsx`): the draft wording and the "[CONFIRM WITH CHURCH]" placeholder are gone. It was rewritten from what the code does: the card, the app, the desk, who sees what, what the AI sees, the companies that run the app, and how to ask for changes (in person at a service). `test/privacy.test.ts` fails if a placeholder comes back.
+- **Red tile** (`src/styles-zap.css`): the number of people still waiting was dark red on red on the desk and the Command centre; it is now night on red. The v1.13 check missed it because no one was overdue in its data.
 - When you change what is collected, sent to AI, or shared, change this page in the same commit.
 - **Still for TWB:** the church should read and approve the wording, and may want to add a contact email. The code has none.
 - **Known gap:** deleting a person's record (`POST /api/admin/person/:id/delete`) does not remove their hub posts or event replies. The page says hub posts are separate. There is no button for the team to take a post down yet.

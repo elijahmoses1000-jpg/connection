@@ -2205,3 +2205,9 @@ main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; col
     padding-right: 0.75rem;
   }
 }
+
+/* v1.14: the red tile (people still waiting) printed its number dark red on red. */
+.sneat.zap .metric.alert strong,
+.sneat.zap .metric.alert span {
+  color: var(--z-night);
+}
