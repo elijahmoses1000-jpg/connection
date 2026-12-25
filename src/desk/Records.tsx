@@ -254,7 +254,7 @@ export function RetentionPage() {
       {!rows ? (
         <Skeleton lines={5} />
       ) : (
-        <table className="people-table">
+        <table className="people-table compact">
           <thead>
             <tr>
               <th>Week of first visit</th>

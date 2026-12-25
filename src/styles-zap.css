@@ -1936,3 +1936,272 @@ main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; col
   text-transform: uppercase;
   color: var(--z-volt, #ffc914);
 }
+
+/* ---------- v1.13: spacing, alignment and contrast fixes from a full sweep of every screen ---------- */
+
+/* Site header: the three links need about 70rem beside the buttons; below that "Open the app" spilled past the bar. */
+@media (max-width: 69.99rem) {
+  .site-nav .nav-links {
+    display: none;
+  }
+}
+@media (max-width: 30rem) {
+  .sneat .site-nav .inner {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .site-nav .nav-actions {
+    gap: 0.4rem;
+  }
+  .site-nav .nav-actions .btn {
+    padding-inline: 0.7rem;
+  }
+}
+.wordmark .mark {
+  flex-shrink: 0;
+}
+
+/* Cards that used to be hairline rows sat edge to edge once they became paper cards. */
+.zap .groups,
+.zap .communities {
+  gap: 1.1rem;
+}
+.zap .group {
+  align-content: start;
+}
+.zap .services {
+  margin-block: 1.5rem 2.25rem;
+}
+
+/* A form, field, table or tile row that follows text or a notice keeps its distance. */
+.zap p + .form-grid,
+.zap p + .search-row,
+.zap p + .people-table,
+.zap .people-table + p,
+.zap p + .city-map,
+.zap .row + .form-grid,
+.zap .notice + .tiles,
+.zap h2 + .chips {
+  margin-top: 1rem;
+}
+
+/* The service name on the first-timer card had no room inside its outline. */
+.visitor-head {
+  gap: 0.75rem;
+}
+.zap .visitor-head .event {
+  max-width: 60%;
+  padding: 0.4rem 0.75rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* Journey bar on a person: the current stage was a filled block with its label cut off. */
+.zap .journey button {
+  align-content: start;
+  min-width: 0;
+}
+.zap .journey [aria-current='step'] {
+  background: transparent;
+  color: var(--z-volt);
+}
+@media (max-width: 47.99rem) {
+  .zap .journey {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem 0.6rem;
+  }
+}
+
+/* Tables on phones: each cell carried its own line and desktop padding inside the stacked row. */
+@media (max-width: 47.99rem) {
+  .sneat .people-table:not(.compact) td {
+    padding: 0;
+    border: 0;
+  }
+  .sneat .people-table th.hide-sm {
+    display: none;
+  }
+  .sneat .people-table.compact {
+    display: table;
+    table-layout: auto;
+  }
+  .sneat .people-table.compact th,
+  .sneat .people-table.compact td {
+    padding-inline: 0.35rem;
+    letter-spacing: 0;
+    overflow-wrap: normal;
+  }
+  /* Team: one person per block, with the groups a leader leads (they could not be chosen on a phone before). */
+  .sneat .team-table.compact,
+  .sneat .team-table.compact tbody {
+    display: block;
+  }
+  .sneat .team-table.compact thead {
+    display: none;
+  }
+  .sneat .team-table.compact tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sneat .team-table.compact th,
+  .sneat .team-table.compact td {
+    padding: 0;
+    border: 0;
+  }
+  .sneat .team-table.compact td.hide-sm:has(.chip-set) {
+    display: block;
+  }
+  .sneat .team-table.compact td:empty {
+    display: none;
+  }
+  .sneat .team-table select {
+    width: 100%;
+  }
+}
+
+/* Sunday demo steps on phones: the button sat in the number's column and squeezed the text to a strip. */
+@media (max-width: 39.99rem) {
+  .steps li > div:last-child {
+    grid-column: 2;
+  }
+  .steps li > div:last-child:empty {
+    display: none;
+  }
+}
+
+/* Week labels under a bar chart printed over "Show as a table". */
+.vbars {
+  margin-bottom: 2.5rem;
+}
+.vb {
+  min-width: 0;
+}
+.vb-label {
+  white-space: nowrap;
+}
+@media (max-width: 47.99rem) {
+  .vb:nth-last-child(even) .vb-label {
+    visibility: hidden;
+  }
+}
+
+/* The alert tile takes the same label size as its neighbours. */
+.sneat .tile.metric > .tile-label {
+  font-size: 0.72rem;
+}
+.sneat .tile.metric > .small {
+  order: 3;
+  font-family: var(--z-display);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Contrast (AA): text that was the same tone as what it sits on. */
+.sneat.zap .chip[aria-pressed='true'],
+.sneat.zap .chip[aria-selected='true'] {
+  background: var(--z-volt);
+  border-color: var(--z-night);
+  color: var(--z-night);
+}
+.zap .stand,
+.zap .stand p {
+  color: var(--z-bone);
+}
+.zap .content-footer {
+  color: rgb(242 235 221 / 0.68);
+}
+.zap .m-card.dose .eyebrow,
+.zap .m-card.dose .hint {
+  color: var(--z-night);
+}
+.zap .panel .segmented button,
+.zap .m-card .segmented button {
+  color: var(--z-night);
+}
+.zap .game-tile.room,
+.zap .game-tile.room strong,
+.zap .game-tile.room span,
+.zap .game-tile.room svg {
+  color: var(--z-night);
+}
+.board li:nth-child(-n + 3) .rank {
+  color: #7a4d00;
+}
+
+/* The last row of a table with row headings kept half a line under its first cell. */
+.sneat .people-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.sneat .people-table.compact th:first-child,
+.sneat .people-table.compact td:first-child {
+  padding-left: 0.75rem;
+}
+.sneat .panel .people-table.compact th:first-child,
+.sneat .panel .people-table.compact td:first-child {
+  padding-left: 0;
+}
+.sneat .people-table.compact th:last-child,
+.sneat .people-table.compact td:last-child {
+  padding-right: 0.75rem;
+}
+.sneat .tile.metric > .tile-label {
+  color: var(--z-night);
+}
+
+/* Page buttons stay beside the title on wide screens, however long the introduction is. */
+@media (min-width: 64rem) {
+  .sneat .page-head {
+    flex-wrap: nowrap;
+  }
+  .sneat .page-head > :first-child {
+    min-width: 0;
+  }
+  .sneat .page-head > :not(:first-child) {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 22rem) {
+  .gate-box .btn.block {
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Plain buttons on the night ground turned bone-on-white under the pointer, so their label vanished. */
+.sneat.zap .btn:not(.quiet):hover {
+  color: var(--z-night);
+}
+.sneat.zap .site-nav .btn.quiet:hover,
+.sneat.zap .page-head .btn.quiet:hover {
+  color: var(--z-bone);
+}
+
+/* The thank-you card after the first-timer card became paper in v1.7 but had no room inside. */
+.zap .thanks {
+  margin-top: 1.5rem;
+  padding: 1.5rem 1.25rem 1.75rem;
+}
+
+/* Growth report draft: labels touched the field above; hub posts touched the box for a new one. */
+.report .field {
+  margin-top: 1rem;
+}
+.hub-posts > * + .m-feed {
+  margin-top: 0.9rem;
+}
+.sneat.zap .tile.metric > .tile-label {
+  color: var(--z-night);
+}
+.zap .install-head .icon-btn {
+  color: var(--z-night);
+}
+@media (max-width: 47.99rem) {
+  .sneat .people-table.compact th:has(+ .hide-sm),
+  .sneat .people-table.compact td:has(+ .hide-sm) {
+    padding-right: 0.75rem;
+  }
+}

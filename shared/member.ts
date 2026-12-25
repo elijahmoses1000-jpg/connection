@@ -178,6 +178,9 @@ const HA: Partial<Strings> = {
 
 const ALL: Record<string, Partial<Strings>> = { en: EN, pcm: PCM, yo: YO, ig: IG, ha: HA };
 
+/** "1 member", "12 members". Only English changes the word; the other languages use one word for both. */
+export const memberCount = (n: number, w: { members: string }) => `${n} ${n === 1 && w.members === 'members' ? 'member' : w.members}`;
+
 export function words(lang: string): Strings {
   return { ...EN, ...(ALL[lang] ?? {}) };
 }

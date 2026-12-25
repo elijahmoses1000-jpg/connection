@@ -1,3 +1,4 @@
+import { memberCount } from '../../shared/member';
 import { MagnifyingGlass } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { Skeleton } from '../ui';
@@ -23,7 +24,7 @@ export function HubCardView({ h, onJoin, busy }: { h: HubCard; onJoin: (h: HubCa
         <span className="small muted">{h.description}</span>
         {h.why && <span className="small why-line">{h.why}</span>}
         <span className="tiny muted">
-          {h.members ? `${h.members} ${w.members}` : 'Be one of the first to join'}
+          {h.members ? memberCount(h.members, w) : 'Be one of the first to join'}
           {h.posts ? `, ${h.posts} posts` : ''}
         </span>
       </a>

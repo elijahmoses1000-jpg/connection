@@ -192,8 +192,10 @@ export default function CityMap({ areas, churchLabel = 'TWB, Ikoyi', label, heig
         const lw = o.l.w ?? 0;
         const lh = o.l.h ?? 0;
         let top = o.y;
+        // v1.13: near the edge of a narrow map, the label slides in so its name is never cut off.
+        const x = Math.min(Math.max(o.x, lw / 2 + 4), Math.max(lw / 2 + 4, w - lw / 2 - 4));
         for (let tries = 0; tries < 6; tries++) {
-          const box = { l: o.x - lw / 2 - 3, r: o.x + lw / 2 + 3, t: top - lh * 1.3 - 3, b: top - lh * 0.3 + 3 };
+          const box = { l: x - lw / 2 - 3, r: x + lw / 2 + 3, t: top - lh * 1.3 - 3, b: top - lh * 0.3 + 3 };
           const hit = placed.find(p => box.l < p.r && box.r > p.l && box.t < p.b && box.b > p.t);
           if (!hit) {
             placed.push(box);
@@ -201,7 +203,7 @@ export default function CityMap({ areas, churchLabel = 'TWB, Ikoyi', label, heig
           }
           top -= box.b - hit.t + 1;
         }
-        o.l.el.style.left = `${o.x}px`;
+        o.l.el.style.left = `${x}px`;
         o.l.el.style.top = `${top}px`;
       }
     };

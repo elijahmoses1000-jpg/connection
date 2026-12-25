@@ -1,5 +1,18 @@
 # Handoff: Connection Matters
 
+## Full review: spacing, alignment, contrast (v1.13, 25 December 2026)
+
+Asked for: review everything; no errors, no padding, margin or layout errors, everything in sync.
+
+- **Layout** (`src/styles-zap.css`, v1.13 block): "Open the app" spilled out of the site header at 375px and 1024px; ministry cards sat edge to edge; the thank-you card had no padding; the journey bar cut off "Welcomed"; Sunday demo steps were squeezed on phones; chart week labels printed over "Show as a table"; stacked tables carried desktop padding and stray lines; form labels touched the text or field above; map labels were cut at the edge (`src/three/CityMap.tsx`).
+- **Contrast:** plain buttons on the night ground turned white on white on hover (16 buttons); selected tabs were white on yellow; the QR stand caption was dark on dark; smaller AA fixes.
+- **Team page on phones:** one block per person, and a group leader's groups can now be chosen (that column was hidden).
+- **Words:** "1 member", not "1 members" (`memberCount` in `shared/member.ts`).
+- Service worker cache is `connection-v8`.
+- **Checked** on a local copy with the in-memory backend: 31 screens at 320 to 1440px with no spills, clipped text, overlaps or page errors; 405 buttons, chips and menu links hovered; the card, desk, lounge, groups, exports, member sign-up, hub, CareX, games pages opened (not played through), sheets and offline journeys. 151 unit tests, typecheck and build pass.
+- **Not checked:** live AI answers, real phones, push notifications, and map tiles (blocked on the test network).
+- **For TWB to supply:** the public privacy page still shows "[CONFIRM WITH CHURCH: a contact email for requests.]" and says it is a hackathon draft.
+
 ## Ten church games (13 December 2026)
 
 Asked for: more games, from 4 to 10, well aligned and in sync.

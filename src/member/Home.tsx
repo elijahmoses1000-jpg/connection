@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarCheck, ChatsCircle, HandHeart, ShareNetwork, UserPlus } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
-import { MOODS } from '../../shared/member';
+import { memberCount, MOODS } from '../../shared/member';
 import { ShareSheet, type ShareContent } from './Share';
 import { Skeleton } from '../ui';
 import { memberError } from './Shell';
@@ -297,7 +297,7 @@ export function MemberHome() {
                     <a href={`#/app/hub?id=${encodeURIComponent(h.id)}`} className="m-hub">
                       <strong>{h.name}</strong>
                       {h.why && <span>{h.why}</span>}
-                      <span className="tiny muted">{h.members ? `${h.members} ${w.members}` : 'Be one of the first to join'}</span>
+                      <span className="tiny muted">{h.members ? memberCount(h.members, w) : 'Be one of the first to join'}</span>
                     </a>
                   </li>
                 ))}

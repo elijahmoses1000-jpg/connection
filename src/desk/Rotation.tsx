@@ -62,8 +62,8 @@ export function RotationPage() {
         {CYCLES.map(c => (
           <button key={c.id} type="button" role="tab" className="chip" aria-selected={cycle === c.id} aria-pressed={cycle === c.id} onClick={() => setCycle(c.id)}>
             {c.label}
+            {data?.openWindow === c.id && ', open today'}
             {data && <span className="count">{data.counts[c.id]}</span>}
-            {data?.openWindow === c.id && <span className="count">, open today</span>}
           </button>
         ))}
       </div>

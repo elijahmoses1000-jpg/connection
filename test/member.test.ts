@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { carexRoute, parseReport, postPreCheck } from '../backend/carex-rules';
-import { AREA_CENTRES, nearestArea, verseFor, weekStreak, words } from '../shared/member';
+import { AREA_CENTRES, memberCount, nearestArea, verseFor, weekStreak, words } from '../shared/member';
 
 describe('the neighbourhood map', () => {
   it('finds the nearest neighbourhood from a point on the phone', () => {
@@ -64,5 +64,13 @@ describe('member app basics', () => {
   it('falls back to English for words a translation does not have yet', () => {
     expect(words('yo').join).toBe('Darapọ̀');
     expect(words('yo').mapTitle).toBe(words('en').mapTitle);
+  });
+});
+
+describe('member counts', () => {
+  it('says one member, and many members', () => {
+    expect(memberCount(1, words('en'))).toBe('1 member');
+    expect(memberCount(12, words('en'))).toBe('12 members');
+    expect(memberCount(1, { members: 'omo ijo' })).toBe('1 omo ijo');
   });
 });

@@ -77,10 +77,10 @@ export function GroupsPage() {
               <p>{g.description}</p>
               <p className="numbers">
                 <span>
-                  <strong>{g.members}</strong> members
+                  <strong>{g.members}</strong> {g.members === 1 ? 'member' : 'members'}
                 </span>
                 <span>
-                  <strong>{g.joining}</strong> newcomers pointed here
+                  <strong>{g.joining}</strong> {g.joining === 1 ? 'newcomer' : 'newcomers'} pointed here
                 </span>
                 {g.quiet > 0 && (
                   <span>
