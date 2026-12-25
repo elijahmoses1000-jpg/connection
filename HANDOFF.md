@@ -13,7 +13,7 @@
 - **Red tile** (`src/styles-zap.css`): the number of people still waiting was dark red on red on the desk and the Command centre; it is now night on red. The v1.13 check missed it because no one was overdue in its data.
 - **Wave columns** (`src/styles-zap.css`): on the desk, a wave with less text than the others had its lines stretched apart; all three now start together.
 - When you change what is collected, sent to AI, or shared, change this page in the same commit.
-- **Landscape video** (`pitch/deliverables/connection-demo-landscape-1920x1080.mp4`): 2:00, 1920x1080, voice-over and captions. The screens are the v1.14 app with fictional people. The card, the welcome message, the call note and the group visit follow one guest. Rebuild steps are in `pitch/README.md`. The older 3:37 square video is unchanged.
+- **Landscape video** (`pitch/deliverables/connection-demo-landscape-1920x1080.mp4`): 2:00, 1920x1080, voice-over and captions. The screens are the v1.15 app with fictional people. The card, the welcome message, the call note and the group visit follow one guest. Rebuild steps are in `pitch/README.md`. The older 3:37 square video is unchanged.
 - **Still for TWB:** the church should read and approve the wording, and may want to add a contact email. The code has none.
 - **Known gap:** deleting a person's record (`POST /api/admin/person/:id/delete`) does not remove their hub posts or event replies. The page says hub posts are separate. There is no button for the team to take a post down yet.
 
