@@ -1,0 +1,20 @@
+// node render.cjs <work dir> [stills]: composes the captured frames (cap.js) and the voice (tts.py) into a 1920x1080 MP4.
+const {chromium}=require('playwright');const fs=require('fs'),path=require('path'),http=require('http'),{spawn,execFileSync}=require('child_process');
+const W=path.resolve(process.argv[2]),stills=process.argv[3]==='stills',ROOT=path.resolve(__dirname,'../..'),TOTAL=120,FPS=30;
+const V=JSON.parse(fs.readFileSync(W+'/durs.json'));const fix=s=>s.replace('Care X','CareX').replace('at T W B connect, dot vercel, dot app.','at twbconnect.vercel.app.');
+const order=['open','problem','card','lounge','desk','welcome','rotation','group','member','carex','leaders','privacy','any','end'],GAP=.22,LEAD=.55;
+const sc=order.map(k=>{let t=LEAD;const lines=V[k].map(([s,d],i)=>{const o={s:fix(s),d,t,f:`${k}${i}.wav`};t+=d+GAP;return o});return{key:k,lines,dur:t-GAP+.5}});
+const sum=()=>sc.reduce((a,s)=>a+s.dur,0),extra=TOTAL-sum();if(extra<0)throw new Error('voice too long by '+-extra);const w={card:2.2,end:2.2,rotation:1.4,open:.6,problem:.8},ws=sc.reduce((a,s)=>a+(w[s.key]??1),0);
+sc.forEach(s=>{s.dur=Math.round((s.dur+extra*(w[s.key]??1)/ws)*FPS)/FPS});sc.at(-1).dur+=TOTAL-sum();let f0=0;sc.forEach(s=>{s.t0=f0;f0+=s.dur;s.total=TOTAL});
+const caps=Object.fromEntries(fs.readdirSync(W+'/f').filter(f=>f.endsWith('.json')).map(f=>[f.slice(0,-5),JSON.parse(fs.readFileSync(W+'/f/'+f))]));
+const mt={html:'text/html',svg:'image/svg+xml',jpg:'image/jpeg',woff2:'font/woff2'};
+const srv=http.createServer((q,r)=>{const u=q.url;const f=u==='/'?__dirname+'/film.html':u==='/qr.svg'?ROOT+'/pitch/deliverables/qr-twbconnect.svg':u.startsWith('/nm/')?ROOT+'/node_modules/'+u.slice(4):W+u;if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':mt[f.split('.').pop()]??''});r.end(fs.readFileSync(f))}).listen(0,'127.0.0.1',async()=>{
+ const b=await chromium.launch();fs.mkdirSync(W+'/seg',{recursive:true});
+ const jobs=[...sc].sort((a,b)=>b.dur-a.dur);const worker=async()=>{const p=await b.newPage({viewport:{width:1920,height:1080}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(`http://127.0.0.1:${srv.address().port}/`);let s;while((s=jobs.shift())){await p.evaluate(([s,c])=>setup(s,c),[s,caps]);
+  if(stills){for(const q of[.3,.62,.9]){await p.evaluate(t=>seek(t),s.dur*q);await p.screenshot({path:`${W}/seg/${s.key}-${q}.jpg`,type:'jpeg'})}continue}
+  const N=Math.round(s.dur*FPS),ff=spawn('ffmpeg',['-v','error','-y','-f','image2pipe','-framerate',FPS,'-c:v','mjpeg','-i','-','-c:v','libx264','-preset','medium','-crf','17','-vf','scale=out_range=tv:out_color_matrix=bt709,format=yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-threads','1',`${W}/seg/${s.key}.mp4`],{stdio:['pipe','inherit','inherit']});const closed=new Promise(r=>ff.on('close',r));
+  for(let i=0;i<N;i++){await p.evaluate(t=>seek(t),i/FPS);const im=await p.screenshot({type:'jpeg',quality:95});if(!ff.stdin.write(im))await new Promise(r=>ff.stdin.once('drain',r))}ff.stdin.end();await closed;console.log(s.key,N)}};
+ await Promise.all([0,1,2,3].map(worker));await b.close();srv.close();fs.writeFileSync(W+'/timeline.json',JSON.stringify(sc,null,1));if(stills)return;
+ fs.writeFileSync(W+'/seg/list.txt',sc.map(s=>`file '${s.key}.mp4'`).join('\n'));const L=sc.flatMap(s=>s.lines.map(l=>({f:l.f,t:s.t0+l.t})));
+ execFileSync('ffmpeg',['-v','error','-y',...L.flatMap(l=>['-i',W+'/'+l.f]),'-filter_complex',L.map((l,i)=>`[${i}:a]aresample=48000,adelay=${Math.round(l.t*1000)}:all=1[a${i}];`).join('')+L.map((_,i)=>`[a${i}]`).join('')+`amix=inputs=${L.length}:normalize=0,apad,atrim=0:${TOTAL},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,volume=-2.5dB,pan=stereo|c0=c0|c1=c0[o]`,'-map','[o]','-t',TOTAL,W+'/seg/voice.wav']);
+ execFileSync('ffmpeg',['-v','error','-y','-f','concat','-safe','0','-i',W+'/seg/list.txt','-i',W+'/seg/voice.wav','-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k','-t',TOTAL,'-movflags','+faststart',W+'/connection-landscape-2min.mp4']);console.log('done')});

@@ -2211,3 +2211,8 @@ main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; col
 .sneat.zap .metric.alert span {
   color: var(--z-night);
 }
+
+/* v1.14: a wave column with less text than its neighbours stretched its lines apart. */
+.sneat.zap .wave {
+  align-content: start;
+}
