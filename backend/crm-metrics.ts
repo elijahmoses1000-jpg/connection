@@ -253,7 +253,8 @@ export function auditView(rows: AuditRow[], names: Map<string, string>, staff: (
       at: r.at,
       by: r.by ? staff(r.by) : 'System',
       person: names.get(r.personId) ?? 'Removed record',
-      personId: names.has(r.personId) ? r.personId : null,
+      // v1.6: team, group and settings changes are logged under a label, not a person, so they have no link.
+      personId: names.has(r.personId) && !/^(team|group|desk)-/.test(r.personId) ? r.personId : null,
       text: r.text,
     }))
     .filter(r => !q || `${r.by} ${r.person} ${r.text}`.toLowerCase().includes(q))

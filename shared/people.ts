@@ -40,6 +40,10 @@ export interface Volunteer {
   role: string;
   area: string;
   pastoral?: boolean;
+  /** v1.9: added by the lead on the Team page (not one of the built-in demo team). */
+  added?: boolean;
+  /** v1.9: no longer on the team. Kept so their past calls and notes still show their name; they cannot sign in. */
+  left?: boolean;
 }
 
 // Fictional Red Carpet team for the demo.
@@ -54,6 +58,28 @@ export const VOLUNTEERS: Volunteer[] = [
 
 export const volunteerName = (id: string | null | undefined) =>
   VOLUNTEERS.find(v => v.id === id)?.name ?? id ?? '';
+
+const BUILT_IN = VOLUNTEERS.length;
+
+/** v1.9: the team as the lead has shaped it: members they added (after the built-in six), and anyone who has left.
+ *  The server loads it from its own table on every request; the desk gets it from /api/admin/check. The list is
+ *  changed in place, so every import sees the same team. */
+export function applyTeam(rows: Volunteer[]) {
+  for (const b of VOLUNTEERS.slice(0, BUILT_IN)) b.left = rows.some(r => r.id === b.id && r.left);
+  const added = rows.filter(v => v.id && !VOLUNTEERS.slice(0, BUILT_IN).some(b => b.id === v.id)).map(v => ({ ...v, added: true }));
+  VOLUNTEERS.splice(BUILT_IN, VOLUNTEERS.length - BUILT_IN, ...added);
+}
+
+/** Team members who can still sign in and be given follow-ups. */
+export const activeVolunteers = () => VOLUNTEERS.filter(v => !v.left);
+
+/** A short id for a new team member, from their name, that no one else has. */
+export function newVolunteerId(name: string, taken: string[]): string {
+  const base = name.toLowerCase().replace(/^pastor\s+/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '').split('-')[0].slice(0, 16) || 'team';
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}${n}`;
+  return id;
+}
 
 export interface Group {
   id: string;
@@ -339,12 +365,13 @@ export interface Pattern {
 }
 
 /** Someone who came regularly and then stopped. A person would only spot this by reading every register. */
-export function attendancePattern(attended: boolean[]): Pattern {
+/** `quietAfter`: weeks away before someone counts as gone quiet (a desk setting since v1.6, default 3). */
+export function attendancePattern(attended: boolean[], quietAfter = 3): Pattern {
   let missed = 0;
   for (let i = attended.length - 1; i >= 0 && !attended[i]; i--) missed++;
   const window = attended.slice(Math.max(0, attended.length - missed - 8), attended.length - missed);
   const before = window.filter(Boolean).length;
-  const quiet = missed >= 3 && before >= 5;
+  const quiet = missed >= quietAfter && before >= 5;
   return {
     quiet,
     missed,
@@ -480,8 +507,8 @@ export function simulatedMembers(count = 500): Member[] {
 
 /** Suggests who should follow up: a volunteer near them, with the lightest load. Care goes to the pastor. */
 export function suggestAssignee(area: string | null, openLoad: Record<string, number>, care = false): string {
-  if (care) return VOLUNTEERS.find(v => v.pastoral)!.id;
-  const team = VOLUNTEERS.filter(v => !v.pastoral);
+  if (care) return (VOLUNTEERS.find(v => v.pastoral && !v.left) ?? VOLUNTEERS.find(v => v.pastoral)!).id;
+  const team = VOLUNTEERS.filter(v => !v.pastoral && !v.left);
   // Lower is better: each open follow-up counts 1; living in the same area is worth 1.5.
   const score = (v: Volunteer) => (openLoad[v.id] ?? 0) - (v.area === area ? 1.5 : 0);
   const sorted = [...team].sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));

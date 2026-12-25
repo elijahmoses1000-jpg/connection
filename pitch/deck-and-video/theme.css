@@ -1,0 +1,17 @@
+@font-face { font-family: 'Brico'; src: url('../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; }
+@font-face { font-family: 'Azeret'; src: url('../../node_modules/@fontsource/azeret-mono/files/azeret-mono-latin-500-normal.woff2') format('woff2'); font-weight: 500; }
+:root {
+  --indigo: #1b1a3f; --indigo2: #26255a; --bone: #f2ebdd; --paper: #faf6ee; --volt: #ffc914; --bio: #3fe0c5; --lilac: #a99bff; --verm: #f2472b; --ink: #1b1a3f; --muted: #5b5a7a;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--indigo); }
+body { font-family: 'Brico', sans-serif; color: var(--bone); -webkit-font-smoothing: antialiased; }
+.mono { font-family: 'Azeret', monospace; letter-spacing: .06em; text-transform: uppercase; }
+h1, h2, h3, .big { font-weight: 800; letter-spacing: -0.02em; line-height: 1.02; }
+.volt { color: var(--volt); } .bio { color: var(--bio); } .lilac { color: var(--lilac); } .verm { color: var(--verm); }
+.lip { border: 4px solid var(--indigo); box-shadow: 0 10px 0 var(--indigo); }
+.card { background: var(--paper); color: var(--ink); border-radius: 28px; }
+.shot { border-radius: 22px; overflow: hidden; border: 4px solid #0e0d26; box-shadow: 0 18px 0 rgba(0,0,0,.35); background: #0e0d26; }
+.shot img { display: block; width: 100%; }
+.icon svg { width: 100%; height: 100%; display: block; }
+.chip { display: inline-flex; align-items: center; gap: 14px; padding: 14px 26px; border-radius: 999px; font-weight: 700; }

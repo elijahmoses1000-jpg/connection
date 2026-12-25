@@ -1,0 +1,2240 @@
+/*
+ * v1.7 "Zap" theme: one look for the public site, the first-timer card, the member app and the church-team desk.
+ * Learned from ZapX (zapx.verionx.org): a deep indigo ground, bone-coloured paper cards with a solid "lip" under them,
+ * cards you can press (they sink 4px), a few tickets in signal colours tilted by less than a degree, Bricolage
+ * Grotesque at 800 for headlines and Azeret Mono for small labels and status chips.
+ * It loads last and is switched on by <body class="sneat zap">, so removing the class restores the v1.6 look.
+ *
+ * Two token sets do the work. The ground set (bone ink on indigo) sits on the page; the paper set (indigo ink on bone)
+ * is re-declared on every card-like element, so text inside a card is always dark and text on the page always light.
+ */
+
+.zap,
+.zap .sneat {
+  /* palette */
+  --z-indigo: #1b1a3f;
+  --z-indigo-2: #232257;
+  --z-night: #12112b;
+  --z-slate: #3b4266;
+  --z-bone: #f2ebdd;
+  --z-bone-2: #e3d9c4;
+  --z-paper: #fbf7ee;
+  --z-lip: #b9ad94;
+  --z-volt: #ffc914;
+  --z-volt-lip: #c79500;
+  --z-bio: #3fe0c5;
+  --z-bio-lip: #25a08c;
+  --z-lilac: #a99bff;
+  --z-lilac-lip: #7466c9;
+  --z-verm: #f2472b;
+  --z-verm-lip: #b3200a;
+  --z-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+  --z-mono: 'Azeret Mono', ui-monospace, Consolas, monospace;
+
+  /* ground tokens: light ink on indigo */
+  --bg: var(--z-indigo);
+  --bg-2: var(--z-indigo);
+  --surface: var(--z-indigo-2);
+  --surface-2: #2b2a63;
+  --ink: var(--z-bone);
+  --ink-2: rgb(242 235 221 / 0.84);
+  --ink-3: rgb(242 235 221 / 0.68);
+  --line: rgb(242 235 221 / 0.16);
+  --line-strong: rgb(242 235 221 / 0.3);
+  --accent: var(--z-volt);
+  --accent-hover: #ffd54a;
+  --accent-ink: var(--z-night);
+  --accent-soft: rgb(255 201 20 / 0.16);
+  --warn: #ffd36b;
+  --warn-soft: rgb(255 201 20 / 0.14);
+  --danger: #ff8a73;
+  --danger-soft: rgb(242 71 43 / 0.16);
+  --success: var(--z-bio);
+  --success-soft: rgb(63 224 197 / 0.14);
+  --info: var(--z-lilac);
+  --info-soft: rgb(169 155 255 / 0.16);
+  --shadow: none;
+  --shadow-sm: none;
+  --shadow-lg: 0 12px 0 rgb(0 0 0 / 0.28);
+  --radius-panel: 18px;
+  --radius-input: 12px;
+  --radius-btn: 13px;
+  --font-body: var(--z-display);
+  --font-display: var(--z-display);
+  --font-serif: var(--z-display);
+
+  color-scheme: dark;
+  color: var(--ink-2);
+  background: var(--bg);
+  font-family: var(--z-display);
+}
+
+/* Paper tokens: dark ink on bone, re-declared on everything that is a card, sheet or menu. */
+.zap .panel,
+.zap .tile,
+.zap .metric,
+.zap .m-card,
+.zap .feature,
+.zap .preview,
+.zap .auth-card,
+.zap .thanks,
+.zap .sheet,
+.zap .dropdown-menu,
+.zap .tour-card,
+.zap .cta-band,
+.zap .honest dl,
+.zap .group,
+.zap .m-hub,
+.zap .item.card,
+.zap .z-paper {
+  --surface: var(--z-paper);
+  --surface-2: #efe7d6;
+  --ink: var(--z-night);
+  --ink-2: #2f3558;
+  --ink-3: #555a7a;
+  --line: rgb(18 17 43 / 0.12);
+  --line-strong: rgb(18 17 43 / 0.24);
+  --accent: #4b3fc9;
+  --accent-hover: #3d32ad;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(169 155 255 / 0.28);
+  --warn: #7a4d00;
+  --warn-soft: #ffe7a3;
+  --danger: #b3200a;
+  --danger-soft: #ffd9d1;
+  --success: #116e5d;
+  --success-soft: #c9f5ec;
+  --info: #4b3fc9;
+  --info-soft: #e4e0ff;
+  color: var(--ink-2);
+  color-scheme: light;
+}
+
+body.zap {
+  background: var(--z-indigo);
+}
+
+/* ---------- Type ---------- */
+
+.zap h1,
+.zap h2,
+.zap h3,
+.zap .display,
+.zap .wordmark {
+  font-family: var(--z-display);
+  color: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.zap h1 {
+  font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.zap h2 {
+  font-size: clamp(1.15rem, 1.05rem + 0.4vw, 1.4rem);
+  line-height: 1.15;
+}
+
+.zap .display {
+  font-size: clamp(2.75rem, 1.6rem + 5vw, 5.25rem);
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.zap .z-word {
+  display: inline-block;
+  color: var(--z-volt);
+  transform: rotate(-4deg) translateY(0.04em);
+  text-shadow: 0.06em 0.06em 0 var(--z-verm);
+}
+
+.zap .eyebrow,
+.zap .menu-header,
+.zap .tile-label,
+.zap table th[scope='col'],
+.zap .badge,
+.zap .navbar-title span,
+.zap .step-count,
+.zap .label {
+  font-family: var(--z-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.zap .eyebrow {
+  color: var(--z-bio);
+}
+
+.zap .panel .eyebrow,
+.zap .preview .eyebrow,
+.zap .feature .eyebrow,
+.zap .m-card .eyebrow {
+  color: #116e5d;
+}
+
+.zap a {
+  color: var(--accent);
+}
+
+.zap .muted,
+.zap .hint {
+  color: var(--ink-3);
+}
+
+/* ---------- Cards: paper with a lip, a little like a ticket ---------- */
+
+.zap .panel,
+.zap .m-card,
+.zap .feature,
+.zap .auth-card,
+.zap .thanks,
+.zap .group,
+.zap .honest dl,
+.zap .cta-band {
+  background: var(--z-paper);
+  border: 0;
+  border-radius: 20px 20px 20px 6px;
+  box-shadow: 0 6px 0 var(--z-lip);
+}
+
+.zap .panel.private {
+  box-shadow:
+    inset 0 4px 0 var(--z-verm),
+    0 6px 0 var(--z-lip);
+}
+
+/* Cards that were hairline rows before v1.7 need their own room inside. */
+.zap .group {
+  padding: 1.1rem 1.25rem 1.25rem;
+}
+
+.zap .honest dl {
+  padding: 0.5rem 1.25rem;
+}
+
+.zap .visitor-head .event {
+  background: transparent;
+  border: 2px solid rgb(242 235 221 / 0.25);
+  border-radius: 12px;
+  color: var(--z-bone);
+  box-shadow: none;
+  font-family: var(--z-mono);
+  font-size: 0.72rem;
+}
+
+/* Stat tiles become coloured tickets: volt, bone, bio, lilac, each tilted a hair. */
+.zap .tiles,
+.zap .metrics {
+  gap: 0.9rem;
+}
+
+.zap .tile,
+.zap .metric {
+  border: 0;
+  border-radius: 18px 18px 18px 5px;
+  background: var(--z-bone);
+  box-shadow: 0 6px 0 var(--z-lip);
+  transition:
+    transform 0.14s var(--ease, ease),
+    box-shadow 0.14s var(--ease, ease);
+}
+
+.zap .tile:nth-child(4n + 1),
+.zap .metric:nth-child(4n + 1) {
+  background: var(--z-volt);
+  box-shadow: 0 6px 0 var(--z-volt-lip);
+  transform: rotate(-0.6deg);
+}
+
+.zap .tile:nth-child(4n + 2),
+.zap .metric:nth-child(4n + 2) {
+  transform: rotate(0.4deg);
+}
+
+.zap .tile:nth-child(4n + 3),
+.zap .metric:nth-child(4n + 3) {
+  background: var(--z-bio);
+  box-shadow: 0 6px 0 var(--z-bio-lip);
+  transform: rotate(-0.3deg);
+}
+
+.zap .tile:nth-child(4n + 4),
+.zap .metric:nth-child(4n + 4) {
+  background: var(--z-lilac);
+  box-shadow: 0 6px 0 var(--z-lilac-lip);
+  transform: rotate(0.5deg);
+}
+
+.zap .tile:hover,
+.zap .metric:hover {
+  transform: translateY(-2px) rotate(0);
+}
+
+.zap .tile .muted,
+.zap .tile .small,
+.zap .metric .muted {
+  color: #2f3558;
+}
+
+.zap .tile-label {
+  color: var(--z-night);
+  opacity: 0.8;
+}
+
+.zap .tile-value,
+.zap .metric strong {
+  font-family: var(--z-display);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--z-night);
+}
+
+.zap .metric.alert {
+  background: var(--z-verm);
+  box-shadow: 0 6px 0 var(--z-verm-lip);
+}
+
+/* ---------- Buttons: press them and they sink ---------- */
+
+.zap .btn {
+  border: 2px solid var(--z-night);
+  border-radius: var(--radius-btn);
+  background: var(--z-bone);
+  color: var(--z-night);
+  font-family: var(--z-display);
+  font-weight: 700;
+  box-shadow: 0 4px 0 var(--z-night);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease,
+    background 0.15s ease;
+}
+
+.zap .btn:hover {
+  background: #fff;
+  opacity: 1;
+}
+
+.zap .btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--z-night);
+}
+
+.zap .btn.primary,
+.zap .btn.ink {
+  background: var(--z-volt);
+  color: var(--z-night);
+  border-color: var(--z-night);
+  box-shadow: 0 4px 0 var(--z-night);
+}
+
+.zap .btn.primary:hover,
+.zap .btn.ink:hover {
+  background: #ffd54a;
+}
+
+.zap .btn.danger {
+  background: var(--z-verm);
+  color: var(--z-night);
+}
+
+.zap .btn.quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 2px dashed var(--line-strong);
+  box-shadow: none;
+}
+
+.zap .btn.quiet:hover {
+  background: var(--accent-soft);
+}
+
+.zap .btn:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+  transform: none;
+}
+
+/* On the indigo ground the ink lip vanishes, so ground buttons get a bone outline and a darker lip. */
+.zap .site-nav .btn,
+.zap .hero .btn,
+.zap .page-head .btn,
+.zap .layout-navbar .btn {
+  box-shadow: 0 4px 0 #0b0a1e;
+}
+
+.zap .site-nav .btn.quiet,
+.zap .page-head .btn.quiet {
+  color: var(--z-bone);
+  border-color: rgb(242 235 221 / 0.45);
+  box-shadow: none;
+}
+
+/* ---------- Pills, chips, badges: mono, round ---------- */
+
+.zap .pill,
+.zap .chip,
+.zap .badge,
+.zap .label {
+  border-radius: 99px;
+  font-family: var(--z-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.zap .pill {
+  border: 0;
+  background: var(--z-night);
+  color: var(--z-bone);
+}
+
+.zap .pill.accent {
+  background: var(--z-volt);
+  color: var(--z-night);
+}
+
+.zap .pill.warn {
+  background: #ffe7a3;
+  color: #5a3a00;
+}
+
+.zap .pill.danger {
+  background: var(--z-verm);
+  color: var(--z-night);
+}
+
+.zap .chip {
+  border: 2px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--z-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.zap .chip[aria-pressed='true'],
+.zap .chip.on,
+.zap .chip:has(input:checked) {
+  background: var(--z-volt);
+  border-color: var(--z-night);
+  color: var(--z-night);
+}
+
+.zap .badge {
+  border: 2px solid rgb(242 235 221 / 0.3);
+  background: transparent;
+  color: var(--z-bone);
+}
+
+.zap .badge span {
+  background: var(--z-verm);
+  color: var(--z-night);
+  border-radius: 99px;
+}
+
+/* ---------- Forms ---------- */
+
+.zap input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.zap select,
+.zap textarea {
+  border: 2px solid var(--z-night);
+  border-radius: var(--radius-input);
+  background: #fffdf8;
+  color: var(--z-night);
+  font-family: var(--z-display);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.zap input::placeholder,
+.zap textarea::placeholder {
+  color: rgb(18 17 43 / 0.42);
+  font-weight: 500;
+}
+
+.zap input:focus-visible,
+.zap select:focus-visible,
+.zap textarea:focus-visible {
+  outline: 3px solid var(--z-volt);
+  outline-offset: 2px;
+  border-color: var(--z-night);
+}
+
+.zap input[type='checkbox'],
+.zap input[type='radio'] {
+  accent-color: var(--z-volt);
+}
+
+.zap .panel input[type='checkbox'] {
+  accent-color: #4b3fc9;
+}
+
+.zap .field > label,
+.zap label.field > span:first-child {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.zap .check {
+  border: 2px solid var(--line-strong);
+  border-radius: 14px;
+  background: transparent;
+}
+
+.zap :focus-visible {
+  outline: 3px solid var(--z-volt);
+  outline-offset: 2px;
+}
+
+.zap .segmented {
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.22);
+  border: 0;
+}
+
+.zap .segmented button[aria-pressed='true'],
+.zap .segmented button[aria-selected='true'] {
+  background: var(--z-volt);
+  color: var(--z-night);
+  box-shadow: 0 3px 0 var(--z-volt-lip);
+}
+
+/* ---------- Notices ---------- */
+
+.zap .notice {
+  border: 0;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--z-bone);
+  color: var(--z-night);
+  box-shadow: 0 4px 0 var(--z-lip);
+}
+
+.zap .notice.error {
+  background: #ffd9d1;
+  color: #7a1505;
+  box-shadow: 0 4px 0 var(--z-verm);
+}
+
+.zap .notice.good {
+  background: #c9f5ec;
+  color: #0c4a3f;
+  box-shadow: 0 4px 0 var(--z-bio-lip);
+}
+
+.zap .notice.warn {
+  background: #ffe7a3;
+  color: #4d3200;
+  box-shadow: 0 4px 0 var(--z-volt-lip);
+}
+
+.zap .notice.info {
+  background: #e4e0ff;
+  color: #2a2280;
+  box-shadow: 0 4px 0 var(--z-lilac-lip);
+}
+
+.zap .notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* ---------- Tables (always on paper) ---------- */
+
+.zap .people-table th[scope='col'],
+.zap table th[scope='col'] {
+  color: var(--ink-3);
+  background: transparent;
+  border-bottom: 2px solid var(--z-night);
+}
+
+.zap .people-table td,
+.zap .people-table th[scope='row'] {
+  border-color: var(--line);
+}
+
+.zap .people-table tbody tr:hover {
+  background: rgb(255 201 20 / 0.14);
+}
+
+/* ---------- Brand mark ---------- */
+
+.zap .wordmark {
+  color: var(--ink);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.zap .wordmark .mark {
+  background: var(--z-volt);
+  color: var(--z-night);
+  border-radius: 9px;
+  transform: rotate(-8deg);
+  box-shadow: 3px 3px 0 var(--z-verm);
+}
+
+/* ---------- Desk layout (Sneat structure, Zap skin) ---------- */
+
+.zap .layout-wrapper {
+  background: var(--z-indigo);
+}
+
+.zap .layout-menu {
+  background: var(--z-night);
+  border-right: 2px solid rgb(0 0 0 / 0.25);
+  box-shadow: none;
+}
+
+.zap .layout-menu .wordmark small {
+  font-size: 0.6rem;
+  color: var(--z-bio);
+  font-family: var(--z-mono);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.zap .menu-header {
+  color: var(--z-bio);
+}
+
+.zap .menu-link {
+  color: rgb(242 235 221 / 0.82);
+  border-radius: 12px;
+  font-weight: 600;
+  transition:
+    background 0.15s ease,
+    transform 0.12s ease;
+}
+
+.zap .menu-link:hover {
+  background: rgb(242 235 221 / 0.08);
+  color: var(--z-bone);
+}
+
+.zap .menu-link[aria-current='page'] {
+  background: var(--z-volt);
+  color: var(--z-night);
+  box-shadow: 0 4px 0 var(--z-volt-lip);
+  transform: rotate(-0.6deg);
+}
+
+.zap .menu-link[aria-current='page'] svg {
+  color: var(--z-night);
+}
+
+.zap .menu-foot {
+  color: rgb(242 235 221 / 0.55);
+}
+
+.zap .layout-navbar {
+  background: rgb(18 17 43 / 0.72);
+  border: 2px solid rgb(242 235 221 / 0.12);
+  border-radius: 16px;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+}
+
+.zap .navbar-title {
+  color: var(--z-bone);
+  font-weight: 800;
+}
+
+.zap .navbar-title span {
+  color: var(--z-bio);
+}
+
+.zap .user-menu summary,
+.zap .who-line strong {
+  color: var(--z-bone);
+}
+
+.zap .who-line small {
+  color: rgb(242 235 221 / 0.62);
+}
+
+.zap .icon-btn {
+  color: var(--z-bone);
+}
+
+.zap .dropdown-menu {
+  background: var(--z-paper);
+  border: 2px solid var(--z-night);
+  border-radius: 16px;
+  box-shadow: 0 6px 0 var(--z-night);
+}
+
+.zap .dropdown-item {
+  color: var(--z-night);
+}
+
+.zap .content-footer {
+  color: rgb(242 235 221 / 0.5);
+}
+
+.zap .page-head h1 {
+  font-size: clamp(1.9rem, 1.4rem + 1.8vw, 2.75rem);
+}
+
+.zap .page-head p {
+  color: var(--ink-2);
+}
+
+.zap .back {
+  color: var(--z-bio);
+  font-weight: 700;
+}
+
+/* Sign-in: a paper card on the ground, with the brand big above it. */
+.zap .sneat-auth {
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(169 155 255 / 0.22), transparent 60%),
+    radial-gradient(40rem 26rem at -10% 110%, rgb(63 224 197 / 0.14), transparent 60%),
+    var(--z-indigo);
+}
+
+.zap .auth-card {
+  border-radius: 26px 26px 26px 8px;
+  box-shadow: 0 10px 0 rgb(0 0 0 / 0.28);
+}
+
+.zap .auth-card .who button,
+.zap .auth-card .who a {
+  border: 2px solid var(--z-night);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--z-night);
+}
+
+/* ---------- Public site ---------- */
+
+.zap .site-nav {
+  background: rgb(18 17 43 / 0.72);
+  border: 2px solid rgb(242 235 221 / 0.12);
+  border-radius: 16px;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+}
+
+.zap .nav-links a {
+  color: rgb(242 235 221 / 0.82);
+  font-weight: 600;
+}
+
+.zap .nav-links a:hover {
+  color: var(--z-volt);
+}
+
+.zap .hero .lede {
+  color: rgb(242 235 221 / 0.86);
+  font-size: clamp(1.05rem, 1rem + 0.3vw, 1.2rem);
+  max-width: 34rem;
+}
+
+.zap .hero .meta span {
+  font-family: var(--z-mono);
+  font-size: 0.75rem;
+  color: var(--z-bio);
+}
+
+.zap .section-head h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.zap .section-head p {
+  color: var(--ink-2);
+}
+
+.zap .feature-grid {
+  gap: 1rem;
+}
+
+.zap .feature {
+  transition: transform 0.14s ease;
+}
+
+.zap .feature:nth-child(3n + 1) {
+  transform: rotate(-0.4deg);
+}
+
+.zap .feature:nth-child(3n + 2) {
+  transform: rotate(0.3deg);
+}
+
+.zap .feature:hover {
+  transform: translateY(-3px) rotate(0);
+}
+
+.zap .feature svg {
+  color: var(--z-night);
+  background: var(--z-volt);
+  border-radius: 10px;
+}
+
+.zap .feature:nth-child(3n + 2) svg {
+  background: var(--z-bio);
+}
+
+.zap .feature:nth-child(3n + 3) svg {
+  background: var(--z-lilac);
+}
+
+.zap .preview {
+  background: var(--z-paper);
+  border: 0;
+  border-radius: 22px 22px 22px 6px;
+  box-shadow: 0 10px 0 rgb(0 0 0 / 0.3);
+}
+
+.zap .preview-card {
+  background: #fffdf8;
+  border: 2px solid rgb(18 17 43 / 0.08);
+  border-radius: 14px;
+}
+
+.zap .preview-card .affirm {
+  border-left-color: var(--z-volt);
+}
+
+.zap .site-footer {
+  color: rgb(242 235 221 / 0.6);
+  border-top: 2px solid rgb(242 235 221 / 0.1);
+}
+
+.zap .cta-band {
+  background: var(--z-volt);
+  box-shadow: 0 8px 0 var(--z-volt-lip);
+  transform: rotate(-0.4deg);
+}
+
+.zap .cta-band p {
+  color: #2f3558;
+}
+
+/* Tickets: ZapX's menu cards, used for the public front door and anywhere a few big choices sit together. */
+.zap .tickets {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1rem;
+  max-width: 34rem;
+}
+
+.zap .ticket {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.75rem;
+  padding: 0.85rem 1rem 0.9rem;
+  border-radius: 16px 16px 16px 5px;
+  background: var(--z-bone);
+  color: var(--z-night);
+  text-decoration: none;
+  box-shadow: 0 6px 0 var(--z-lip);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.zap .ticket b {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.zap .ticket i {
+  grid-column: 1 / -1;
+  font-style: normal;
+  font-size: 0.9rem;
+  color: #2f3558;
+}
+
+.zap .ticket em {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 99px;
+  background: var(--z-night);
+  color: var(--z-bone);
+  font-family: var(--z-mono);
+  font-size: 0.68rem;
+  font-style: normal;
+}
+
+.zap .ticket.t1 {
+  background: var(--z-volt);
+  box-shadow: 0 6px 0 var(--z-volt-lip);
+  transform: rotate(-0.7deg);
+}
+
+.zap .ticket.t2 {
+  transform: rotate(0.5deg);
+}
+
+.zap .ticket.t3 {
+  background: var(--z-bio);
+  box-shadow: 0 6px 0 var(--z-bio-lip);
+  transform: rotate(-0.3deg);
+}
+
+.zap .ticket.t4 {
+  background: var(--z-lilac);
+  box-shadow: 0 6px 0 var(--z-lilac-lip);
+  transform: rotate(0.6deg);
+}
+
+.zap .ticket:hover {
+  transform: translateY(-2px) rotate(0);
+}
+
+.zap .ticket:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--z-lip);
+}
+
+.zap .hero-stage {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+}
+
+.zap .hero-stage .city-map {
+  border-radius: 22px;
+  border: 2px solid rgb(242 235 221 / 0.12);
+}
+
+.zap .hero-stage .preview {
+  /* v1.8: sits below the map instead of over it, so no pillar or label is hidden. */
+  margin: 0 1.25rem 0 auto;
+  max-width: 24rem;
+  position: relative;
+  transform: rotate(1.2deg);
+}
+
+@media (max-width: 52rem) {
+  .zap .hero-stage .preview {
+    margin: 0 0.5rem;
+  }
+}
+
+/* ---------- Member app ---------- */
+
+.zap .member-app,
+.zap .member-body,
+.zap .member-main {
+  background: transparent;
+}
+
+.zap .member-side {
+  background: var(--z-night);
+  border-right: 2px solid rgb(0 0 0 / 0.25);
+}
+
+.zap .member-side nav a {
+  color: rgb(242 235 221 / 0.82);
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.zap .member-side nav a:hover {
+  background: rgb(242 235 221 / 0.08);
+  color: var(--z-bone);
+}
+
+.zap .member-side nav a[aria-current='page'] {
+  background: var(--z-volt);
+  color: var(--z-night);
+  box-shadow: 0 4px 0 var(--z-volt-lip);
+  transform: rotate(-0.6deg);
+}
+
+.zap .member-side nav a[aria-current='page'] svg {
+  color: var(--z-night);
+}
+
+.zap .member-top {
+  background: rgb(27 26 63 / 0.85);
+  border-bottom: 2px solid rgb(242 235 221 / 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.zap .tabbar {
+  background: var(--z-night);
+  border-top: 2px solid rgb(0 0 0 / 0.3);
+  box-shadow: none;
+}
+
+.zap .tabbar a {
+  color: rgb(242 235 221 / 0.7);
+  font-weight: 600;
+}
+
+.zap .tabbar a[aria-current='page'] {
+  color: var(--z-volt);
+}
+
+.zap .m-card.dose {
+  background: var(--z-volt);
+  box-shadow: 0 6px 0 var(--z-volt-lip);
+  transform: rotate(-0.4deg);
+}
+
+.zap .m-card.word {
+  background: var(--z-lilac);
+  box-shadow: 0 6px 0 var(--z-lilac-lip);
+}
+
+.zap .m-card.dose .muted,
+.zap .m-card.word .muted {
+  color: #2f3558;
+}
+
+.zap .gate-aside {
+  background:
+    radial-gradient(40rem 26rem at 100% 0%, rgb(169 155 255 / 0.25), transparent 60%),
+    var(--z-night);
+  color: var(--z-bone);
+}
+
+.zap .gate-aside blockquote {
+  color: var(--z-bone);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.zap .progress,
+.zap .bar {
+  background: rgb(18 17 43 / 0.14);
+  border-radius: 99px;
+}
+
+.zap .progress > *,
+.zap .bar > * {
+  background: var(--z-volt);
+}
+
+/* The journey stepper on a person and in the member app. */
+.zap .journey [aria-current='step'],
+.zap .journey .now {
+  background: var(--z-volt);
+  color: var(--z-night);
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes zap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-0.6deg);
+  }
+}
+
+.zap .enter {
+  animation: zap-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zap .enter {
+    animation: none;
+  }
+  .zap .tile,
+  .zap .metric,
+  .zap .ticket,
+  .zap .feature,
+  .zap .cta-band,
+  .zap .menu-link[aria-current='page'],
+  .zap .member-side nav a[aria-current='page'],
+  .zap .hero-stage .preview,
+  .zap .m-card.dose {
+    transform: none !important;
+    transition: none;
+  }
+}
+
+html[data-calm='on'] .zap .tile,
+html[data-calm='on'] .zap .ticket,
+html[data-calm='on'] .zap .m-card.dose {
+  transform: none !important;
+}
+
+/* Stronger contrast (Me page) drops the tints and tilts. */
+html[data-contrast='more'] .zap .ink-3,
+html[data-contrast='more'] .zap .muted {
+  color: var(--ink-2);
+}
+
+/* ---------- v1.8: one circle around every first-timer ---------- */
+
+.zap .circle-people {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}
+.zap .circle-people svg {
+  width: 100%;
+  max-width: 32rem;
+  height: auto;
+  overflow: visible;
+}
+.zap .cp-ring {
+  fill: none;
+  stroke: rgb(242 235 221 / 0.16);
+  stroke-width: 2;
+  stroke-dasharray: 6 10;
+}
+.zap .cp-spoke {
+  stroke: rgb(242 235 221 / 0.1);
+  stroke-width: 2;
+}
+.zap .cp-link {
+  fill: none;
+  stroke: var(--z-bio, #3fe0c5);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.75;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: cp-draw 0.9s ease forwards;
+  transition: stroke 0.25s, stroke-width 0.25s, opacity 0.25s;
+}
+.zap .cp-link.on {
+  stroke: #ffc914;
+  stroke-width: 5;
+  opacity: 1;
+}
+.zap .cp-link.dim {
+  opacity: 0.15;
+}
+.zap .cp-centre circle {
+  fill: #ffc914;
+  stroke: #1b1a3f;
+  stroke-width: 5;
+}
+.zap .cp-centre text {
+  fill: #1b1a3f;
+  font-family: var(--z-display);
+  font-weight: 800;
+  font-size: 30px;
+}
+.zap .cp-person {
+  cursor: pointer;
+  outline: none;
+}
+.zap .cp-body {
+  animation: cp-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.zap .cp-body > circle:first-child {
+  stroke: #1b1a3f;
+  stroke-width: 4;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+.zap .cp-person.on .cp-body > circle:first-child {
+  stroke: #f2472b;
+  stroke-width: 7;
+}
+.zap .cp-person:focus-visible .cp-body > circle:first-child {
+  stroke: #f2ebdd;
+  stroke-width: 7;
+}
+.zap .cp-glyph {
+  fill: #1b1a3f;
+}
+.zap .cp-name {
+  fill: rgb(242 235 221 / 0.78);
+  font-family: var(--z-mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  paint-order: stroke;
+  stroke: #1b1a3f;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.zap .cp-person.on .cp-name {
+  fill: var(--z-volt);
+}
+.zap .circle-people figcaption {
+  display: grid;
+  gap: 0.25rem;
+  text-align: center;
+  max-width: 26rem;
+  min-height: 4.5rem;
+}
+.zap .circle-people figcaption b {
+  font-family: var(--z-mono);
+  font-weight: 500;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffc914;
+}
+.zap .circle-people figcaption span {
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.zap .circle-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2.5rem;
+  align-items: center;
+}
+@media (max-width: 52rem) {
+  .zap .circle-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+}
+@keyframes cp-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes cp-in {
+  from {
+    transform: translate(var(--dx), var(--dy));
+    opacity: 0;
+  }
+}
+.zap .circle-people.still .cp-link,
+.zap .circle-people.still .cp-body {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zap .cp-link,
+  .zap .cp-body {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- v1.9: church games (member app, #/app/play) ---------- */
+
+.plain-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.chip[aria-selected='true'] {
+  background: var(--z-volt, #ffc914);
+  border-color: var(--z-night, #12112b);
+  color: var(--z-night, #12112b);
+}
+
+.game-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+/* Game tiles are tickets in the four signal colours, tilted by less than a degree, and sink when pressed. */
+.game-tile {
+  display: grid;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 1.1rem 1.2rem 1.2rem;
+  border-radius: 18px 18px 18px 6px;
+  color: var(--z-night, #12112b);
+  text-decoration: none;
+  box-shadow: 0 6px 0 var(--lip, #b9ad94);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.game-tile strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.zap .game-tile,
+.zap .game-tile strong,
+.zap .game-tile span,
+.zap .game-tile svg {
+  color: var(--z-night, #12112b);
+}
+.zap .game-tile.room,
+.zap .game-tile.room strong,
+.zap .game-tile.room span,
+.zap .game-tile.room svg {
+  color: #fff;
+}
+.game-tile .tiny {
+  opacity: 0.85;
+}
+.game-tile:hover {
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+.game-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--lip, #b9ad94);
+}
+.game-tile:focus-visible {
+  outline: 3px solid var(--z-bone, #f2ebdd);
+  outline-offset: 3px;
+}
+.game-tile.maze { background: var(--z-volt, #ffc914); --lip: var(--z-volt-lip, #c79500); rotate: -0.6deg; }
+.game-tile.quiz { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: 0.5deg; }
+.game-tile.bingo { background: var(--z-lilac, #a99bff); --lip: var(--z-lilac-lip, #7466c9); rotate: 0.4deg; }
+.game-tile.room { background: var(--z-verm, #f2472b); --lip: var(--z-verm-lip, #b3200a); color: #fff; rotate: -0.4deg; }
+/* v1.12: the six daily games reuse the signal colours, in a new order, plus bone. */
+.game-tile.builder { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: 0.3deg; }
+.game-tile.who { background: var(--z-bone, #f2ebdd); --lip: #b9ad94; rotate: -0.5deg; }
+.game-tile.pairs { background: var(--z-volt, #ffc914); --lip: var(--z-volt-lip, #c79500); rotate: 0.6deg; }
+.game-tile.books { background: var(--z-lilac, #a99bff); --lip: var(--z-lilac-lip, #7466c9); rotate: -0.3deg; }
+.game-tile.truefalse { background: var(--z-bone, #f2ebdd); --lip: #b9ad94; rotate: 0.4deg; }
+.game-tile.dare { background: var(--z-bio, #3fe0c5); --lip: var(--z-bio-lip, #25a08c); rotate: -0.6deg; }
+
+.play-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+.play-stats > div {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: rgb(242 235 221 / 0.08);
+  border: 2px solid rgb(242 235 221 / 0.16);
+}
+.play-stats .big {
+  font-size: 1.6rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.play-stats .streak.on .big {
+  color: var(--z-volt, #ffc914);
+}
+
+.hub-pick {
+  max-width: 22rem;
+}
+
+.game-card {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.verse-line {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0;
+}
+.verse-line .got {
+  color: var(--success, #116e5d);
+  font-weight: 700;
+}
+.verse-line .next {
+  color: var(--accent, #4b3fc9);
+}
+
+.maze-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.maze-board {
+  --cell: min(calc((100vw - 4rem) / var(--n)), 2.6rem);
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--cell));
+  width: max-content;
+  margin-inline: auto;
+  background: #efe7d6;
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.maze-board .cell {
+  width: var(--cell);
+  height: var(--cell);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+}
+.maze-board .cell.n { border-top-color: var(--z-night, #12112b); }
+.maze-board .cell.e { border-right-color: var(--z-night, #12112b); }
+.maze-board .cell.s { border-bottom-color: var(--z-night, #12112b); }
+.maze-board .cell.w { border-left-color: var(--z-night, #12112b); }
+.maze-board .me-dot {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  background: var(--z-night, #12112b);
+  box-shadow: 0 0 0 3px var(--z-volt, #ffc914);
+}
+.maze-board .word {
+  font: 700 0.75rem var(--z-mono, monospace);
+  width: 70%;
+  height: 70%;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgb(18 17 43 / 0.08);
+  color: var(--ink-3, #555a7a);
+}
+.maze-board .word.next {
+  background: var(--z-volt, #ffc914);
+  color: var(--z-night, #12112b);
+  animation: glow 1.4s ease-in-out infinite;
+}
+@keyframes glow {
+  50% { box-shadow: 0 0 0 4px rgb(255 201 20 / 0.45); }
+}
+[data-calm='on'] .maze-board .word.next { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .maze-board .word.next { animation: none; }
+  .game-tile { transition: none; rotate: 0deg; }
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 3.2rem);
+  grid-template-areas: '. up .' 'left down right';
+  gap: 0.4rem;
+  justify-content: center;
+}
+.dpad button { min-height: 3rem; justify-content: center; }
+.dpad button[aria-label='Up'] { grid-area: up; }
+.dpad button[aria-label='Left'] { grid-area: left; }
+.dpad button[aria-label='Down'] { grid-area: down; }
+.dpad button[aria-label='Right'] { grid-area: right; }
+@media (pointer: fine) {
+  .dpad { opacity: 0.85; }
+}
+
+.quiz-q {
+  font-size: 1.2rem;
+  line-height: 1.35;
+  margin: 0;
+}
+.quiz-options {
+  display: grid;
+  gap: 0.5rem;
+}
+.quiz-option {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 3rem;
+}
+.quiz-option.right {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+  opacity: 1;
+}
+.quiz-option.wrong {
+  background: var(--danger-soft, #ffd9d1);
+  border-color: var(--danger, #b3200a);
+  color: var(--danger, #b3200a);
+  opacity: 1;
+}
+.big-score {
+  font: 800 2.6rem var(--z-display, inherit);
+  margin: 0;
+}
+
+.bingo-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.bingo-tile {
+  min-width: 0;
+  min-height: 5.5rem;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  border-radius: 12px;
+  border: 2px solid var(--line-strong, rgb(18 17 43 / 0.24));
+  background: var(--surface-2, #efe7d6);
+  color: var(--ink, #12112b);
+  font: 600 clamp(0.72rem, 2.6vw, 0.9rem) / 1.25 var(--z-display, inherit);
+  cursor: pointer;
+}
+.bingo-tile[aria-pressed='true'] {
+  background: var(--z-lilac, #a99bff);
+  border-color: var(--z-night, #12112b);
+  box-shadow: inset 0 -4px 0 var(--z-lilac-lip, #7466c9);
+}
+.bingo-tile:focus-visible {
+  outline: 3px solid var(--accent, #4b3fc9);
+  outline-offset: 2px;
+}
+
+.room-code {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 8px;
+  background: var(--z-night, #12112b);
+  color: var(--z-volt, #ffc914);
+  letter-spacing: 0.12em;
+}
+.room-join {
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.room-join input {
+  width: 8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.room-players {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.room-players li {
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  background: var(--surface-2, #efe7d6);
+}
+.room-players li.me,
+.room-scores li.me,
+.board li.me {
+  background: var(--accent-soft, rgb(169 155 255 / 0.28));
+}
+.room-scores,
+.board {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.room-scores li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+}
+.board li {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+}
+.board li:nth-child(-n + 3) .rank {
+  color: var(--z-volt-lip, #c79500);
+  font-weight: 800;
+}
+.board .who {
+  display: grid;
+}
+.board .pts {
+  font-weight: 700;
+}
+
+/* ---------- v1.10: import and export (desk, #/data) ---------- */
+
+.file-drop {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding: 1.75rem 1rem;
+  border: 2px dashed var(--line-strong, rgb(18 17 43 / 0.24));
+  border-radius: 16px;
+  text-align: center;
+}
+.file-drop.over {
+  border-color: var(--accent, #4b3fc9);
+  background: var(--accent-soft, rgb(169 155 255 / 0.28));
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent, #4b3fc9);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.map-cols {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.map-cols legend {
+  margin-bottom: 0.5rem;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table-wrap table {
+  min-width: 40rem;
+}
+.table-wrap td.nowrap {
+  white-space: nowrap;
+}
+.data-page .check .hint.block {
+  display: block;
+  margin-top: 0.25rem;
+}
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.preview-table th {
+  font-family: var(--z-mono, monospace);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--ink-3, #555a7a);
+  padding: 0.5rem;
+  border-bottom: 2px solid var(--z-night, #12112b);
+}
+.preview-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line, rgb(18 17 43 / 0.12));
+  vertical-align: top;
+}
+
+/* ---------- v1.11: install the app (src/InstallApp.tsx) ---------- */
+
+.install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+.zap .member-top .install-btn {
+  color: #f2ebdd;
+  border-color: rgb(242 235 221 / 0.35);
+  background: transparent;
+}
+.member-side .side-install {
+  margin: 1rem 0 0.5rem;
+  align-self: flex-start;
+}
+/* Icon only on small screens, where the bar has no room for the words. */
+@media (max-width: 40rem) {
+  .install-btn .install-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .install-btn:has(.install-label) {
+    padding-inline: 0.6rem;
+  }
+}
+.install-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink, #12112b);
+  background: var(--surface, #fff);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+}
+.install-dialog::backdrop {
+  background: rgb(18 17 43 / 0.55);
+}
+.install-sheet {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+.install-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.install-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.install-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.5;
+}
+/* On a phone the steps rise from the bottom, where the thumb is. */
+@media (max-width: 40rem) {
+  .install-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+}
+
+/* ---------- v1.11: fit every phone ---------- */
+
+/* Safari on iPhone zooms in when a field's text is under 16px, and the page then no longer fits the screen.
+   On touch screens every field is 16px. */
+@media (pointer: coarse), (max-width: 48rem) {
+  .sneat input[type='text'],
+  .sneat input[type='tel'],
+  .sneat input[type='email'],
+  .sneat input[type='password'],
+  .sneat input[type='search'],
+  .sneat input[type='date'],
+  .sneat input[type='datetime-local'],
+  .sneat input[type='number'],
+  .sneat select,
+  .sneat textarea,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Nothing may push the page sideways: clip, without making the page a scroll box (sticky bars keep working). */
+html,
+body {
+  overflow-x: clip;
+}
+html {
+  text-size-adjust: 100%;
+}
+
+/* Long words, links and numbers wrap instead of widening the page. */
+.sneat main,
+.member-main,
+.content-wrapper {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.content-wrapper img,
+.member-main img {
+  max-width: 100%;
+}
+
+/* The member sign-up box: the column fits the screen, not the widest line inside it. */
+.gate-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gate-box,
+.gate-box > * {
+  min-width: 0;
+}
+
+/* The site header on small phones: one row, the install icon and "Open the app". The team link is in the page below. */
+.site-nav .nav-actions {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+@media (max-width: 30rem) {
+  .site-nav .nav-actions .hide-narrow {
+    display: none;
+  }
+  .site-nav .nav-actions .btn {
+    padding-inline: 0.85rem;
+  }
+}
+/* Under 375px: the logo mark alone (the link keeps its "Connection, home" name for screen readers). */
+@media (max-width: 23.4rem) {
+  .site-nav .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .site-nav .wordmark .mark {
+    font-size: 1rem;
+  }
+}
+
+/* The floating top bars kept their margin outside the page, leaving a white strip above them on phones,
+   and white showed again when a page was pulled down. The page behind every screen is now the app's night blue. */
+body,
+.member-body {
+  display: flow-root;
+}
+html:root {
+  background: #1b1a3f;
+}
+
+/* The desk menu on phones and tablets: while closed it is hidden, not just slid away, so no edge of it shows
+   and keyboard focus cannot land on links that are off screen. */
+@media (max-width: 74.99rem) {
+  .layout-wrapper[data-menu='closed'] .layout-menu {
+    visibility: hidden;
+    transition:
+      transform 220ms var(--ease, ease),
+      visibility 0s linear 220ms;
+  }
+}
+
+/* ---------- v1.12: daily games ---------- */
+.order-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.order-slot {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: 12px;
+  border: 2px dashed var(--line-strong, rgb(18 17 43 / 0.24));
+  color: var(--muted, #6b6880);
+  font: 600 0.85rem var(--z-mono, monospace);
+}
+.order-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.order-piece {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.4rem 0.8rem;
+  border-radius: 12px;
+  border: 2px solid var(--z-night, #12112b);
+  background: var(--z-volt, #ffc914);
+  color: var(--z-night, #12112b);
+  font: 700 1rem / 1.25 var(--z-display, inherit);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--z-volt-lip, #c79500);
+}
+.order-piece.placed {
+  width: 100%;
+  background: var(--surface-2, #efe7d6);
+  box-shadow: none;
+}
+.order-piece.right {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+}
+.order-piece.wrong {
+  background: var(--danger-soft, #ffd9d1);
+  border-color: var(--danger, #b3200a);
+  color: var(--danger, #b3200a);
+}
+.order-piece:disabled { cursor: default; opacity: 1; }
+.order-piece:focus-visible,
+.pair-card:focus-visible {
+  outline: 3px solid var(--accent, #4b3fc9);
+  outline-offset: 2px;
+}
+
+.who-clues {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.pairs-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+@media (min-width: 30rem) {
+  .pairs-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pair-card {
+  min-width: 0;
+  min-height: 4.2rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  border: 2px solid var(--z-night, #12112b);
+  background: var(--z-night, #12112b);
+  color: var(--z-volt, #ffc914);
+  font: 800 clamp(0.8rem, 3.4vw, 1rem) / 1.2 var(--z-display, inherit);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.pair-card.up {
+  background: var(--z-bone, #f2ebdd);
+  color: var(--z-night, #12112b);
+}
+.pair-card.found {
+  background: var(--success-soft, #c9f5ec);
+  border-color: var(--success, #116e5d);
+  color: var(--success, #116e5d);
+  opacity: 1;
+  cursor: default;
+}
+
+.tf-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.tf-buttons .btn {
+  min-height: 3.5rem;
+  justify-content: center;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+main .tf-buttons .btn.tf-true { background: #c9f5ec; border-color: #116e5d; color: #116e5d; }
+main .tf-buttons .btn.tf-false { background: #ffd9d1; border-color: #b3200a; color: #b3200a; }
+.tf-review {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.95rem;
+}
+.tf-review .right::marker { color: var(--success, #116e5d); }
+.tf-review .wrong::marker { color: var(--danger, #b3200a); }
+.tf-review .tiny { display: block; }
+
+.dare-text {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background: var(--z-bio, #3fe0c5);
+  color: var(--z-night, #12112b);
+  font: 800 1.25rem / 1.35 var(--z-display, inherit);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pair-card { transition: none; }
+}
+
+.game-group {
+  display: grid;
+  gap: 0.6rem;
+}
+.game-group-t {
+  margin: 0;
+  font: 800 0.8rem var(--z-mono, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--z-volt, #ffc914);
+}
+
+/* ---------- v1.13: spacing, alignment and contrast fixes from a full sweep of every screen ---------- */
+
+/* Site header: the three links need about 70rem beside the buttons; below that "Open the app" spilled past the bar. */
+@media (max-width: 69.99rem) {
+  .site-nav .nav-links {
+    display: none;
+  }
+}
+@media (max-width: 30rem) {
+  .sneat .site-nav .inner {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .site-nav .nav-actions {
+    gap: 0.4rem;
+  }
+  .site-nav .nav-actions .btn {
+    padding-inline: 0.7rem;
+  }
+}
+.wordmark .mark {
+  flex-shrink: 0;
+}
+
+/* Cards that used to be hairline rows sat edge to edge once they became paper cards. */
+.zap .groups,
+.zap .communities {
+  gap: 1.1rem;
+}
+.zap .group {
+  align-content: start;
+}
+.zap .services {
+  margin-block: 1.5rem 2.25rem;
+}
+
+/* A form, field, table or tile row that follows text or a notice keeps its distance. */
+.zap p + .form-grid,
+.zap p + .search-row,
+.zap p + .people-table,
+.zap .people-table + p,
+.zap p + .city-map,
+.zap .row + .form-grid,
+.zap .notice + .tiles,
+.zap h2 + .chips {
+  margin-top: 1rem;
+}
+
+/* The service name on the first-timer card had no room inside its outline. */
+.visitor-head {
+  gap: 0.75rem;
+}
+.zap .visitor-head .event {
+  max-width: 60%;
+  padding: 0.4rem 0.75rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* Journey bar on a person: the current stage was a filled block with its label cut off. */
+.zap .journey button {
+  align-content: start;
+  min-width: 0;
+}
+.zap .journey [aria-current='step'] {
+  background: transparent;
+  color: var(--z-volt);
+}
+@media (max-width: 47.99rem) {
+  .zap .journey {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem 0.6rem;
+  }
+}
+
+/* Tables on phones: each cell carried its own line and desktop padding inside the stacked row. */
+@media (max-width: 47.99rem) {
+  .sneat .people-table:not(.compact) td {
+    padding: 0;
+    border: 0;
+  }
+  .sneat .people-table th.hide-sm {
+    display: none;
+  }
+  .sneat .people-table.compact {
+    display: table;
+    table-layout: auto;
+  }
+  .sneat .people-table.compact th,
+  .sneat .people-table.compact td {
+    padding-inline: 0.35rem;
+    letter-spacing: 0;
+    overflow-wrap: normal;
+  }
+  /* Team: one person per block, with the groups a leader leads (they could not be chosen on a phone before). */
+  .sneat .team-table.compact,
+  .sneat .team-table.compact tbody {
+    display: block;
+  }
+  .sneat .team-table.compact thead {
+    display: none;
+  }
+  .sneat .team-table.compact tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sneat .team-table.compact th,
+  .sneat .team-table.compact td {
+    padding: 0;
+    border: 0;
+  }
+  .sneat .team-table.compact td.hide-sm:has(.chip-set) {
+    display: block;
+  }
+  .sneat .team-table.compact td:empty {
+    display: none;
+  }
+  .sneat .team-table select {
+    width: 100%;
+  }
+}
+
+/* Sunday demo steps on phones: the button sat in the number's column and squeezed the text to a strip. */
+@media (max-width: 39.99rem) {
+  .steps li > div:last-child {
+    grid-column: 2;
+  }
+  .steps li > div:last-child:empty {
+    display: none;
+  }
+}
+
+/* Week labels under a bar chart printed over "Show as a table". */
+.vbars {
+  margin-bottom: 2.5rem;
+}
+.vb {
+  min-width: 0;
+}
+.vb-label {
+  white-space: nowrap;
+}
+@media (max-width: 47.99rem) {
+  .vb:nth-last-child(even) .vb-label {
+    visibility: hidden;
+  }
+}
+
+/* The alert tile takes the same label size as its neighbours. */
+.sneat .tile.metric > .tile-label {
+  font-size: 0.72rem;
+}
+.sneat .tile.metric > .small {
+  order: 3;
+  font-family: var(--z-display);
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Contrast (AA): text that was the same tone as what it sits on. */
+.sneat.zap .chip[aria-pressed='true'],
+.sneat.zap .chip[aria-selected='true'] {
+  background: var(--z-volt);
+  border-color: var(--z-night);
+  color: var(--z-night);
+}
+.zap .stand,
+.zap .stand p {
+  color: var(--z-bone);
+}
+.zap .content-footer {
+  color: rgb(242 235 221 / 0.68);
+}
+.zap .m-card.dose .eyebrow,
+.zap .m-card.dose .hint {
+  color: var(--z-night);
+}
+.zap .panel .segmented button,
+.zap .m-card .segmented button {
+  color: var(--z-night);
+}
+.zap .game-tile.room,
+.zap .game-tile.room strong,
+.zap .game-tile.room span,
+.zap .game-tile.room svg {
+  color: var(--z-night);
+}
+.board li:nth-child(-n + 3) .rank {
+  color: #7a4d00;
+}
+
+/* The last row of a table with row headings kept half a line under its first cell. */
+.sneat .people-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.sneat .people-table.compact th:first-child,
+.sneat .people-table.compact td:first-child {
+  padding-left: 0.75rem;
+}
+.sneat .panel .people-table.compact th:first-child,
+.sneat .panel .people-table.compact td:first-child {
+  padding-left: 0;
+}
+.sneat .people-table.compact th:last-child,
+.sneat .people-table.compact td:last-child {
+  padding-right: 0.75rem;
+}
+.sneat .tile.metric > .tile-label {
+  color: var(--z-night);
+}
+
+/* Page buttons stay beside the title on wide screens, however long the introduction is. */
+@media (min-width: 64rem) {
+  .sneat .page-head {
+    flex-wrap: nowrap;
+  }
+  .sneat .page-head > :first-child {
+    min-width: 0;
+  }
+  .sneat .page-head > :not(:first-child) {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 22rem) {
+  .gate-box .btn.block {
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Plain buttons on the night ground turned bone-on-white under the pointer, so their label vanished. */
+.sneat.zap .btn:not(.quiet):hover {
+  color: var(--z-night);
+}
+.sneat.zap .site-nav .btn.quiet:hover,
+.sneat.zap .page-head .btn.quiet:hover {
+  color: var(--z-bone);
+}
+
+/* The thank-you card after the first-timer card became paper in v1.7 but had no room inside. */
+.zap .thanks {
+  margin-top: 1.5rem;
+  padding: 1.5rem 1.25rem 1.75rem;
+}
+
+/* Growth report draft: labels touched the field above; hub posts touched the box for a new one. */
+.report .field {
+  margin-top: 1rem;
+}
+.hub-posts > * + .m-feed {
+  margin-top: 0.9rem;
+}
+.sneat.zap .tile.metric > .tile-label {
+  color: var(--z-night);
+}
+.zap .install-head .icon-btn {
+  color: var(--z-night);
+}
+@media (max-width: 47.99rem) {
+  .sneat .people-table.compact th:has(+ .hide-sm),
+  .sneat .people-table.compact td:has(+ .hide-sm) {
+    padding-right: 0.75rem;
+  }
+}
+
+/* v1.14: the red tile (people still waiting) printed its number dark red on red. */
+.sneat.zap .metric.alert strong,
+.sneat.zap .metric.alert span {
+  color: var(--z-night);
+}
+
+/* v1.14: a wave column with less text than its neighbours stretched its lines apart. v1.15: every tile and card like it. */
+.zap .trust > div,
+.zap .tile,
+.zap .game-tile,
+.zap .m-hub-row,
+.sneat.zap .wave {
+  align-content: start;
+}
+
+/* v1.16: the hub streak box lines up with the two score boxes beside it, and fills its row on phones. */
+.zap .play-stats > div {
+  align-content: start;
+}
+.sneat.zap .play-stats > .streak {
+  border: 2px solid rgb(255 201 20 / 0.28);
+  font-size: inherit;
+  font-weight: inherit;
+}
+@media (max-width: 30.49rem) {
+  .play-stats > .streak {
+    grid-column: 1 / -1;
+  }
+  .hub-pick {
+    max-width: none;
+  }
+}

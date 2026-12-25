@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><style>
+@font-face{font-family:Brico;src:url(/nm/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2);font-weight:200 800}
+@font-face{font-family:Azeret;src:url(/nm/@fontsource/azeret-mono/files/azeret-mono-latin-500-normal.woff2)}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#1b1a3f;color:#f2ebdd;font-family:Brico;position:relative}
+canvas{position:absolute;inset:0}#s{position:absolute;inset:0}
+h1{font-weight:800;letter-spacing:-.03em;line-height:1.02}
+.t{position:absolute;left:90px;width:480px;top:270px}.t h1{font-size:70px;text-wrap:balance}.t p{font-size:33px;line-height:1.32;margin-top:26px;color:rgba(242,235,221,.86)}
+.dev{position:absolute;overflow:hidden;background:#0e0d26;box-shadow:0 14px 0 #0e0d26,0 34px 60px rgba(0,0,0,.35)}
+.dev.d{border-radius:22px;border:5px solid #0e0d26}.dev.p{border-radius:46px;border:10px solid #0e0d26}
+.dev .in{position:absolute;left:0;top:0;transform-origin:0 0;width:100%;height:100%}.dev img{position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden}
+.cur{position:absolute;width:0;height:0;transform-origin:0 0}.cur svg{position:absolute;left:-3px;top:-3px;width:36px;height:46px;overflow:visible}.cur i{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;background:rgba(255,201,20,.55);border:3px solid #12112b;opacity:0}
+#cap{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:36px;font-weight:600;line-height:1.25}
+#cap span{display:inline-block;max-width:1760px;text-wrap:balance;padding:10px 28px 13px;border-radius:16px;background:#0e0d26;color:#f2ebdd}
+#tag{position:absolute;right:60px;top:40px;font:500 20px Azeret;color:rgba(242,235,221,.72)}
+#logo{position:absolute;left:90px;top:56px;display:flex;align-items:center;gap:14px;font-weight:800;font-size:32px}.lg{width:46px;height:46px;border-radius:14px;background:#ffc914;color:#12112b;display:grid;place-items:center;transform:rotate(-6deg);box-shadow:3px 4px 0 #f2472b;font-size:32px}
+.big{position:absolute;font-weight:800;letter-spacing:-.035em;line-height:1}
+.str{display:inline-block;color:#ffc914;text-shadow:6px 7px 0 #f2472b;transform:rotate(-4deg)}
+</style><body><canvas id="c" width="1920" height="1080"></canvas><div id="s"></div><div id="logo"><span class="lg">≈</span>Connection</div><div id="tag">Fictional sample data</div><div id="cap"></div>
+<script>
+const $=q=>document.querySelector(q),E=x=>{x=Math.max(0,Math.min(1,x));return 1-(1-x)**3},IO=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const X=$('#c').getContext('2d');let SC,devs=[];
+const T={card:['A <span style="white-space:nowrap">one-minute</span> card','Scan the code at your seat. Nothing to install.'],lounge:['Or a hand in the lounge','A volunteer fills it in with the guest.'],desk:['It reaches the desk at once','The team sees each new guest by name.'],welcome:['A warm welcome, checked by a person','Nothing goes out until someone approves it.'],rotation:['The next caller knows the story','Claim, call, leave a note.'],group:['A place to belong','Coming to a group moves a newcomer to “Integrated”.'],member:['An app for every guest',''],carex:['Heavy things go to a pastor','CareX says so plainly. It is a helper, not a person.'],leaders:['Leaders see what is working','The report holds counts, not names or notes.'],privacy:['Privacy in plain words','What is kept, who sees it, and what the AI never sees.'],any:['One set of records','']};
+function dev(cap,x,y,w,o={}){const v=cap.vp,p=cap.phone,b=p?20:10,h=(w-b)*v.height/v.width+b;const e=document.createElement('div');e.className='dev '+(p?'p':'d');e.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;e.innerHTML='<div class="in"></div>';const inn=e.firstChild;const m={};for(const s of cap.segs)if(!m[s.f]){const i=new Image;i.src='/'+s.f;inn.append(i);m[s.f]=i}if(!o.nocur){const c=document.createElement('div');c.className='cur';c.innerHTML='<i></i><svg viewBox="0 0 36 46"><path d="M3 3v32l8-7 6 14 7-3-6-13h11z" fill="#ffc914" stroke="#12112b" stroke-width="3" stroke-linejoin="round"/></svg>';inn.append(c);e.cur=c}$('#s').append(e);
+ const W=w-b,k=W/v.width,D=o.dur;const hold=s=>s.d>=300&&!s.tap&&s.a[0]===s.b[0]&&s.a[1]===s.b[1];let nat=0,H=0;cap.segs.forEach(s=>{nat+=s.d;if(hold(s))H+=s.d});const ex=D*1000-nat;let t=0;const seg=cap.segs.map(s=>{const d=ex>=0?s.d+(hold(s)?ex*s.d/H:0):s.d*D*1000/nat;const r={...s,t0:t,t1:t+d};t+=d;return r});
+ const at=ms=>{const s=seg.find(q=>ms<q.t1)||seg.at(-1);const f=IO((ms-s.t0)/(s.t1-s.t0));return[s,s.a[0]+(s.b[0]-s.a[0])*f,s.a[1]+(s.b[1]-s.a[1])*f]};
+ const n=Math.ceil(D*30)+60,path=[];let fx=v.width/2,fy=v.height/2;const Z=o.z||1;for(let i=0;i<n;i++){const[,cx,cy]=at(Math.max(0,i*1000/30-o.lag*1000));fx+=(cx-fx)*.045;fy+=(cy-fy)*.045;path.push([fx,fy])}
+ let shown;devs.push({seek(tt){const ms=Math.max(0,(tt-o.lag)*1000);const[s,cx,cy]=at(ms);const im=m[s.f];if(im!==shown){im.style.visibility='visible';if(shown)shown.style.visibility='hidden';shown=im}
+  const z=1+(Z-1)*IO((tt-1)/1.6),[px,py]=path[Math.min(n-1,Math.max(0,Math.round(tt*30)))],hh=v.height;let tx=o.lock===undefined?-(px*z-v.width/2):v.width*(1-z)*o.lock,ty=o.lock===.5?hh*(1-z)*.35:-(py*z-hh/2);tx=Math.min(0,Math.max(v.width*(1-z),tx));ty=Math.min(0,Math.max(hh*(1-z),ty));inn.style.transform=`translate(${tx*k}px,${ty*k}px) scale(${z})`;
+  if(e.cur){e.cur.style.left=cx*k+'px';e.cur.style.top=cy*k+'px';e.cur.style.transform=`scale(${1/z})`;e.cur.firstChild.style.opacity=s.tap?1:0}
+  const a=E((tt-(o.in||0))/.7);e.style.opacity=a;e.style.transform=`translateY(${(1-a)*70}px)`}})}
+window.setup=async(sc,caps)=>{SC=sc;devs=[];$('#s').innerHTML='';const n=sc.key,D=sc.dur,s=$('#s'),L=.25;const cap=k=>caps[k];
+ $('#tag').style.display=['open','problem','end'].includes(n)?'none':'';$('#logo').style.display=['open','end'].includes(n)?'none':'';
+ if(T[n])s.innerHTML=`<div class="t"><h1>${T[n][0]}</h1>${T[n][1]?`<p>${T[n][1]}</p>`:''}</div>`;const box=s.querySelector('.t');
+ if(n==='card'||n==='carex'){box.style.cssText='left:250px;width:680px;top:300px';s.querySelector('h1').style.fontSize='96px';s.querySelector('p').style.fontSize='40px';dev(cap(n),1130,64,428,{dur:D-L-.3,lag:L})}
+ else if(n==='member'){box.style.width='440px';box.style.top='330px';[['mhome',620],['mhubs',1040],['mplay',1460]].forEach(([k,x],i)=>dev(cap(k),x,120,385,{dur:D-1-i*1.2,lag:.6+i*1.2,in:i*1.2,nocur:1}))}
+ else if(n==='any'){box.style.width='400px';box.style.top='330px';dev(cap('deskhome'),540,150,1080,{dur:D,lag:0,in:.5,nocur:1});dev(cap('mhomep'),1500,200,330,{dur:D,lag:0,in:1.5,nocur:1})}
+ else if(T[n])dev(cap(n),600,120,1250,{dur:D-L-.3,lag:L,z:n==='privacy'?1.62:1.257,lock:n==='privacy'?.5:1,nocur:n==='privacy'});
+ if(n==='open')s.innerHTML='<div class="big" style="left:130px;top:330px;font-size:170px">No one stays<br>a <span class="str">stranger.</span></div>';
+ if(n==='problem')s.innerHTML='<div class="big" style="left:90px;top:190px;font-size:104px;width:1500px">Sunday goes well.<br>The week after is harder.</div>'+['Paper cards, typed again','Calls that never happen','People who quietly slip away'].map((x,i)=>`<div class="big" style="left:90px;top:${520+i*122}px;font-size:66px;color:${['#ffc914','#3fe0c5','#a99bff'][i]}">${x}</div>`).join('');
+ if(n==='end')s.innerHTML='<div class="big" style="left:140px;top:250px;font-size:150px">Connection</div><div style="position:absolute;left:146px;top:430px;font-size:46px;line-height:1.35;width:900px">For The WaterBrook Church, Ikoyi.<br>So no one stays a stranger.</div><div class="big" style="left:144px;top:660px;font-size:72px;color:#ffc914;letter-spacing:-.02em">twbconnect.vercel.app</div><div style="position:absolute;left:1240px;top:220px;width:540px;height:540px;background:#faf6ee;border-radius:36px;padding:44px;box-shadow:0 14px 0 #0e0d26"><img src="/qr.svg" style="width:100%"></div>';
+ await document.fonts.load('800 40px Brico');await document.fonts.load('500 20px Azeret');await Promise.all([...document.images].map(i=>i.decode().catch(()=>{throw new Error('img '+i.src)})))};
+function people(t){let r=7;const R=()=>(r=(r*16807)%2147483647)/2147483647;const P=[];for(let i=0;i<30;i++){const a=i*2.39996+R()*.3,d=95+215*Math.sqrt(i/29);P.push([1470+Math.cos(a)*d,500+Math.sin(a)*d*1.05,7+R()*7])}
+ const j=IO((t-2.6)/1.8),G=[1790-250*j,930-330*j];X.lineWidth=2;for(let i=0;i<P.length;i++)for(let k=i+1;k<P.length;k++){const d=Math.hypot(P[i][0]-P[k][0],P[i][1]-P[k][1]);if(d<125){X.strokeStyle=`rgba(63,224,197,${.5*E((t-.2-i*.03)/1)})`;X.beginPath();X.moveTo(P[i][0],P[i][1]);X.lineTo(P[k][0],P[k][1]);X.stroke()}}
+ P.forEach((p,i)=>{if(Math.hypot(p[0]-G[0],p[1]-G[1])<190){const q=E((t-3.7-i*.03)/.8);X.strokeStyle=`rgba(255,201,20,${q})`;X.lineWidth=3;X.beginPath();X.moveTo(...G);X.lineTo(G[0]+(p[0]-G[0])*q,G[1]+(p[1]-G[1])*q);X.stroke()}});
+ P.forEach((p,i)=>{X.fillStyle='#f2ebdd';X.beginPath();X.arc(p[0],p[1],p[2]*E((t-i*.02)/.5),0,7);X.fill()});X.fillStyle='#ffc914';X.beginPath();X.arc(...G,19*E((t-.5)/.6),0,7);X.fill()}
+window.seek=t=>{X.clearRect(0,0,1920,1080);const D=SC.dur,n=SC.key;const out=n==='end'?1:1-IO((t-(D-.28))/.28);$('#s').style.opacity=out;
+ if(n==='open'){X.globalAlpha=out;people(t);X.globalAlpha=1;const e=$('.big'),a=E((t+.15)/.7);e.style.opacity=a;e.style.transform=`translateY(${(1-a)*50}px)`}
+ const h=$('.t');if(h){const a=E((t-.05)/.7);h.style.opacity=a;h.style.transform=`translateY(${(1-a)*40}px)`}
+ if(n==='problem')document.querySelectorAll('.big').forEach((e,i)=>{const b=i?SC.lines[1].t+[0,1.55,2.75][i-1]:.05,a=E((t-b)/.6);let o=a,x=(1-a)*-60;if(i===3){const s=IO((t-(D-1.7))/1.5);x+=s*620;o*=1-s*.93}e.style.opacity=o;e.style.transform=`translateX(${x}px)`});
+ if(n==='end')[...$('#s').children].forEach((e,i)=>{const a=E((t-.1-i*.22)/.7);e.style.opacity=a;e.style.transform=`translateY(${(1-a)*40}px)`});
+ devs.forEach(d=>d.seek(t));
+ const l=SC.lines.find((q,i)=>t>=q.t-.08&&t<(SC.lines[i+1]?SC.lines[i+1].t-.08:q.t+q.d+.35));$('#cap').innerHTML=l?`<span${l.s.length>95?' style="max-width:980px"':''}>${l.s}</span>`:'';
+ X.fillStyle='#ffc914';X.fillRect(0,1072,1920*(SC.t0+t)/SC.total,8)};
+</script>

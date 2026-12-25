@@ -1,3 +1,4 @@
+import { memberCount } from '../../shared/member';
 import { ArrowLeft, ChatsCircle, HandHeart, PaperPlaneRight, UsersThree } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { currentRoute } from '../api';
@@ -222,7 +223,7 @@ export function MemberHub() {
         <p className="muted">{d.hub.description}</p>
         <p className="small muted">
           {d.hub.meets}. <UsersThree size={14} aria-hidden="true" style={{ verticalAlign: '-2px' }} />{' '}
-          {d.hub.members ? `${d.hub.members} ${w.members}` : 'Be one of the first to join'}
+          {d.hub.members ? memberCount(d.hub.members, w) : 'Be one of the first to join'}
         </p>
         {!d.hub.official && <p className="small notice warn">A proposed circle from the plan, not yet a running TWB group.</p>}
         <button type="button" className={d.joined ? 'btn' : 'btn primary'} onClick={join} disabled={busy}>

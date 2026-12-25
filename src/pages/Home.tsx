@@ -11,7 +11,9 @@ import {
   SunHorizon,
   UserCheck,
 } from '@phosphor-icons/react';
-import { useEffect, useState, type MouseEvent } from 'react';
+import { InstallApp } from '../InstallApp';
+import { Suspense, lazy, useEffect, useState, type MouseEvent } from 'react';
+import { GROUPS } from '../../shared/people';
 import { api, connectUrl } from '../api';
 import { Logo } from '../ui';
 
@@ -54,18 +56,10 @@ const FEATURES = [
   },
 ];
 
-const HONEST: [string, string, string][] = [
-  ['First-timer card and storage', 'Real', 'Saved to the database with the visitor’s consent.'],
-  ['Matching and welcome drafts', 'Real AI', 'A named volunteer approves every message before it is sent.'],
-  ['Member app, hubs and CareX', 'Real', 'Prayer and care requests go to a person, never to the AI.'],
-  ['Daily Dose and reminders', 'Real', 'Written each morning; the 7am push carries no personal content.'],
-  ['Neighbourhood map', 'Real', 'Area centres only. Exact locations never leave the phone.'],
-  ['Rotation, lounge assist, follow-ups', 'Real', 'Claims, touchpoints and handoff notes stored for the team.'],
-  ['Insights and growth report', 'Real', 'Counts only; files are made in the browser.'],
-  ['Leadership Google Sheet', 'Ready', 'Mirrors the desk every 2 hours once TWB connects its sheet.'],
-  ['500 members and attendance', 'Simulated', 'Fictional people with 12 weeks of made-up attendance, for the demo.'],
-  ['CRM sync', 'Optional', 'Works when the church connects Twenty CRM. Not connected for the demo.'],
-];
+// The live neighbourhood scene beside the front door (three.js, loaded after the page shows).
+import { CircleOfPeople } from '../CircleOfPeople';
+const CityMap = lazy(() => import('../three/CityMap'));
+const HERO_AREAS = GROUPS.filter(g => !g.official && g.area).map(g => ({ area: g.area as string, count: 1 }));
 
 /** In-page links: the app uses hash routes, so scroll in code instead of changing the hash. */
 const jump = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -107,8 +101,9 @@ export function HomePage() {
             <a href="#/communities">Ministries</a>
             <a href="#/privacy">Privacy</a>
           </nav>
-          <div className="row" style={{ gap: '0.5rem' }}>
-            <a className="btn quiet" href="#/desk">
+          <div className="row nav-actions" style={{ gap: '0.5rem' }}>
+            <InstallApp compact />
+            <a className="btn quiet hide-narrow" href="#/desk">
               Church team
             </a>
             <a className="btn ink" href="#/app">
@@ -125,22 +120,38 @@ export function HomePage() {
               <span className="badge">
                 <span>New</span> The WaterBrook Church, Ikoyi
               </span>
-              <h1 className="display">No one stays a stranger.</h1>
+              <h1 className="display">
+                No one stays a <span className="z-word">stranger.</span>
+              </h1>
               <p className="lede">
                 First-timers say hello with a QR code and get their own app: a Daily Dose, hubs for what they love, and
                 people from TWB who live nearby. The Red Carpet team gets a calm list of who to call, and AI help that a
                 person always checks.
               </p>
-              <div className="cta">
-                <a className="btn primary big" href="#/app">
-                  Join the TWB app <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              <nav className="tickets" aria-label="Where to start">
+                <a className="ticket t1" href="#/app">
+                  <b>Join the TWB app</b>
+                  <em>members</em>
+                  <i>Daily Dose, hubs, people near you, and CareX for questions.</i>
                 </a>
                 {demoLink && (
-                  <a className="btn big" href={demoLink}>
-                    Try the first-timer card
+                  <a className="ticket t2" href={demoLink}>
+                    <b>First-timer card</b>
+                    <em>1 minute</em>
+                    <i>What a guest fills in after scanning the QR code at church.</i>
                   </a>
                 )}
-              </div>
+                <a className="ticket t3" href="#/communities">
+                  <b>Ministries and circles</b>
+                  <em>public</em>
+                  <i>Service times, TWB ministries and the neighbourhood circles.</i>
+                </a>
+                <a className="ticket t4" href="#/desk">
+                  <b>Church team desk</b>
+                  <em>staff</em>
+                  <i>Rotation, lounge assist, people, groups and insights.</i>
+                </a>
+              </nav>
               <div className="meta">
                 <span>Sundays 10:00am</span>
                 <span>Wednesdays 6:30pm</span>
@@ -148,37 +159,47 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="preview" aria-label="A preview of the member app">
-              <div className="preview-bar" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-              </div>
-              <div className="preview-body">
-                <div className="preview-card tall">
-                  <span className="eyebrow">Daily Dose</span>
-                  <h3>Room at the table</h3>
-                  <p>
-                    New places take time, Ada. You do not have to have it all figured out to belong here. Someone saved
-                    you a seat on Wednesday.
-                  </p>
-                  <p className="affirm">Ada, you are made for more.</p>
+            <div className="hero-stage">
+              <Suspense fallback={<div className="city-map city-map-fallback" style={{ height: 380 }}>Loading the map</div>}>
+                <CityMap
+                  areas={HERO_AREAS}
+                  showCounts={false}
+                  height={380}
+                  label={`TWB in Ikoyi and the neighbourhood circles around it: ${HERO_AREAS.map(a => a.area).join(', ')}`}
+                />
+              </Suspense>
+              <div className="preview" aria-label="A preview of the member app">
+                <div className="preview-bar" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
                 </div>
-                <div className="preview-card">
-                  <span className="eyebrow">Next service</span>
-                  <h3>Midweek Prayer</h3>
-                  <p>Wednesday, 6:30pm. Ikoyi.</p>
-                </div>
-                <div className="preview-card">
-                  <span className="eyebrow">Picked for you</span>
-                  <ul>
-                    <li>
-                      <b>Creatives</b> <span>Join</span>
-                    </li>
-                    <li>
-                      <b>Yaba Circle</b> <span>Join</span>
-                    </li>
-                  </ul>
+                <div className="preview-body">
+                  <div className="preview-card tall">
+                    <span className="eyebrow">Daily Dose</span>
+                    <h3>Room at the table</h3>
+                    <p>
+                      New places take time, Ada. You do not have to have it all figured out to belong here. Someone saved
+                      you a seat on Wednesday.
+                    </p>
+                    <p className="affirm">Ada, you are made for more.</p>
+                  </div>
+                  <div className="preview-card">
+                    <span className="eyebrow">Next service</span>
+                    <h3>Midweek Prayer</h3>
+                    <p>Wednesday, 6:30pm. Ikoyi.</p>
+                  </div>
+                  <div className="preview-card">
+                    <span className="eyebrow">Picked for you</span>
+                    <ul>
+                      <li>
+                        <b>Creatives</b> <span>Join</span>
+                      </li>
+                      <li>
+                        <b>Yaba Circle</b> <span>Join</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
               </div>
             </div>
@@ -199,6 +220,20 @@ export function HomePage() {
                   <span className="who">{f.who}</span>
                 </article>
               ))}
+            </div>
+          </section>
+
+          <section className="section" id="circle" aria-labelledby="circle-title">
+            <div className="circle-section">
+              <div className="section-head">
+                <span className="eyebrow">Everyone in the loop</span>
+                <h2 id="circle-title">One circle around every first-timer.</h2>
+                <p className="muted" style={{ marginTop: '0.75rem' }}>
+                  TWB already has the people: Red Carpet, pastors, callers, group leaders and friends. Connection keeps them joined up, so
+                  each one knows what the last one did. Tap a person to see their part.
+                </p>
+              </div>
+              <CircleOfPeople />
             </div>
           </section>
 
@@ -248,30 +283,9 @@ export function HomePage() {
               <div>
                 <EyeSlash size={22} color="var(--accent)" aria-hidden="true" />
                 <h3>Neighbourhoods, never homes</h3>
-                <p>Location stays on the phone. Consent is asked plainly, and fictional data is used for the demo.</p>
+                <p>Your exact location stays on your phone, and the card asks plainly before we contact you.</p>
               </div>
             </div>
-          </section>
-
-          <section className="honest" aria-labelledby="honest-title">
-            <div className="section-head">
-              <span className="eyebrow">For the judges</span>
-              <h2 id="honest-title">What is real and what is simulated.</h2>
-              <p>Built for the TWB AI Hackathon 2026, Challenge 02. Only fictional or consented details are used.</p>
-            </div>
-            <dl>
-              {HONEST.map(([what, status, how]) => (
-                <div key={what}>
-                  <dt>{what}</dt>
-                  <dd>
-                    <span className={status === 'Simulated' ? 'pill warn' : status === 'Optional' || status === 'Ready' ? 'pill' : 'pill accent'}>
-                      {status}
-                    </span>
-                  </dd>
-                  <dd>{how}</dd>
-                </div>
-              ))}
-            </dl>
           </section>
 
           <section className="section" aria-labelledby="cta-title">
@@ -284,7 +298,7 @@ export function HomePage() {
               </div>
               <div className="row">
                 <a className="btn primary big" href="#/app">
-                  Join the TWB app
+                  Join the TWB app <ArrowRight size={16} weight="bold" aria-hidden="true" />
                 </a>
                 <a className="btn big" href="#/desk">
                   <ShieldCheck size={18} aria-hidden="true" /> Church team sign in

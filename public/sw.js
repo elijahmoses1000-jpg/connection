@@ -1,7 +1,7 @@
 /* Connection Matters service worker, adapted from BiblioX (public/sw.js).
- * Caches only the app shell so the volunteer screens open on a weak signal.
- * Nothing under /api/ is ever cached: visitor details stay on the server. */
-const VERSION = 'connection-v4';
+ * Caches the app shell (page, scripts, styles, fonts) so every screen opens with no signal.
+ * Nothing under /api/ is cached here. The app keeps its own scrubbed copy of recent pages (src/offline.ts). */
+const VERSION = 'connection-v8';
 const SHELL = `${VERSION}-shell`;
 
 self.addEventListener('install', event => {
@@ -70,6 +70,19 @@ self.addEventListener('fetch', event => {
   );
 });
 
+// The page lists the files it loaded on its first visit, so the shell works offline from the second open on.
+self.addEventListener('message', event => {
+  const data = event.data || {};
+  if (data.type !== 'cache-shell' || !Array.isArray(data.urls)) return;
+  const urls = data.urls
+    .filter(u => typeof u === 'string')
+    .map(u => new URL(u, self.location.origin))
+    .filter(u => u.origin === self.location.origin && !u.pathname.startsWith('/api/'))
+    .map(u => u.href)
+    .slice(0, 80);
+  event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(urls)).catch(() => undefined));
+});
+
 /* Push (v1.0): the server sends an empty push, so nothing personal passes through the push service.
  * The notification text is fixed here, and a tap opens the member app. */
 // v1.2: a push may also be a church notice. The push carries nothing, so the phone asks the backend for the
@@ -80,10 +93,18 @@ async function noticeOrDose() {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4000);
-    const res = await fetch(`${API}/api/push/latest`, { signal: ctrl.signal, cache: 'no-store' });
+    // v1.6: a team member's phone is known by its push address, and gets the desk reminder (a count, never a name).
+    const sub = await self.registration.pushManager.getSubscription().catch(() => null);
+    // Only a hash of the address is sent (the same hash the server keeps), never the address itself.
+    let q = '';
+    if (sub) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
+      q = `?e=${Array.from(new Uint8Array(digest).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('')}`;
+    }
+    const res = await fetch(`${API}/api/push/latest${q}`, { signal: ctrl.signal, cache: 'no-store' });
     clearTimeout(timer);
     const data = res.ok ? await res.json() : null;
-    if (data && data.title) return { title: data.title, body: data.body || '', tag: 'notice' };
+    if (data && data.title) return { title: data.title, body: data.body || '', tag: data.url ? 'desk' : 'notice', url: data.url ? `/${data.url}` : null };
   } catch {
     // Offline or slow: show the Daily Dose text.
   }
@@ -99,7 +120,7 @@ self.addEventListener('push', event => {
         badge: '/icon.svg',
         tag: n.tag,
         renotify: false,
-        data: { url: '/#/app' },
+        data: { url: n.url || '/#/app' },
       })
     )
   );
@@ -119,4 +140,63 @@ self.addEventListener('notificationclick', event => {
       return self.clients.openWindow(url);
     })
   );
+});
+
+/* Background Sync (v1.6): welcome cards saved while offline wait in IndexedDB (src/outbox.ts). When the phone is
+ * back online the browser wakes this worker, even with the page closed, and the cards are sent. A card the server
+ * refuses is dropped; a card that cannot reach the server stays for the next try. */
+const OUTBOX_DB = 'connection-outbox';
+const MAX_AGE_MS = 7 * 86400000;
+
+function outboxDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(OUTBOX_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('cards', { keyPath: 'id' });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function outboxDo(db, mode, run) {
+  return new Promise((resolve, reject) => {
+    const req = run(db.transaction('cards', mode).objectStore('cards'));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function sendOutbox() {
+  const db = await outboxDb();
+  try {
+    const rows = await outboxDo(db, 'readonly', s => s.getAll());
+    let offline = false;
+    for (const r of rows) {
+      if (Date.now() - r.queuedAt > MAX_AGE_MS) {
+        await outboxDo(db, 'readwrite', s => s.delete(r.id));
+        continue;
+      }
+      try {
+        const res = await fetch(`${API}/api/connect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(r.card),
+        });
+        if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
+          await outboxDo(db, 'readwrite', s => s.delete(r.id));
+        } else {
+          offline = true;
+        }
+      } catch {
+        offline = true;
+      }
+    }
+    // Throwing asks the browser to try the sync again later.
+    if (offline) throw new Error('outbox not sent');
+  } finally {
+    db.close();
+  }
+}
+
+self.addEventListener('sync', event => {
+  if (event.tag === 'connection-outbox') event.waitUntil(sendOutbox());
 });

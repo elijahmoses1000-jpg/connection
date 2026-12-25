@@ -19,8 +19,13 @@
 
 .sneat .crm-grid {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   margin-top: 1.25rem;
+}
+
+.sneat .crm-grid > * {
+  min-width: 0;
 }
 
 @media (min-width: 64rem) {
@@ -226,6 +231,15 @@
 }
 
 @media (max-width: 47.99rem) {
+  /* v1.8: wide tables scroll inside their card instead of pushing the page sideways */
+  .sneat .people-table.compact,
+  .sneat table.data {
+    position: relative;
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
   .sneat .people-table.compact thead {
     display: table-header-group;
   }

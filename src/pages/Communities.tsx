@@ -1,4 +1,5 @@
 import { ArrowLeft, CalendarCheck, HandsPraying } from '@phosphor-icons/react';
+import { Suspense, lazy } from 'react';
 import { Logo } from '../ui';
 import { GROUPS, SERVICES } from '../../shared/people';
 
@@ -9,6 +10,8 @@ const KIND = {
   prayer: 'Prayer',
   neighbourhood: 'Neighbourhood circle (proposed)',
 };
+
+const CityMap = lazy(() => import('../three/CityMap'));
 
 /** Public: what TWB is, when it meets, and the ministries a first-timer can explore (PRD module 3). */
 export function CommunitiesPage() {
@@ -65,6 +68,17 @@ export function CommunitiesPage() {
           Proposed: members who live near each other, for rides, meals and support. Only the neighbourhood is ever shared, never
           a home address.
         </p>
+        <div className="panel" style={{ marginTop: '1rem', padding: '0.5rem' }}>
+          <Suspense fallback={<div className="city-map city-map-fallback">Loading the map</div>}>
+            <CityMap
+              showCounts={false}
+              height={300}
+              areas={circles.map(g => ({ area: g.area ?? '', count: 1 }))}
+              label={`Map of the proposed neighbourhood circles around the church in Ikoyi: ${circles.map(g => g.area).join(', ')}`}
+            />
+          </Suspense>
+          <p className="tiny muted" style={{ margin: '0.5rem 0.25rem 0' }}>A diagram from neighbourhood centres, not a street map. Drag to turn it.</p>
+        </div>
         <div className="chips" style={{ marginTop: '1rem' }}>
           {circles.map(g => (
             <span key={g.id} className="pill">

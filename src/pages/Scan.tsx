@@ -133,7 +133,8 @@ export function ScanPage() {
           </select>
         </label>
 
-        <div id="qr-reader" className={camera === 'on' ? 'reader on' : 'reader'} />
+        {/* Visible while starting too: html5-qrcode sizes its video from this box, and a hidden box gives it zero width. */}
+        <div id="qr-reader" className={camera === 'starting' || camera === 'on' ? 'reader on' : 'reader'} />
         {camera !== 'on' && (
           <div>
             <button type="button" className="btn primary" onClick={startCamera} disabled={camera === 'starting'}>

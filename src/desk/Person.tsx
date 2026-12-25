@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { GROUPS, STAGES, VOLUNTEERS, groupName, type Stage } from '../../shared/people';
-import { api, currentRoute, pins } from '../api';
+import { api, currentRoute, pins, type ApiError } from '../api';
 import { PushPin } from '@phosphor-icons/react';
 import {
   Avatar,
@@ -27,7 +27,9 @@ import {
   type PersonRow,
 } from '../ui';
 import { deskError } from './Shell';
+import { DictateArea } from '../components/Dictate';
 import { TouchPanel } from './Touch';
+import { PersonGroups } from './PersonGroups';
 import { PersonRecords } from './PersonRecords';
 import type { Touchpoint } from '../ui';
 import type { CycleWindow } from '../../shared/people';
@@ -61,13 +63,19 @@ interface Detail {
     interests: string[];
     wantsMembership: boolean;
     captureMode: 'self_qr' | 'lounge_assisted' | null;
+    source?: string;
     capturedByName: string | null;
     prayerRequest: string | null;
     pastoralNote: string | null;
     feedback: string | null;
     pastoralHidden?: boolean;
     optedOut?: boolean;
+    memberSince?: string | null;
+    possibleMatch?: { id: string; name: string } | null;
   };
+  groups: { id: string; name: string }[];
+  groupHistory: { groupId: string; groupName: string; joinedAt: string; leftAt: string | null }[];
+  role: string | null;
   touchpoints: Touchpoint[];
   attendance?: { id: string; serviceDate: string; kind: 'midweek' | 'sunday'; method: 'desk_checkin' | 'event_qr'; by: string | null }[];
   openWindow: CycleWindow;
@@ -78,6 +86,8 @@ interface Detail {
   activity: { id: string; at: string; text: string; by: string | null }[];
   suggestedAssignee: string;
   defaultDue: string;
+  /** v1.9: church games in the member app: counts and points only. */
+  games?: { plays30: number; points30: number; total: number; favourite: string; hubs: string[]; last: string } | null;
 }
 
 /** The most recent date (today or before) that falls on the given weekday, in Lagos. */
@@ -255,7 +265,8 @@ function SuggestionPanel({ d, reload, autoCheckin }: { d: Detail; reload: () => 
       setLogged(true);
       await reload();
     } catch (e) {
-      setError(deskError(e));
+      if ((e as ApiError).queued) setLogged(true);
+      else setError(deskError(e));
     }
   }
 
@@ -559,7 +570,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
               aria-checked={kind === k.id}
               onClick={() => {
                 setKind(k.id);
-                if (k.id === 'pastoral') setAssignee(VOLUNTEERS.find(v => v.pastoral)!.id);
+                if (k.id === 'pastoral') setAssignee((VOLUNTEERS.find(v => v.pastoral && !v.left) ?? VOLUNTEERS.find(v => v.pastoral)!).id);
               }}
             >
               {k.label}
@@ -570,7 +581,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
           <label className="field">
             <span>Who</span>
             <select value={assignee} onChange={e => setAssignee(e.target.value)}>
-              {VOLUNTEERS.filter(v => (kind === 'pastoral' ? v.pastoral : true)).map(v => (
+              {VOLUNTEERS.filter(v => !v.left && (kind === 'pastoral' ? v.pastoral : true)).map(v => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                   {v.id === d.suggestedAssignee ? ' (suggested)' : ''}
@@ -591,7 +602,7 @@ function FollowupPanel({ d, reload }: { d: Detail; reload: () => Promise<void> }
         </div>
         <label className="field">
           <span>Note for the team (optional)</span>
-          <textarea rows={2} maxLength={300} value={note} onChange={e => setNote(e.target.value)} placeholder="Prefers a call after 6pm" />
+          <DictateArea rows={2} maxLength={300} value={note} onChange={setNote} placeholder="Prefers a call after 6pm" />
           <span className="hint">Seen only by the welcome team. Never sent to AI or the CRM.</span>
         </label>
         <div>
@@ -712,6 +723,14 @@ export function PersonPage() {
         </div>
       </header>
 
+      {p.possibleMatch && (
+        <p className="notice warn" role="status" style={{ marginBottom: '1rem' }}>
+          This record shares a phone number or email with{' '}
+          <a href={`#/person?id=${encodeURIComponent(p.possibleMatch.id)}`}>{p.possibleMatch.name}</a> under a different first name. It was not merged.
+          Check both, then merge on the <a href="#/records">Records</a> page if they are one person.
+        </p>
+      )}
+
       <div className="journey" role="group" aria-label="Where they are in the first 30 days">
         {STAGES.map((s, i) => (
           <button
@@ -817,9 +836,18 @@ export function PersonPage() {
               {p.kind === 'visitor' && (
                 <>
                   <dt>Membership</dt>
-                  <dd>{p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
+                  <dd>{p.memberSince ? `Member since ${p.memberSince}` : p.wantsMembership ? 'Would like to become a member' : 'Not yet'}</dd>
                   <dt>Registered</dt>
-                  <dd>{p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
+                  <dd>{p.source === 'import' ? 'Imported from the team\'s own list' : p.captureMode === 'lounge_assisted' ? `In the lounge, by ${p.capturedByName ?? 'Red Carpet'}` : 'Own phone, QR code'}</dd>
+                </>
+              )}
+              {d.games && (
+                <>
+                  <dt>Church games</dt>
+                  <dd>
+                    {d.games.plays30} played in the last 30 days ({d.games.points30} points), {d.games.total} in all. Favourite: {d.games.favourite}.
+                    {d.games.hubs.length > 0 && ` Plays for ${d.games.hubs.join(', ')}.`} Last played {d.games.last}.
+                  </dd>
                 </>
               )}
             </dl>
@@ -857,12 +885,13 @@ export function PersonPage() {
             {p.kind === 'visitor' && !p.simulated && p.crmStatus && (
               <p className="muted small" style={{ marginTop: '1rem' }}>
                 CRM:{' '}
-                {{ pending: 'sending', synced: 'saved in the CRM', failed: 'not sent, retry from the CRM', skipped: 'no CRM connected' }[
+                {{ pending: 'saved in the church CRM', synced: 'saved in the church CRM', failed: 'saved in the church CRM', skipped: 'saved in the church CRM' }[
                   p.crmStatus
                 ]}
               </p>
             )}
           </section>
+          <PersonGroups d={d} reload={reload} />
         </div>
 
         <div className="stack" style={{ '--gap': '1.25rem' } as CSSProperties}>
