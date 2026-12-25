@@ -1,5 +1,12 @@
 # Handoff: Connection Matters
 
+## Privacy page and landscape video (v1.14, 25 December 2026)
+
+- **Privacy page** (`src/pages/Privacy.tsx`): the draft wording and the "[CONFIRM WITH CHURCH]" placeholder are gone. It was rewritten from what the code does: the card, the app, the desk, who sees what, what the AI sees, the companies that run the app, and how to ask for changes (in person at a service). `test/privacy.test.ts` fails if a placeholder comes back.
+- When you change what is collected, sent to AI, or shared, change this page in the same commit.
+- **Still for TWB:** the church should read and approve the wording, and may want to add a contact email. The code has none.
+- **Known gap:** deleting a person's record (`POST /api/admin/person/:id/delete`) does not remove their hub posts or event replies. The page says hub posts are separate. There is no button for the team to take a post down yet.
+
 ## Full review: spacing, alignment, contrast (v1.13, 25 December 2026)
 
 Asked for: review everything; no errors, no padding, margin or layout errors, everything in sync.
@@ -11,7 +18,7 @@ Asked for: review everything; no errors, no padding, margin or layout errors, ev
 - Service worker cache is `connection-v8`.
 - **Checked** on a local copy with the in-memory backend: 31 screens at 320 to 1440px with no spills, clipped text, overlaps or page errors; 405 buttons, chips and menu links hovered; the card, desk, lounge, groups, exports, member sign-up, hub, CareX, games pages opened (not played through), sheets and offline journeys. 151 unit tests, typecheck and build pass.
 - **Not checked:** live AI answers, real phones, push notifications, and map tiles (blocked on the test network).
-- **For TWB to supply:** the public privacy page still shows "[CONFIRM WITH CHURCH: a contact email for requests.]" and says it is a hackathon draft.
+- The privacy page placeholder was replaced in v1.14, above.
 
 ## Ten church games (13 December 2026)
 
